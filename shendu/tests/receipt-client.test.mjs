@@ -9,15 +9,37 @@ const screenshot=(width,height)=>{const bytes=png(width,height);return {type:'im
 const config={endpoint:'https://storage.example.com/api',bucket:'private',directory:'journal',pathStyle:true};
 const objectUrl=name=>`https://storage.example.com/api/private/journal/receipts/owner/id/random/${name}.webp?X-Amz-Signature=temporary`;
 
-async function browser({recognize=async()=>({data:{text:'商户：早餐店\n支付金额 ¥23.00'}}),encode,createWorker,transfer}={}){
+async function browser({recognize=async()=>({data:{text:'商户：早餐店\n支付金额 ¥23.00'}}),encode,createWorker,transfer,cropColors=[[255,255,255],[255,255,255]]}={}){
   const originals=new Map();const set=(name,value)=>{originals.set(name,Object.getOwnPropertyDescriptor(globalThis,name));Object.defineProperty(globalThis,name,{value,configurable:true,writable:true})};
-  const canvases=[],bitmaps=[],workers=[],fetches=[];
+  const canvases=[],bitmaps=[],workers=[],fetches=[],encodedSizes=new WeakMap();
   set('location',{origin:'https://shendu.test'});
   set('createImageBitmap',async file=>{
-    const size=inspectReceiptImage(await file.arrayBuffer(),file.type);
+    const size=encodedSizes.get(file)||inspectReceiptImage(await file.arrayBuffer(),file.type);
     const image={...size,closed:false,close(){this.closed=true}};bitmaps.push(image);return image;
   });
-  set('document',{createElement:()=>{const canvas={width:0,height:0,getContext:()=>({fillRect(){},drawImage(){}}),toBlob(callback,type,quality){callback(encode?encode({type,quality,canvas}):new Blob(['compressed-only'],{type}))}};canvases.push(canvas);return canvas}});
+  set('document',{createElement:()=>{
+    const canvas={
+      width:0,height:0,
+      getContext:()=>({
+        fillRect(){},drawImage(){},
+        getImageData(x,y,width,height){
+          const count=width*height,data=new Uint8ClampedArray(count*4);
+          for(let i=0;i<count;i++){
+            const [red,green,blue]=cropColors[i<count*.75?0:1];
+            data.set([red,green,blue,255],i*4);
+          }
+          return {data,width,height};
+        },
+        putImageData(image,x,y){canvas.enhanced={image,x,y}}
+      }),
+      toBlob(callback,type,quality){
+        const blob=encode?encode({type,quality,canvas}):new Blob(['compressed-only'],{type});
+        if(blob)encodedSizes.set(blob,{width:canvas.width,height:canvas.height});
+        callback(blob);
+      }
+    };
+    canvases.push(canvas);return canvas;
+  }});
   set('fetch',async(url,args)=>{fetches.push({url,args});return transfer?transfer(url,args):{ok:true}});
   set('__receiptOcrLibrary',{createWorker:async(...args)=>{const instance={recognize,terminate:async()=>{instance.terminated=true},args};workers.push(instance);return createWorker?await createWorker(instance):instance}});
   // Replace only the browser asset import. The tested processing/ownership code is unchanged.
@@ -122,6 +144,67 @@ test('a compact payment amount is retried as a raw line, then uses a confirmed y
     assert.equal(calls[1].blob,calls[0].blob);
     assert.deepEqual(result.candidates.map(({expression,kind})=>({expression,kind})),[{expression:'126.40',kind:'expense'}]);
     assert.equal(result.imageStatus,'not_stored');
+    assert.equal(b.fetches.length,0);
+  }finally{b.restore()}
+});
+
+test('small light and dark amount crops are sharpened locally without changing the stored receipt',async()=>{
+  const palettes=[
+    [[227,232,235],[160,158,154]],
+    [[35,43,66],[70,81,109]]
+  ];
+  for(const cropColors of palettes){
+    const scans=[],encoded=[];
+    const b=await browser({
+      cropColors,
+      encode:({type,canvas})=>{
+        const blob=new Blob([type==='image/png'?'ocr-only':'compressed-only'],{type});
+        encoded.push({blob,width:canvas.width,height:canvas.height});return blob;
+      },
+      recognize:async(blob,options)=>{
+        scans.push({blob,options});
+        return {data:{text:scans.length===1?'Y126.40':'¥126.40',confidence:87}};
+      }
+    });
+    try{
+      const result=await b.client.processReceiptFiles([screenshot(144,48)],{request:async path=>{
+        if(path.endsWith('/storage'))return {configured:true,config};
+        if(path.endsWith('/prepare'))return {receiptId:'receipt-id',uploads:Object.fromEntries(['image','thumb'].map(name=>[name,{url:objectUrl(name),headers:{}}]))};
+        if(path.endsWith('/complete'))return {receipt:{ready:true}};
+        throw Error(path);
+      }});
+      assert.equal(result.candidates[0].expression,'126.40');assert.equal(result.imageStatus,'stored');
+      assert.equal(scans.length,2);assert.deepEqual(scans[1].options,{tessedit_pageseg_mode:'7'});
+      const [image,thumb,enhanced]=encoded;
+      assert.equal(scans[0].blob,image.blob);assert.equal(scans[1].blob,enhanced.blob);
+      assert.equal(enhanced.blob.type,'image/png');assert.equal(enhanced.width,312);assert.equal(enhanced.height,120);
+      const {image:{data,width,height},x,y}=b.canvases[2].enhanced;
+      assert.deepEqual({width,height,x,y},{width:288,height:96,x:12,y:12});
+      assert.deepEqual([...data.slice(0,4)],[255,255,255,255]);
+      assert.deepEqual([...data.slice(-4)],[0,0,0,255]);
+      assert.deepEqual(b.fetches.map(({args})=>args.body),[image.blob,thumb.blob]);
+      assert.equal(b.bitmaps.length,2);assert.ok(b.bitmaps.every(bitmap=>bitmap.closed));
+      assert.ok(b.canvases.every(canvas=>canvas.width===1&&canvas.height===1));
+      b.client.disposeReceiptWorker();assert.ok(b.workers.every(worker=>worker.terminated));
+    }finally{b.restore()}
+  }
+});
+
+test('disagreeing reads of a small amount crop leave the amount for manual review',async()=>{
+  const scans=[];
+  const b=await browser({
+    cropColors:[[252,250,246],[158,151,148]],
+    recognize:async(blob,options)=>{
+      scans.push({type:blob.type,options});
+      const text=['¥126.40','¥126.90','¥126.80'][scans.length-1];
+      return {data:{text,confidence:94}};
+    }
+  });
+  try{
+    const {candidates}=await b.client.processReceiptFiles([screenshot(144,48)],{upload:false});
+    assert.equal(scans[1].type,'image/png');assert.deepEqual(scans[1].options,{tessedit_pageseg_mode:'7'});
+    assert.equal(candidates.length,1);assert.equal(candidates[0].expression,'');
+    assert.equal(candidates[0].confidence,0);assert.match(candidates[0].warnings.join(' '),/不一致.*手动填写/);
     assert.equal(b.fetches.length,0);
   }finally{b.restore()}
 });

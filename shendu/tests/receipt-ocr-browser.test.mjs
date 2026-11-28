@@ -11,6 +11,55 @@ const publicDir=resolve(fileURLToPath(new URL('../public/',import.meta.url)));
 const csp="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'";
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
+const fixtures=[
+  {name:'labeled-payment',size:[1000,300],rows:[['支付金额 ¥23.00',60,160,64]],expected:{expression:'23.00'}},
+  {name:'separate-payment-fields',size:[1100,1060],rows:[
+    ['订单时间 2026-10-03',65,130,52],
+    ['商品原价 ¥87.00',65,245,52],
+    ['优惠金额 ¥12.00',65,360,52],
+    ['实付金额',65,475,52],
+    ['¥75.00',65,580,68],
+    ['支付时间',65,695,52],
+    ['2026-10-05',65,800,52],
+    ['商户名称 测试书店',65,940,58]
+  ],expected:{expression:'75.00',date:'2026-10-05',purpose:'测试书店'}},
+  {name:'bright-payment-tile',size:[190,63],background:'#174fbb',color:'#fafafa',rows:[
+    ['¥',20,40,18,'Arial'],
+    ['42.80',38,40,30,'Arial']
+  ],expected:{expression:'42.80'}},
+  {name:'tiny-payment-tile',size:[119,34],background:'#1f76ff',color:'#deddef',rows:[
+    ['¥16.28',28,22,16,'Arial','600']
+  ],expected:{expression:'16.28'}},
+  {name:'payment-metadata-only',size:[1000,680],rows:[
+    ['交易单号 2026100312345678',60,135,55],
+    ['账户余额 ¥983.60',60,255,55],
+    ['优惠金额 ¥12.00',60,375,55],
+    ['下单时间 2026-10-03',60,495,55]
+  ],expected:{expression:''}}
+];
+
+async function scanFixtures(fixtures){
+  while(document.readyState!=='complete')await new Promise(resolve=>setTimeout(resolve,10));
+  const client=await import('/receipt-client.js'),results=[];
+  try{
+    for(const {name,size,rows,background='#fff',color='#111'} of fixtures){
+      const canvas=document.createElement('canvas');
+      [canvas.width,canvas.height]=size;
+      const context=canvas.getContext('2d');
+      context.fillStyle=background;
+      context.fillRect(0,0,canvas.width,canvas.height);
+      context.fillStyle=color;
+      for(const [label,x,y,size,font='"Microsoft YaHei", "Noto Sans CJK SC", sans-serif',weight='400'] of rows){
+        context.font=weight+' '+size+'px '+font;
+        context.fillText(label,x,y);
+      }
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      results.push(await client.processReceiptFiles([new File([blob],name+'.png',{type:'image/png'})],{upload:false,date:'2026-11-15'}));
+    }
+    return results;
+  }finally{client.disposeReceiptWorker()}
+}
+
 async function chromeExecutable(){
   for(const path of [process.env.CHROME_EXECUTABLE_PATH,'C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Google/Chrome/Application/chrome.exe','/usr/bin/google-chrome','/usr/bin/chromium']){
     if(!path)continue;
@@ -64,7 +113,7 @@ test('real Chrome runs self-hosted receipt OCR under strict CSP without external
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const origin=`http://127.0.0.1:${server.address().port}`;
-  chrome=spawn(executable,['--headless=new','--disable-gpu','--disable-software-rasterizer','--remote-debugging-port=0',`--user-data-dir=${profile}`,'--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-component-update','--disable-sync','--disable-domain-reliability','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe']});
+  chrome=spawn(executable,['--headless=new','--disable-gpu','--disable-software-rasterizer','--remote-debugging-port=0',`--user-data-dir=${profile}`,'--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-component-update','--disable-sync','--disable-domain-reliability','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe']});
   chrome.stderr.on('data',chunk=>{browserLog=(browserLog+chunk).slice(-4000)});
   const browserUrl=await new Promise((resolve,reject)=>{
     let output='';const timer=setTimeout(()=>reject(new Error('Isolated Chrome did not start within 10 seconds')),10000);
@@ -79,15 +128,9 @@ test('real Chrome runs self-hosted receipt OCR under strict CSP without external
       if(/^https?:/.test(raw)&&new URL(raw).origin!==origin)external.push(raw);
     }
     if(message.method==='Runtime.exceptionThrown')runtimeErrors.push(message.params.exceptionDetails.exception?.description||message.params.exceptionDetails.text);
-    if(message.method==='Fetch.requestPaused'){
-      const {requestId,request}=message.params,raw=request.url;
-      const foreign=/^https?:/.test(raw)&&new URL(raw).origin!==origin;
-      if(foreign)external.push(raw);
-      cdp.send(foreign?'Fetch.failRequest':'Fetch.continueRequest',{requestId,...(foreign?{errorReason:'BlockedByClient'}:{})},message.sessionId).catch(()=>{});
-    }
-    if(message.method==='Target.attachedToTarget'){
+    if(message.method==='Target.attachedToTarget'&&message.params.targetInfo.type==='worker'){
       const {sessionId}=message.params;
-      const setup=(async()=>{await cdp.send('Network.enable',{},sessionId);await cdp.send('Runtime.enable',{},sessionId);await cdp.send('Fetch.enable',{patterns:[{urlPattern:'*'}]},sessionId);await cdp.send('Runtime.runIfWaitingForDebugger',{},sessionId)})();
+      const setup=(async()=>{await cdp.send('Network.enable',{},sessionId);await cdp.send('Runtime.enable',{},sessionId);await cdp.send('Runtime.runIfWaitingForDebugger',{},sessionId)})();
       childSetups.push(setup);setup.catch(error=>runtimeErrors.push(error.message));
     }
   };
@@ -97,30 +140,36 @@ test('real Chrome runs self-hosted receipt OCR under strict CSP without external
     const {targetId}=await cdp.send('Target.createTarget',{url:'about:blank'});
     // Initial page setup is explicit; automatic child attachment then catches the OCR worker.
     ({sessionId}=await cdp.send('Target.attachToTarget',{targetId,flatten:true}));
-    await Promise.all(childSetups);
-    await cdp.send('Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:true,flatten:true},sessionId);
+    await cdp.send('Network.enable',{},sessionId);await cdp.send('Runtime.enable',{},sessionId);
+    await cdp.send('Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:true,flatten:true,filter:[{type:'worker'},{exclude:true}]},sessionId);
     await cdp.send('Page.enable',{},sessionId);await cdp.send('Page.navigate',{url:origin},sessionId);
   }catch(error){
     if(browserLog.includes("GPU process isn't usable")){t.skip('Chrome GPU subprocess is unavailable in this environment; OCR was not reached');return}
     throw error;
   }
-  const expression=`(async()=>{
-    while(document.readyState!=='complete')await new Promise(resolve=>setTimeout(resolve,10));
-    const module=await import('/receipt-client.js');
-    try{
-      const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=300;
-      const context=canvas.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);context.fillStyle='#111';context.font='64px "Microsoft YaHei", Arial, sans-serif';context.fillText('支付金额 ¥23.00',60,160);
-      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-      return await module.processReceiptFiles([new File([blob],'synthetic-receipt.png',{type:'image/png'})],{upload:false,date:'2026-11-15'});
-    }finally{module.disposeReceiptWorker()}
-  })()`;
+  const expression='('+scanFixtures.toString()+')('+JSON.stringify(fixtures)+')';
   let result;
-  try{result=await cdp.send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true},sessionId,45000)}catch(error){t.diagnostic(`Isolated Chrome exit: ${chrome.exitCode}; ${browserLog}`);throw error}
+  try{result=await cdp.send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true},sessionId,45000)}catch(error){
+    t.diagnostic(`Isolated Chrome exit: ${chrome.exitCode}; ${browserLog}`);
+    t.diagnostic('Requests: '+JSON.stringify(requested)+' Errors: '+JSON.stringify(runtimeErrors));
+    throw error;
+  }
+  await Promise.all(childSetups);
   assert.equal(result.exceptionDetails,undefined,result.exceptionDetails?.exception?.description);
   const processed=result.result.value;
-  assert.ok(processed.candidates.some(candidate=>candidate.expression==='23.00'),JSON.stringify(processed));
-  assert.deepEqual(processed.receiptIds,[]);
-  assert.ok(!processed.warnings.some(warning=>/未能自动识别|识别失败/.test(warning)),JSON.stringify(processed.warnings));
+  assert.equal(processed.length,fixtures.length);
+  for(const [index,{name,expected}] of fixtures.entries()){
+    await t.test(name,()=>{
+      const receipt=processed[index];
+      assert.equal(receipt.candidates.length,1,JSON.stringify(receipt.candidates));
+      for(const [key,value] of Object.entries(expected)){
+        assert.equal(receipt.candidates[0][key],value,key+' '+JSON.stringify(receipt.candidates[0]));
+      }
+      assert.deepEqual(receipt.receiptIds,[]);
+      assert.equal(receipt.imageStatus,'not_stored');
+      assert.ok(!receipt.warnings.some(warning=>/未能自动识别|识别失败/.test(warning)),JSON.stringify(receipt.warnings));
+    });
+  }
   for(const path of ['/ocr/tesseract.esm.min.js','/ocr/worker.min.js','/ocr/lang/chi_sim.traineddata.gz','/ocr/lang/eng.traineddata.gz'])assert.ok(requested.some(raw=>new URL(raw).pathname===path),`Missing local OCR request: ${path}`);
   assert.ok(requested.some(raw=>/\/ocr\/core\/tesseract-core[^/]*\.wasm\.js$/.test(new URL(raw).pathname)),'No local OCR core loaded');
   assert.deepEqual(external,[]);assert.deepEqual(runtimeErrors,[]);

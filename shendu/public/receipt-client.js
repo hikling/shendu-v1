@@ -1,4 +1,4 @@
-import {RECEIPT_NON_AMOUNT_FIELD,normalizeReceiptCurrencyAmount,parseReceiptText} from './finance-domain.js?v=1.0.0-compact-ocr1';
+import {RECEIPT_NON_AMOUNT_FIELD,normalizeReceiptCurrencyAmount,parseReceiptText} from './finance-domain.js?v=1.0.0-smart-ocr1';
 
 export const RECEIPT_LIMITS=Object.freeze({files:20,fileBytes:20*1024*1024,pixels:32*1024*1024,imageBytes:2*1024*1024,thumbBytes:96*1024});
 let worker=null,workerPromise=null,workerGeneration=0,activeBatch=null,ocrProgress=()=>{};
@@ -99,6 +99,67 @@ export function disposeReceiptWorker(){resetWorker(true)}
 
 const receiptLines=blocks=>(blocks||[]).flatMap(block=>block.paragraphs.flatMap(paragraph=>paragraph.lines));
 
+function contrastLevel(histogram,fraction,pixels){
+  let total=0;
+  for(const [level,count] of histogram.entries()){
+    total+=count;
+    if(total>=pixels*fraction)return level;
+  }
+  return 255;
+}
+
+async function sharpenAmountCrop(image,isCurrent,signal){
+  const source=await decode(image.blob),canvas=document.createElement('canvas');
+  try{
+    assertCurrent(isCurrent,signal);
+    const scale=Math.min(96/image.height,960/image.width),padding=12;
+    const width=Math.round(image.width*scale),height=Math.round(image.height*scale);
+    canvas.width=width+2*padding;canvas.height=height+2*padding;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    if(!ctx)return null;
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.imageSmoothingQuality='high';ctx.drawImage(source,padding,padding,width,height);
+    const region=ctx.getImageData(padding,padding,width,height),pixels=region.data,count=width*height;
+    const levels=new Uint8Array(count),histogram=new Uint32Array(256);
+    for(let i=0;i<count;i++){
+      const offset=i*4;
+      const level=(77*pixels[offset]+150*pixels[offset+1]+29*pixels[offset+2])>>8;
+      histogram[level]++;levels[i]=level;
+    }
+    const low=contrastLevel(histogram,.02,count),high=contrastLevel(histogram,.98,count);
+    if(high-low<8)return null;
+    const background=contrastLevel(histogram,.5,count),invert=background-low<high-background;
+    for(let i=0;i<count;i++){
+      const value=(levels[i]-low)*255/(high-low),gray=invert?255-value:value,offset=i*4;
+      pixels[offset]=pixels[offset+1]=pixels[offset+2]=gray;
+    }
+    ctx.putImageData(region,padding,padding);
+    return await toBlob(canvas,'image/png');
+  }finally{source.close?.();canvas.width=1;canvas.height=1}
+}
+
+const amountCropText=text=>text.normalize('NFKC').trim();
+const yuanLookalike=text=>/^[Yy]/.test(text)?normalizeReceiptCurrencyAmount(text.replace(/^[Yy]/,'¥')):'';
+
+async function readSmallAmount(engine,image,{text,isCurrent,signal}){
+  if(image.height>64||image.width>240||image.width<image.height*1.5||image.height<12)return null;
+  const original=amountCropText(text);
+  if(original&&!/^[¥Yy\d., \t]+$/.test(original))return null;
+  const [originalDraft]=parseReceiptText(original);
+  const originalAmount=originalDraft?.expression?`¥${originalDraft.expression}`:yuanLookalike(original);
+  const enhanced=await sharpenAmountCrop(image,isCurrent,signal);
+  assertCurrent(isCurrent,signal);
+  if(!enhanced)return null;
+  const scan=await engine.recognize(enhanced,{tessedit_pageseg_mode:'7'});
+  assertCurrent(isCurrent,signal);
+  const amount=normalizeReceiptCurrencyAmount(scan.data?.text);
+  if(!(scan.data?.confidence>=60)||!amount)return null;
+  // Both reads concern the same isolated line. Conflicting numbers must be
+  // verified by the user rather than chosen by the OCR confidence score.
+  if(originalAmount&&originalAmount!==amount)return {text:'',amountConflict:true};
+  return {text,primaryAmount:amount};
+}
+
 function paymentAmountRegion(blocks,{width,height}){
   const lines=receiptLines(blocks)
     .map(line=>({text:line.text.replace(/\s/g,''),box:line.bbox})).sort((a,b)=>a.box.y0-b.box.y0);
@@ -116,10 +177,7 @@ function paymentAmountRegion(blocks,{width,height}){
 }
 
 function currencyRetryRegion(data,{width,height}){
-  const expectedAmount=value=>{
-    const text=value.normalize('NFKC').trim();
-    return /^[Yy]/.test(text)?normalizeReceiptCurrencyAmount(text.replace(/^[Yy]/,'¥')):'';
-  };
+  const expectedAmount=value=>yuanLookalike(amountCropText(value));
   const cropped=width>=height*1.5&&expectedAmount(data.text||'');
   if(cropped)return {expected:cropped};
   if(!/(?:支付|付款|收款|交易详情|[账帐]单)/.test((data.text||'').replace(/\s/g,'')))return null;
@@ -137,13 +195,14 @@ function currencyRetryRegion(data,{width,height}){
 
 async function recognize(image,{isCurrent,signal,onProgress}){
   const generation=workerGeneration;
-  ocrProgress=message=>{if(!signal?.aborted&&isCurrent())onProgress({stage:'recognizing',message:'正在本地识别截图',progress:Number(message.progress)||0})};
+  const current=()=>generation===workerGeneration&&isCurrent();
+  ocrProgress=message=>{if(!signal?.aborted&&current())onProgress({stage:'recognizing',message:'正在本地识别截图',progress:Number(message.progress)||0})};
   let timer,abort;
   try{
     const task=(async()=>{
-      const engine=await localWorker();assertCurrent(isCurrent,signal);
+      const engine=await localWorker();assertCurrent(current,signal);
       const {data}=await engine.recognize(image.blob,{},{blocks:true});
-      assertCurrent(isCurrent,signal);
+      assertCurrent(current,signal);
       const text=data?.text||'',rectangle=paymentAmountRegion(data?.blocks,image);
       try{
         if(rectangle){
@@ -151,6 +210,8 @@ async function recognize(image,{isCurrent,signal,onProgress}){
           const scan=await engine.recognize(image.blob,{rectangle,tessedit_pageseg_mode:'13',tessedit_char_whitelist:'0123456789.-+'});
           return {text,primaryAmount:scan.data?.confidence>=45?scan.data.text:''};
         }
+        const small=await readSmallAmount(engine,image,{text,isCurrent:current,signal});
+        if(small)return small;
         const retry=data&&currencyRetryRegion(data,image);
         if(!retry||parseReceiptText(text).length)return {text};
         // Do not force a Latin Y to match a currency sign. Re-read the line
@@ -158,13 +219,13 @@ async function recognize(image,{isCurrent,signal,onProgress}){
         const scan=await engine.recognize(image.blob,{tessedit_pageseg_mode:'13',...(retry.rectangle?{rectangle:retry.rectangle}:{})});
         const amount=normalizeReceiptCurrencyAmount(scan.data?.text);
         return {text,primaryAmount:scan.data?.confidence>=45&&amount===retry.expected?amount:''};
-      }catch(caught){assertCurrent(isCurrent,signal);return {text}}
+      }catch(caught){assertCurrent(current,signal);return {text}}
     })();
     const result=await Promise.race([task,new Promise((_,reject)=>{
       timer=setTimeout(()=>{resetWorker(false);reject(new Error('本地识别用时较长，可先手动填写账目'))},90000);
       abort=()=>{resetWorker(false);reject(cancelled())};signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
     })]);
-    assertCurrent(isCurrent,signal);if(generation!==workerGeneration)throw cancelled();return result;
+    assertCurrent(current,signal);return result;
   }finally{clearTimeout(timer);if(abort)signal?.removeEventListener('abort',abort);ocrProgress=()=>{}}
 }
 
@@ -262,7 +323,9 @@ export async function processReceiptFiles(files,{request,isCurrent=()=>true,onPr
         }
         catch(caught){assertCurrent(current,owner.signal);throw Object.assign(new Error(`第 ${index+1} 张截图未能保存，本批次尚未入账。${receiptFailureMessage(caught)}`),{code:'receipt_upload_failed',receiptStage:caught.receiptStage,receiptReason:caught.receiptReason,status:caught.status,cause:caught})}
       }
-      const parsed=parseReceiptText(recognized.text,{date,categories,primaryAmount:recognized.primaryAmount}),rows=parsed.length?parsed:[{date,expression:'',purpose:'',kind:'expense',categoryId:'uncategorized',confidence:0,warnings:['未识别到金额，请手动填写。']}];
+      const parsed=parseReceiptText(recognized.text,{date,categories,primaryAmount:recognized.primaryAmount});
+      const amountWarning=recognized.amountConflict?'两次识别的金额不一致，请核对截图后手动填写。':'未识别到金额，请手动填写。';
+      const rows=parsed.length?parsed:[{date,expression:'',purpose:'',kind:'expense',categoryId:'uncategorized',confidence:0,warnings:[amountWarning]}];
       for(const row of rows)candidates.push({...row,duplicate,receiptIds:receiptId?[receiptId]:[],warnings:[...(row.warnings||[]),...imageWarning]});
       warnings.push(...imageWarning);onProgress({stage:'processed',message:`已处理${index+1}/${list.length}张截图`,index:index+1,total:list.length});
     }

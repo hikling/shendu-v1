@@ -223,39 +223,114 @@ export function financeCategoryLabel(purpose,categories=DEFAULT_FINANCE_CATEGORI
 const normalizeReceiptText=value=>String(value??'').slice(0,50_000).normalize('NFKC')
   .replace(/[−–—‑‒﹣]/g,'-').replace(/(?<=\p{Script=Han})[^\S\r\n]+(?=\p{Script=Han})/gu,'');
 const RECEIPT_DATE=/(?<!\d)(20\d{2})\s*[年/.-]\s*(\d{1,2})\s*[月/.-]\s*(\d{1,2})(?:\s*日|(?!\d))/;
-const RECEIPT_TIME_LABEL=/(?:支付|付款|转账|交易|到账|退款)(?:时间|日期)/;
-const ACTUAL_AMOUNT_LABEL=/实(?:际)?(?:支付|付(?:款)?|收(?:款)?)(?:金额)?|到账金额|退款金额/;
-const AMOUNT_LABEL=/(?:支付|付款|合计|收支)金额/;
-export const RECEIPT_NON_AMOUNT_FIELD=/(?:余额|优惠|折扣|减免|手续费|订单(?:编)?号|单号|交易号|账单号|流水号|支付方式|收单机构)/;
+const RECEIPT_TIME_LABEL=/^(?:支付|付款|扣款|转账|到账|退款|收款)(?:时间|日期)/;
+const RECEIPT_TRANSACTION_DATE=/^交易(?:时间|日期)/;
+const RECEIPT_OTHER_DATE=/(?:下单|创建|订单|商品)(?:时间|日期)/;
+const RECEIPT_MERCHANT_LABEL=/^(?:商户(?:名称|全称|简称|名)|商户(?=\s*:|$)|(?:商家|店铺)(?:名称|简称)|收款(?:方(?:名称|姓名)?(?!备注|账号)|商家)|(?:交易|转账)对方|对方(?:户名|名称|账户))/;
+const RECEIPT_MERCHANT_OTHER_FIELD=/^(?:商户|店铺|商家)(?:地址|编码|类别|电话|编号|类型)|^(?:当前|订单|支付|交易)状态|^(?:支付|付款|收款|转账|退款)成功$/;
+const RECEIPT_ITEM_LABEL=/^(?:商品(?:说明|名称|详情)?|交易说明|付款说明)/;
+const RECEIPT_INVALID_STATUS=/^(?:(?:当前|支付|交易|订单|付款|扣款|转账)状态\s*:?\s*)?(?:等待(?:买家)?付款|待支付|待付款|未付款|未支付|(?:支付|付款|交易|扣款|转账)失败|支付超时|交易(?:已)?关闭|交易(?:已)?取消|订单(?:已)?关闭|已取消|支付中|处理中)(?:$|[\s,.!?;()。])/;
+const RECEIPT_AMOUNT_FIELDS=[
+  {label:/^(?:(?:本次)?(?:实收(?:款)?|实际收款)(?:金额)?|到账金额)/,rank:3,kind:'income'},
+  {label:/^(?:已退金额|(?:实际|已)?退款金额|实际退款)/,rank:3,kind:'refund'},
+  {label:/^(?:本次)?(?:实付(?:款(?:金额)?|金额)?|实际(?:支付|付款|扣款)(?:金额)?)/,rank:3,kind:'expense'},
+  {label:/^(?:(?:本次(?:支付|付款|扣款)|已(?:支付|付款|扣款)(?=\s*(?:金额|[:¥0-9])))\s*(?:金额)?|(?:支付|付款|扣款)金额)/,rank:2,kind:'expense'},
+  {label:/^(?:合计|收支)金额/,rank:1}
+];
+export const RECEIPT_NON_AMOUNT_FIELD=/(?:余额|优惠|折扣|减免|手续费|订单(?:编)?号|单号|交易号|账单号|流水号|支付方式|收单机构|原价|原(?:交易|支付|商品)?金额|(?:订单|商品)(?:金额|总额|总价|小计|合计)|应付(?:金额|款)|待付(?:金额|款)|抵扣|找零|运费|补贴)/;
 
-function receiptDate(lines,fallback){
-  for(const line of [...lines.filter(line=>RECEIPT_TIME_LABEL.test(line)),...lines]){
-    const match=line.match(RECEIPT_DATE);
-    if(!match)continue;
-    const [,year,month,day]=match,date=[year,month.padStart(2,'0'),day.padStart(2,'0')].join('-'),parsed=new Date(date+'T12:00:00Z');
-    if(Number.isFinite(parsed.valueOf())&&parsed.toISOString().slice(0,10)===date)return date;
-  }
-  return fallback;
+const receiptFieldValue=(line,label)=>line.slice(label.length).replace(/^[\s:]+/,'').trim();
+
+function calendarReceiptDate(value){
+  const match=value.match(RECEIPT_DATE);
+  if(!match||match.index!==0)return '';
+  const [,year,month,day]=match,date=[year,month.padStart(2,'0'),day.padStart(2,'0')].join('-'),parsed=new Date(date+'T12:00:00Z');
+  return Number.isFinite(parsed.valueOf())&&parsed.toISOString().slice(0,10)===date?date:'';
 }
 
-function receiptMerchant(lines){
-  for(const line of lines){
-    const field=line.match(/^(?:商户(?:名称|全称|简称)|商户\s*:|收款(?:方(?!备注)|商家)|商品(?:说明|名称)?|交易对方)\s*:?\s*(.*)$/);
-    if(!field)continue;
-    const value=field[1].split(/[-\s]*(?:订单(?:编)?号|商户单号|交易单号)/)[0].trim();
-    if(/\p{L}/u.test(value))return value.slice(0,120);
+function receiptDate(lines){
+  let hasDateLabel=false;
+  for(const field of [RECEIPT_TIME_LABEL,RECEIPT_TRANSACTION_DATE]){
+    const reads=lines.flatMap((line,index)=>{
+      const label=line.match(field)?.[0];
+      return label?[calendarReceiptDate(receiptFieldValue(line,label)||lines[index+1]||'')]:[];
+    });
+    if(reads.length)hasDateLabel=true;
+    const dates=[...new Set(reads.filter(Boolean))];
+    if(dates.length)return dates.length===1?dates[0]:'';
+  }
+  if(hasDateLabel)return '';
+  for(const [index,line] of lines.entries()){
+    if(RECEIPT_OTHER_DATE.test(lines[index-1]||''))continue;
+    const date=calendarReceiptDate(line.replace(/^日期\s*:?\s*/,''));
+    if(date)return date;
   }
   return '';
 }
 
-function receiptAmount(line,label=''){
-  const value=label?line.slice(line.indexOf(label)+label.length):line;
+function receiptMerchant(lines){
+  for(const field of [RECEIPT_MERCHANT_LABEL,RECEIPT_ITEM_LABEL]){
+    for(const [index,line] of lines.entries()){
+      const label=line.match(field)?.[0];
+      if(!label||RECEIPT_OTHER_DATE.test(line))continue;
+      const value=receiptFieldValue(line,label)||lines[index+1]||'';
+      if(RECEIPT_DATE.exec(value)?.index===0)continue;
+      if(RECEIPT_TIME_LABEL.test(value)||RECEIPT_TRANSACTION_DATE.test(value)||RECEIPT_OTHER_DATE.test(value)||RECEIPT_MERCHANT_LABEL.test(value)||RECEIPT_ITEM_LABEL.test(value)||RECEIPT_MERCHANT_OTHER_FIELD.test(value)||RECEIPT_AMOUNT_FIELDS.some(field=>field.label.test(value)))continue;
+      const name=value.split(/[-\s]*(?:订单(?:编)?号|商户单号|交易单号|支付单号|收款单号)/)[0].trim();
+      if(RECEIPT_NON_AMOUNT_FIELD.test(name)||RECEIPT_INVALID_STATUS.test(name)||!/\p{L}/u.test(name))continue;
+      return name.slice(0,120);
+    }
+  }
+  return '';
+}
+
+function receiptAmount(value,{allowInteger=false}={}){
   const numberTokens=/(?:¥\s*|(?<![A-Za-z\d.,:]))([-+]?\s*(?:\d{1,3}(?:,\d{3})+|\d{1,9})(?:\s*\.\s*\d{1,2})?)(?:\s*元)?(?![\d.,:])/g;
-  const matches=[...value.matchAll(numberTokens)],chosen=matches.find(match=>match[0].includes('¥'))||matches.find(match=>match[1].includes('.'))||(label?matches[0]:null);
+  const matches=[...value.matchAll(numberTokens)],chosen=matches.find(match=>match[0].includes('¥'))||matches.find(match=>match[1].includes('.'))||(allowInteger?matches[0]:null);
   if(!chosen)return null;
   const signed=chosen[1].replace(/[\s,]/g,''),expression=signed.replace(/^[-+]/,'');
   let cents;try{cents=parseMoneyExpression(expression)}catch{return null}
   return cents>0?{cents,signed,token:chosen[0]}:null;
+}
+
+const RECEIPT_EXACT_AMOUNT=/^(?:(?:¥|CNY|RMB|人民币)\s*)?[-+]?\s*(?:\d{1,9}|\d{1,3}(?:,\d{3}){1,2})(?:\s*\.\s*\d{1,2})?(?:\s*(?:元(?:\s*\(人民币\))?|CNY|RMB|人民币))?$/i;
+const RECEIPT_CURRENCY_LINE=/^(?:¥|CNY|RMB|人民币)$/i;
+
+function exactReceiptAmount(value){
+  const normalized=value.replace(/^([-+])\s*(¥|CNY|RMB|人民币)\s*/i,'$2$1');
+  if(!RECEIPT_EXACT_AMOUNT.test(normalized))return null;
+  return receiptAmount(normalized.replace(/^(?:CNY|RMB|人民币)\s*/i,'¥'),{allowInteger:true});
+}
+
+function followsNonAmountField(lines,index){
+  let previous=index-1;
+  while(previous>=0&&RECEIPT_CURRENCY_LINE.test(lines[previous]))previous--;
+  const label=lines[previous]||'';
+  return RECEIPT_NON_AMOUNT_FIELD.test(label)&&!/\d/.test(label);
+}
+
+function receiptLabeledAmounts(lines){
+  return lines.flatMap((line,index)=>{
+    const field=RECEIPT_AMOUNT_FIELDS.find(item=>item.label.test(line));
+    if(!field)return [];
+    const label=line.match(field.label)[0],next=lines[index+1]||'';
+    const inlineValue=receiptFieldValue(line,label).replace(/^\((?:元|人民币)\)\s*:?\s*/,'');
+    let value=inlineValue||next;
+    if(RECEIPT_CURRENCY_LINE.test(value)){
+      value+=' '+(lines[index+(inlineValue?1:2)]||'');
+    }
+    const metadata=value.search(RECEIPT_NON_AMOUNT_FIELD);
+    if(metadata>=0)value=value.slice(0,metadata).replace(/[\s(,;]+$/,'');
+    return [{line,kind:field.kind,rank:field.rank,amount:exactReceiptAmount(value)}];
+  });
+}
+
+function receiptWarnings(recognizedDate,fallbackDate,merchant,manual){
+  const warnings=['请核对金额、日期和分类后入账'];
+  if(!recognizedDate)warnings.push(fallbackDate?'未识别到交易日期，请核对预填日期':'未识别到日期');
+  if(!merchant)warnings.push('用途需要核对');
+  if(manual)warnings.push(manual);
+  return warnings;
 }
 
 // Evidence for an isolated OCR line must include the currency sign and the
@@ -270,28 +345,28 @@ export function normalizeReceiptCurrencyAmount(value){
 // Amounts remain editable until the user confirms the screenshot.
 export function parseReceiptText(value,{date='',categories=DEFAULT_FINANCE_CATEGORIES,primaryAmount=''}={}){
   const text=normalizeReceiptText(value),lines=text.split(/\r?\n/).map(line=>line.trim().replace(/^一(?=\s*\d+\s*\.\s*\d{2}$)/,'-')).filter(Boolean);
-  if(lines.some(line=>/^(?:当前状态\s*:?\s*)?(?:待支付|支付失败|交易关闭|交易取消|已取消|未支付)\s*$/.test(line)))return [];
-  const merchant=receiptMerchant(lines),recognizedDate=receiptDate(lines,'');
-  const labeled=lines.flatMap(line=>{
-    const actual=line.match(ACTUAL_AMOUNT_LABEL),label=(actual||line.match(AMOUNT_LABEL))?.[0];
-    if(!label||RECEIPT_NON_AMOUNT_FIELD.test(line.slice(0,line.indexOf(label))))return [];
-    const amount=receiptAmount(line,label);
-    return amount?[{line,label,amount,actual:Boolean(actual)}]:[];
-  });
-  const actual=labeled.filter(candidate=>candidate.actual);
+  if(lines.some(line=>RECEIPT_INVALID_STATUS.test(line)))return [];
+  const merchant=receiptMerchant(lines),recognizedDate=receiptDate(lines);
+  const labeled=receiptLabeledAmounts(lines),strongestRank=Math.max(0,...labeled.map(candidate=>candidate.rank));
+  const strongest=labeled.filter(candidate=>candidate.rank===strongestRank);
   const signedPrimary=normalizeReceiptText(primaryAmount).replace(/\s+/g,'');
   const primary=/^[-+]\d{1,9}\.\d{2}$/.test(signedPrimary)?signedPrimary:normalizeReceiptCurrencyAmount(primaryAmount);
   const main=primary?receiptAmount(primary):null;
-  const candidates=actual.length?actual:main?[{line:primary,amount:main}]:labeled.length?labeled:lines.flatMap(line=>{
-    if(RECEIPT_NON_AMOUNT_FIELD.test(line)||RECEIPT_TIME_LABEL.test(line)||RECEIPT_DATE.test(line)||!/(?:¥\s*[-+]?\s*\d|(?:^|\s)[-+]\s*\d+\s*\.\s*\d{2}\b|\d+\s*\.\s*\d{2}\s*元)/.test(line))return [];
+  const best=strongestRank>=2||!main?strongest:[];
+  const distinct=new Map(best.filter(row=>row.amount).map(row=>[(row.kind||'')+':'+row.amount.cents,row]));
+  if(best.length&&distinct.size!==1){
+    const kind=best.every(row=>row.kind===best[0].kind)?best[0].kind||'expense':'expense';
+    const purpose=merchant,warning=distinct.size?'检测到多个不同的实付金额，请手动核对':'未能确认实付金额，请手动填写';
+    return [{date:recognizedDate||date,expression:'',purpose,kind,categoryId:suggestFinanceCategory(purpose,categories,kind),confidence:0,warnings:receiptWarnings(recognizedDate,date,merchant,warning)}];
+  }
+  const candidates=best.length?[...distinct.values()]:main?[{line:primary,amount:main}]:lines.flatMap((line,index)=>{
+    if(RECEIPT_NON_AMOUNT_FIELD.test(line)||RECEIPT_TIME_LABEL.test(line)||RECEIPT_TRANSACTION_DATE.test(line)||RECEIPT_DATE.test(line)||!/(?:¥\s*[-+]?\s*\d|(?:^|\s)[-+]\s*\d+\s*\.\s*\d{2}\b|\d+\s*\.\s*\d{2}\s*元)/.test(line))return [];
+    if(exactReceiptAmount(line)&&followsNonAmountField(lines,index))return [];
     const amount=receiptAmount(line);return amount?[{line,amount}]:[];
   });
-  return candidates.slice(0,30).map(({line,label,amount})=>{
-    const kind=/退款/.test(line)||(/退款成功/.test(text)&&candidates.length===1)?'refund':amount.signed.startsWith('+')||/(?:实收|到账|收入|收款成功)/.test(line)?'income':'expense';
-    const purpose=merchant||line.replace(amount.token,'').replace(ACTUAL_AMOUNT_LABEL,'').replace(AMOUNT_LABEL,'').replace(/[:：]/g,'').trim().slice(0,120)||'截图识别';
-    const warnings=['请核对金额、日期和分类后入账'];
-    if(!recognizedDate)warnings.push(date?'未识别到交易日期，请核对预填日期':'未识别到日期');
-    if(!merchant)warnings.push('用途需要核对');
-    return {date:recognizedDate||date,expression:formatFinanceMoney(amount.cents).replace(/,/g,''),purpose,kind,categoryId:suggestFinanceCategory(purpose,categories,kind),confidence:label||main?'medium':'low',warnings};
+  return candidates.slice(0,30).map(({line,kind:fieldKind,rank,amount})=>{
+    const kind=fieldKind||(/退款/.test(line)||(/退款成功/.test(text)&&candidates.length===1)?'refund':amount.signed.startsWith('+')||/(?:实收|到账|收入|收款成功)/.test(line)?'income':'expense');
+    const purpose=merchant||(!rank&&line.replace(amount.token,'').replace(/[:：]/g,'').trim().slice(0,120))||'截图识别';
+    return {date:recognizedDate||date,expression:formatFinanceMoney(amount.cents).replace(/,/g,''),purpose,kind,categoryId:suggestFinanceCategory(purpose,categories,kind),confidence:rank||main?'medium':'low',warnings:receiptWarnings(recognizedDate,date,merchant)};
   });
 }

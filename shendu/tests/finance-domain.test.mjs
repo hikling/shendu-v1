@@ -279,3 +279,54 @@ test('an isolated amount pass requires currency or a sign and cannot override th
   assert.deepEqual(parseReceiptText('当前状态：待支付',{primaryAmount:'¥26.00'}),[]);
   assert.equal(parseReceiptText('支付成功',{primaryAmount:'- 12.\n34'})[0].expression,'12.34');
 });
+
+test('receipt OCR binds split payment fields and favors the actual payment over order figures',()=>{
+  const text='交易详情\n商品名称：编辑本\n原价 ￥100.00\n订单金额 ￥95.00\n付款金额 CNY88.00\n实 付 金 额（元）：\n￥\n４３．２５\n优惠 ￥20.00\n交易时间 2026-10-01\n付 款 时 间\n2026 年 10 月 3 日 08:30:22\n商户简称：\n早餐铺\n交易单号\n123456789012';
+  const rows=parseReceiptText(text,{primaryAmount:'¥95.00',date:'2026-10-02'});
+  assert.equal(rows.length,1);assert.equal(rows[0].expression,'43.25');assert.equal(rows[0].kind,'expense');
+  assert.equal(rows[0].date,'2026-10-03');assert.equal(rows[0].purpose,'早餐铺');assert.equal(rows[0].categoryId,'food');
+  assert.equal(parseReceiptText('实付金额：¥43.25（优惠 ¥20.00）')[0].expression,'43.25');
+  assert.equal(parseReceiptText('实付金额 -￥23.00')[0].expression,'23.00');
+});
+
+test('explicit payment labels support currency codes and compete by exact paid amount',()=>{
+  const repeated=parseReceiptText('本次支付（人民币）：\n1,204.50元\n付款金额 RMB1,204.50\n合计金额 ￥1210.00',{primaryAmount:'¥1210.00'});
+  assert.equal(repeated.length,1);assert.equal(repeated[0].expression,'1204.50');
+  const conflicting=parseReceiptText('实付金额\n￥25.70\n实际支付金额 CNY26.70\n扣款日期：2026/10/03\n商户名称：早餐铺',{primaryAmount:'¥25.70'});
+  assert.equal(conflicting.length,1);assert.equal(conflicting[0].expression,'');assert.equal(conflicting[0].confidence,0);
+  assert.equal(conflicting[0].date,'2026-10-03');assert.equal(conflicting[0].purpose,'早餐铺');
+  assert.ok(conflicting[0].warnings.some(warning=>warning.includes('多个不同的实付金额')));
+});
+
+test('unreadable payment fields and split non-payment fields stay out of recognized amounts',()=>{
+  const fields='订单金额\n¥89.00\n优惠\n¥8.00\n账户余额\n¥515.00\n订单编号\n123456789012\n原价 ¥95.00';
+  assert.deepEqual(parseReceiptText(fields),[]);
+  assert.deepEqual(parseReceiptText('交易成功\n优惠金额\n￥\n5.20元'),[]);
+  assert.deepEqual(parseReceiptText('交易成功\n账户余额\n人民币\n515.20元'),[]);
+  assert.deepEqual(parseReceiptText('交易成功\n账户余额\n￥\n人民币\n515.20元'),[]);
+  const unreadable=parseReceiptText('实付金额\n订单编号 123456789012\n'+fields,{primaryAmount:'¥89.00'});
+  assert.equal(unreadable.length,1);assert.equal(unreadable[0].expression,'');
+  assert.ok(unreadable[0].warnings.some(warning=>warning.includes('手动填写')));
+});
+
+test('receipt OCR keeps missing or conflicting transaction dates editable and avoids adjacent merchant metadata',()=>{
+  const fields='商户名称\n商户地址 迎春路\n交易说明 购买文具\n付款金额 ¥28.00\n订单创建时间\n2026-09-30';
+  const missing=parseReceiptText(fields,{date:'2026-10-03'})[0];
+  assert.equal(missing.date,'2026-10-03');assert.equal(missing.purpose,'购买文具');
+  assert.ok(missing.warnings.some(warning=>warning.includes('核对预填日期')));
+  const conflict=parseReceiptText(fields+'\n扣款时间\n2026-10-01\n付款时间\n2026-10-02',{date:'2026-10-03'})[0];
+  assert.equal(conflict.date,'2026-10-03');assert.ok(conflict.warnings.some(warning=>warning.includes('核对预填日期')));
+  const invalid=parseReceiptText(fields+'\n2026-09-29\n支付时间：2026-02-30',{date:'2026-10-03'})[0];
+  assert.equal(invalid.date,'2026-10-03');assert.ok(invalid.warnings.some(warning=>warning.includes('核对预填日期')));
+  const dateInsteadOfMerchant=parseReceiptText('商户名称\n2026年10月6日\n实付金额 ¥32.00')[0];
+  assert.equal(dateInsteadOfMerchant.date,'2026-10-06');assert.equal(dateInsteadOfMerchant.purpose,'截图识别');
+});
+
+test('split receipt amounts preserve refunds and income and reject clearly unsettled status',()=>{
+  for(const status of ['交易状态：\n交易已关闭','等待买家付款','订单状态：未付款','当前状态：支付中','付款失败。','支付失败，请重新支付','交易失败','扣款失败','转账状态：转账失败']){
+    assert.deepEqual(parseReceiptText(status+'\n实付金额\n¥28.00',{primaryAmount:'¥28.00'}),[],status);
+  }
+  const income=parseReceiptText('收款成功\n实收款金额\nCNY 64.00\n收款日期\n2026-10-08')[0];
+  assert.equal(income.kind,'income');assert.equal(income.date,'2026-10-08');
+  assert.equal(parseReceiptText('退款成功\n已退金额\n人民币 15.00')[0].kind,'refund');
+});
