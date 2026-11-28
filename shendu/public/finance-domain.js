@@ -226,7 +226,7 @@ const RECEIPT_DATE=/(?<!\d)(20\d{2})\s*[年/.-]\s*(\d{1,2})\s*[月/.-]\s*(\d{1,2
 const RECEIPT_TIME_LABEL=/(?:支付|付款|转账|交易|到账|退款)(?:时间|日期)/;
 const ACTUAL_AMOUNT_LABEL=/实(?:际)?(?:支付|付(?:款)?|收(?:款)?)(?:金额)?|到账金额|退款金额/;
 const AMOUNT_LABEL=/(?:支付|付款|合计|收支)金额/;
-const NON_AMOUNT_FIELD=/(?:余额|优惠|折扣|减免|手续费|订单(?:编)?号|单号|交易号|账单号|流水号|支付方式|收单机构)/;
+export const RECEIPT_NON_AMOUNT_FIELD=/(?:余额|优惠|折扣|减免|手续费|订单(?:编)?号|单号|交易号|账单号|流水号|支付方式|收单机构)/;
 
 function receiptDate(lines,fallback){
   for(const line of [...lines.filter(line=>RECEIPT_TIME_LABEL.test(line)),...lines]){
@@ -258,22 +258,32 @@ function receiptAmount(line,label=''){
   return cents>0?{cents,signed,token:chosen[0]}:null;
 }
 
+// Evidence for an isolated OCR line must include the currency sign and the
+// entire amount. Do not use this to guess an amount from a digit-only line.
+export function normalizeReceiptCurrencyAmount(value){
+  const line=normalizeReceiptText(value).trim();
+  if(!/^¥[ \t]*(?:\d{1,9}|\d{1,3}(?:,\d{3}){1,2})[ \t]*\.[ \t]*\d{2}$/.test(line))return '';
+  const canonical=line.replace(/[ \t,]/g,'');
+  return receiptAmount(canonical)?canonical:'';
+}
+
 // Amounts remain editable until the user confirms the screenshot.
 export function parseReceiptText(value,{date='',categories=DEFAULT_FINANCE_CATEGORIES,primaryAmount=''}={}){
   const text=normalizeReceiptText(value),lines=text.split(/\r?\n/).map(line=>line.trim().replace(/^一(?=\s*\d+\s*\.\s*\d{2}$)/,'-')).filter(Boolean);
-  if(!lines.length||lines.some(line=>/^(?:当前状态\s*:?\s*)?(?:待支付|支付失败|交易关闭|交易取消|已取消|未支付)\s*$/.test(line)))return [];
+  if(lines.some(line=>/^(?:当前状态\s*:?\s*)?(?:待支付|支付失败|交易关闭|交易取消|已取消|未支付)\s*$/.test(line)))return [];
   const merchant=receiptMerchant(lines),recognizedDate=receiptDate(lines,'');
   const labeled=lines.flatMap(line=>{
     const actual=line.match(ACTUAL_AMOUNT_LABEL),label=(actual||line.match(AMOUNT_LABEL))?.[0];
-    if(!label||NON_AMOUNT_FIELD.test(line.slice(0,line.indexOf(label))))return [];
+    if(!label||RECEIPT_NON_AMOUNT_FIELD.test(line.slice(0,line.indexOf(label))))return [];
     const amount=receiptAmount(line,label);
     return amount?[{line,label,amount,actual:Boolean(actual)}]:[];
   });
   const actual=labeled.filter(candidate=>candidate.actual);
-  const primary=normalizeReceiptText(primaryAmount).replace(/\s+/g,'');
-  const main=/^[-+]\d{1,9}\.\d{2}$/.test(primary)?receiptAmount(primary):null;
+  const signedPrimary=normalizeReceiptText(primaryAmount).replace(/\s+/g,'');
+  const primary=/^[-+]\d{1,9}\.\d{2}$/.test(signedPrimary)?signedPrimary:normalizeReceiptCurrencyAmount(primaryAmount);
+  const main=primary?receiptAmount(primary):null;
   const candidates=actual.length?actual:main?[{line:primary,amount:main}]:labeled.length?labeled:lines.flatMap(line=>{
-    if(NON_AMOUNT_FIELD.test(line)||RECEIPT_TIME_LABEL.test(line)||RECEIPT_DATE.test(line)||!/(?:¥\s*[-+]?\s*\d|(?:^|\s)[-+]\s*\d+\s*\.\s*\d{2}\b|\d+\s*\.\s*\d{2}\s*元)/.test(line))return [];
+    if(RECEIPT_NON_AMOUNT_FIELD.test(line)||RECEIPT_TIME_LABEL.test(line)||RECEIPT_DATE.test(line)||!/(?:¥\s*[-+]?\s*\d|(?:^|\s)[-+]\s*\d+\s*\.\s*\d{2}\b|\d+\s*\.\s*\d{2}\s*元)/.test(line))return [];
     const amount=receiptAmount(line);return amount?[{line,amount}]:[];
   });
   return candidates.slice(0,30).map(({line,label,amount})=>{

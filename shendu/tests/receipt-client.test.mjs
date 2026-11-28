@@ -13,7 +13,10 @@ async function browser({recognize=async()=>({data:{text:'商户：早餐店\n支
   const originals=new Map();const set=(name,value)=>{originals.set(name,Object.getOwnPropertyDescriptor(globalThis,name));Object.defineProperty(globalThis,name,{value,configurable:true,writable:true})};
   const canvases=[],bitmaps=[],workers=[],fetches=[];
   set('location',{origin:'https://shendu.test'});
-  set('createImageBitmap',async()=>{const image={width:800,height:1600,closed:false,close(){this.closed=true}};bitmaps.push(image);return image});
+  set('createImageBitmap',async file=>{
+    const size=inspectReceiptImage(await file.arrayBuffer(),file.type);
+    const image={...size,closed:false,close(){this.closed=true}};bitmaps.push(image);return image;
+  });
   set('document',{createElement:()=>{const canvas={width:0,height:0,getContext:()=>({fillRect(){},drawImage(){}}),toBlob(callback,type,quality){callback(encode?encode({type,quality,canvas}):new Blob(['compressed-only'],{type}))}};canvases.push(canvas);return canvas}});
   set('fetch',async(url,args)=>{fetches.push({url,args});return transfer?transfer(url,args):{ok:true}});
   set('__receiptOcrLibrary',{createWorker:async(...args)=>{const instance={recognize,terminate:async()=>{instance.terminated=true},args};workers.push(instance);return createWorker?await createWorker(instance):instance}});
@@ -103,6 +106,86 @@ test('bill geometry rescans the central amount as a single numeric line and keep
     assert.equal(candidates[0].expression,'16.25');assert.equal(candidates[0].date,'2026-10-03');
     assert.equal(candidates[0].categoryId,'transport');
   }finally{b.restore()}
+});
+
+test('a compact payment amount is retried as a raw line, then uses a confirmed yuan symbol',async()=>{
+  const calls=[];
+  const b=await browser({recognize:async(blob,options,output)=>{
+    calls.push({blob,options,output});
+    return {data:calls.length===1?{text:'Y126.40\n',confidence:87}:{text:'¥126.40\n',confidence:86}};
+  }});
+  try{
+    const result=await b.client.processReceiptFiles([screenshot(180,80)],{upload:false});
+    assert.equal(calls.length,2);
+    assert.equal(calls[0].output.blocks,true);
+    assert.deepEqual(calls[1].options,{tessedit_pageseg_mode:'13'});
+    assert.equal(calls[1].blob,calls[0].blob);
+    assert.deepEqual(result.candidates.map(({expression,kind})=>({expression,kind})),[{expression:'126.40',kind:'expense'}]);
+    assert.equal(result.imageStatus,'not_stored');
+    assert.equal(b.fetches.length,0);
+  }finally{b.restore()}
+});
+
+test('a full payment screenshot rereads only the prominent line and keeps receipt metadata',async()=>{
+  const calls=[],amountBox={x0:280,x1:520,y0:317,y1:387};
+  const b=await browser({recognize:async(blob,options)=>{
+    calls.push(options);
+    return {data:calls.length===1?{
+      text:'支付成功\ny126.40\n商户简称：地铁\n支付时间 2026 年 10 月 3 日',
+      blocks:[{paragraphs:[{lines:[{text:'y126.40',bbox:amountBox}]}]}]
+    }:{text:'￥126.40',confidence:86}};
+  }});
+  try{
+    const {candidates}=await b.client.processReceiptFiles([screenshot()],{upload:false});
+    assert.equal(calls.length,2);
+    const {rectangle,...options}=calls[1];
+    assert.deepEqual(options,{tessedit_pageseg_mode:'13'});
+    assert.ok(rectangle.left<=amountBox.x0&&rectangle.left+rectangle.width>=amountBox.x1);
+    assert.ok(rectangle.top<=amountBox.y0&&rectangle.top+rectangle.height>=amountBox.y1);
+    assert.ok(rectangle.width<800&&rectangle.height<1600);
+    assert.equal(candidates.length,1);
+    assert.equal(candidates[0].expression,'126.40');
+    assert.equal(candidates[0].date,'2026-10-03');
+    assert.equal(candidates[0].categoryId,'transport');
+  }finally{b.restore()}
+});
+
+test('a compact amount stays unresolved when the second OCR pass cannot confirm the same value',async()=>{
+  for(const scan of [{text:'126.40',confidence:90},{text:'¥126.41',confidence:90},{text:'¥126.40',confidence:44}]){
+    let reads=0;
+    const b=await browser({recognize:async()=>({data:++reads===1?{text:'Y126.40'}:scan})});
+    try{
+      const {candidates}=await b.client.processReceiptFiles([screenshot(180,80)],{upload:false});
+      assert.equal(reads,2);
+      assert.equal(candidates.length,1);
+      assert.equal(candidates[0].expression,'',JSON.stringify(scan));
+    }finally{b.restore()}
+  }
+});
+
+test('a yuan recheck skips reference IDs, ambiguous payment lines and already readable amounts',async()=>{
+  const cases=[
+    {lines:['订单编号 Y126.40'],wide:true,expression:''},
+    {lines:['Y126.40'],wide:false,expression:''},
+    {lines:['支付成功','账户 余额','Y126.40'],wide:false,expression:''},
+    {lines:['支付成功','订单 编号','Y126.40'],wide:false,expression:''},
+    {lines:['支付成功','Y126.40','Y127.40'],wide:false,expression:''},
+    {lines:['支付金额 ¥124.40','Y126.40'],wide:false,expression:'124.40'}
+  ];
+  for(const {lines,wide,expression} of cases){
+    let reads=0;
+    const b=await browser({recognize:async()=>{
+      reads++;
+      return {data:{text:lines.join('\n'),blocks:[{paragraphs:[{lines:lines.map((text,index)=>({text,bbox:{
+        x0:20,x1:150,y0:20+index*55,y1:55+index*55
+      }}))}]}]}};
+    }});
+    try{
+      const {candidates}=await b.client.processReceiptFiles([wide?screenshot(180,80):screenshot()],{upload:false});
+      assert.equal(reads,1,lines.join(' / '));
+      assert.equal(candidates[0].expression,expression);
+    }finally{b.restore()}
+  }
 });
 
 test('OCR failure preserves manual candidates and never creates ledger entries',async()=>{

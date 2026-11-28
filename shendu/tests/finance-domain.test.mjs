@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseMoneyExpression,parseFinanceLines,hasPendingFinanceDraft,formatFinanceMoney,suggestFinanceCategory,financeCategoryLabel,DEFAULT_FINANCE_CATEGORIES,parseReceiptText} from '../public/finance-domain.js';
+import {parseMoneyExpression,parseFinanceLines,hasPendingFinanceDraft,formatFinanceMoney,suggestFinanceCategory,financeCategoryLabel,DEFAULT_FINANCE_CATEGORIES,normalizeReceiptCurrencyAmount,parseReceiptText} from '../public/finance-domain.js';
 import {normalizeFinanceDraft,financeDraftPending} from '../finance-ledger.mjs';
 
 test('decimal calculations use exact integer cents and never evaluate code',()=>{
@@ -256,4 +256,26 @@ test('a dedicated amount read replaces the whole-page guess but yields to explic
 
 test('receipt OCR ignores order numbers, dates and non-payment money fields',()=>{
   assert.deepEqual(parseReceiptText('14:57\n交易时间 2026.11.24 10:32:07\n交易单号 -8.00\n订单编号 ¥944.00\n手续费 ¥9.00\n账户余额 ¥199.00\n商品 2026-11-24\n001'),[]);
+});
+
+test('recognizes a standalone yuan amount when the whole-page pass finds no text',()=>{
+  for(const [raw,expression] of [['¥ 26.00','26.00'],['￥６１０．００','610.00'],['¥7 . 42\n','7.42'],['￥ 1,234.56','1234.56']]){
+    assert.equal(normalizeReceiptCurrencyAmount(raw),'¥'+expression);
+    const rows=parseReceiptText('',{primaryAmount:raw,date:'2026-10-03'});
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].expression,expression);
+    assert.equal(rows[0].kind,'expense');
+    assert.equal(rows[0].date,'2026-10-03');
+    assert.ok(rows[0].warnings.some(warning=>warning.includes('核对预填日期')));
+  }
+});
+
+test('an isolated amount pass requires currency or a sign and cannot override the payment status',()=>{
+  for(const partial of ['26.00','Y26.00','¥26.000','¥0.00','¥1,00.00','¥123456789012.00','¥12 34.56','¥26\n.00','¥26.00\n610.00','余额 ¥26.00']){
+    assert.equal(normalizeReceiptCurrencyAmount(partial),'',partial);
+    assert.deepEqual(parseReceiptText('',{primaryAmount:partial}),[],partial);
+  }
+  assert.equal(parseReceiptText('实付金额 ¥7.42',{primaryAmount:'¥26.00'})[0].expression,'7.42');
+  assert.deepEqual(parseReceiptText('当前状态：待支付',{primaryAmount:'¥26.00'}),[]);
+  assert.equal(parseReceiptText('支付成功',{primaryAmount:'- 12.\n34'})[0].expression,'12.34');
 });

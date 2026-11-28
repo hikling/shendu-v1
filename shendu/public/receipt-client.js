@@ -1,4 +1,4 @@
-import {parseReceiptText} from './finance-domain.js?v=1.0.0-audit1';
+import {RECEIPT_NON_AMOUNT_FIELD,normalizeReceiptCurrencyAmount,parseReceiptText} from './finance-domain.js?v=1.0.0-compact-ocr1';
 
 export const RECEIPT_LIMITS=Object.freeze({files:20,fileBytes:20*1024*1024,pixels:32*1024*1024,imageBytes:2*1024*1024,thumbBytes:96*1024});
 let worker=null,workerPromise=null,workerGeneration=0,activeBatch=null,ocrProgress=()=>{};
@@ -97,8 +97,10 @@ function resetWorker(abortBatch){
 }
 export function disposeReceiptWorker(){resetWorker(true)}
 
+const receiptLines=blocks=>(blocks||[]).flatMap(block=>block.paragraphs.flatMap(paragraph=>paragraph.lines));
+
 function paymentAmountRegion(blocks,{width,height}){
-  const lines=(blocks||[]).flatMap(block=>block.paragraphs.flatMap(paragraph=>paragraph.lines))
+  const lines=receiptLines(blocks)
     .map(line=>({text:line.text.replace(/\s/g,''),box:line.bbox})).sort((a,b)=>a.box.y0-b.box.y0);
   const heading=lines.find(line=>/交易详情|[账帐]单/.test(line.text));
   if(!heading)return null;
@@ -113,6 +115,26 @@ function paymentAmountRegion(blocks,{width,height}){
   return {top,left:Math.round(width*.245),width:Math.round(width*.565),height:amountHeight};
 }
 
+function currencyRetryRegion(data,{width,height}){
+  const expectedAmount=value=>{
+    const text=value.normalize('NFKC').trim();
+    return /^[Yy]/.test(text)?normalizeReceiptCurrencyAmount(text.replace(/^[Yy]/,'¥')):'';
+  };
+  const cropped=width>=height*1.5&&expectedAmount(data.text||'');
+  if(cropped)return {expected:cropped};
+  if(!/(?:支付|付款|收款|交易详情|[账帐]单)/.test((data.text||'').replace(/\s/g,'')))return null;
+  const lines=receiptLines(data.blocks).sort((a,b)=>a.bbox.y0-b.bbox.y0);
+  const candidates=lines.filter(({text,bbox},index)=>
+    bbox.y0<height*.55&&bbox.y1-bbox.y0>=Math.max(16,width*.035)&&expectedAmount(text)&&
+    !RECEIPT_NON_AMOUNT_FIELD.test((lines[index-1]?.text||'').replace(/\s/g,'')));
+  if(candidates.length!==1)return null;
+  const [{text,bbox}]=candidates,padding=Math.ceil((bbox.y1-bbox.y0)*.18);
+  const left=Math.max(0,bbox.x0-padding),top=Math.max(0,bbox.y0-padding);
+  const regionWidth=Math.min(width,bbox.x1+padding)-left,regionHeight=Math.min(height,bbox.y1+padding)-top;
+  if(regionWidth<=0||regionHeight<=0)return null;
+  return {expected:expectedAmount(text),rectangle:{left,top,width:regionWidth,height:regionHeight}};
+}
+
 async function recognize(image,{isCurrent,signal,onProgress}){
   const generation=workerGeneration;
   ocrProgress=message=>{if(!signal?.aborted&&isCurrent())onProgress({stage:'recognizing',message:'正在本地识别截图',progress:Number(message.progress)||0})};
@@ -123,12 +145,19 @@ async function recognize(image,{isCurrent,signal,onProgress}){
       const {data}=await engine.recognize(image.blob,{},{blocks:true});
       assertCurrent(isCurrent,signal);
       const text=data?.text||'',rectangle=paymentAmountRegion(data?.blocks,image);
-      if(!rectangle)return {text};
       try{
-        // Raw-line mode reads the amount without the surrounding merchant and
-        // metadata. Its digit whitelist keeps OCR from substituting letters.
-        const scan=await engine.recognize(image.blob,{rectangle,tessedit_pageseg_mode:'13',tessedit_char_whitelist:'0123456789.-+'});
-        return {text,primaryAmount:scan.data?.confidence>=45?scan.data.text:''};
+        if(rectangle){
+          // Preserve the signed amount pass for WeChat's full-page layout.
+          const scan=await engine.recognize(image.blob,{rectangle,tessedit_pageseg_mode:'13',tessedit_char_whitelist:'0123456789.-+'});
+          return {text,primaryAmount:scan.data?.confidence>=45?scan.data.text:''};
+        }
+        const retry=data&&currencyRetryRegion(data,image);
+        if(!retry||parseReceiptText(text).length)return {text};
+        // Do not force a Latin Y to match a currency sign. Re-read the line
+        // without a whitelist and require both scans to agree on the digits.
+        const scan=await engine.recognize(image.blob,{tessedit_pageseg_mode:'13',...(retry.rectangle?{rectangle:retry.rectangle}:{})});
+        const amount=normalizeReceiptCurrencyAmount(scan.data?.text);
+        return {text,primaryAmount:scan.data?.confidence>=45&&amount===retry.expected?amount:''};
       }catch(caught){assertCurrent(isCurrent,signal);return {text}}
     })();
     const result=await Promise.race([task,new Promise((_,reject)=>{
