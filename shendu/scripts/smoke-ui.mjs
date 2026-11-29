@@ -29,7 +29,11 @@ for (const path of scripts) {
   }
 }
 assert.ok(bridgeFound, 'App must import the built component runtime');
-for(const path of ['/browser-navigation.js','/finance-domain.js','/finance-ui.js','/finance-receipt-matching.js','/receipt-client.js','/daily-flow.js'])await resource(path,/javascript/);
+for(const path of ['/browser-navigation.js','/finance-domain.js','/finance-ui.js','/finance-receipt-matching.js','/receipt-client.js','/daily-flow.js','/date-marks-ui.js','/date-marks-domain.js'])await resource(path,/javascript/);
+assert.match(await resource('/date-marks',/text\/html/),/<div id="app"><\/div>/);
+const calendarArt=await fetch(new URL('/assets/date-marks/calendar.webp',base),{method:'HEAD'});
+assert.equal(calendarArt.status,200,'Date marks header art is missing');
+assert.match(calendarArt.headers.get('content-type')||'',/image\/webp/);
 const ocr=JSON.parse(await resource('/ocr/manifest.json',/json|octet-stream/));
 assert.ok(ocr.files.some(file=>file.path==='worker.min.js'),'Local OCR worker must be packaged');
 assert.ok(ocr.files.some(file=>file.path==='lang/chi_sim.traineddata.gz'),'Local Chinese OCR data must be packaged');
@@ -39,4 +43,4 @@ for(const file of ocr.files){
   assert.equal(response.status,200,`Local OCR asset missing: ${file.path}`);
   assert.equal(Number(response.headers.get('content-length')),file.bytes,`Local OCR asset size differs: ${file.path}`);
 }
-console.log('Health, HTML, browser navigation, finance modules, local shadcn resources and packaged OCR assets passed.');
+console.log('Health, HTML, browser navigation, date marks, finance modules, local shadcn resources and packaged OCR assets passed.');

@@ -7,11 +7,12 @@ import {DAILY_STEPS,dailyStepIssues,dailyPrompts,dailyPromptIssues,dailyPromptNe
 import {dailyCalendarModel,dailyCalendarDateLabel} from './daily-calendar.js?v=1.0.0-art1';
 import {EXTENDED_FLOW,extendedPrompts,extendedPromptNeighbor,extendedPromptIssues,extendedReviewIssues} from './extended-flow.js?v=1.0.0-audit1';
 import {verificationMinimum} from './verification-policy.js?v=1.0.0-verification2';
-import {createBrowserNavigator} from './browser-navigation.js?v=1.0.0-code-review1';
+import {createBrowserNavigator} from './browser-navigation.js?v=1.0.0-date-marks1';
 import {createReviewNavigator} from './review-navigation.js?v=1.0.0-finance1';
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
 import {createReviewTransition} from './review-transition.js?v=1.0.0-transition1';
 import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.0.0-finance-audit1';
+import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-date-marks1';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
 import {createReviewIntroPicker,reviewIntroLines,reviewIntroLayout} from './review-intros.js?v=1.0.0-intros2';
 const $ = (s, root = document) => root.querySelector(s);
@@ -144,6 +145,7 @@ function newRecord(type,period){const data={answers:{},action:'',ifCondition:'',
 function renderAuth(info={}){
   browserNavigation.suspend();delete state.bootOwner;
   $('#finance-workspace')?.financeController?.dispose();$('#daily-finance')?.financeController?.dispose();
+  $('#date-marks-workspace')?.dateMarksController?.dispose();
   $('.daily-flow')?.reviewTransition?.cancel();
   cancelDailyTypewriter();setDailyImmersive(false);
   dismissDialog($('#rail-root'));closeModal(true);
@@ -168,7 +170,7 @@ function renderAuth(info={}){
   $('#auth-switch')?.addEventListener('click',()=>renderAuth({...info,mode:info.mode==='register'?'login':'register'}));
 }
 
-function headerLink(route,label,extra=''){const active=state.route===route||(route==='finance'&&state.route==='finance-annual');return `<button class="header-link ${active?'active':''}" type="button" data-nav="${route}" ${active?'aria-current="page"':''}>${esc(label)}${extra}</button>`}
+function headerLink(route,label,extra=''){const active=state.route===route||(route==='finance'&&state.route==='finance-annual');return `<button class="header-link ${active?'active':''}" type="button" data-nav="${route}" ${active?'aria-current="page"':''}>${route==='actions'?`<span class="header-action-label">${esc(label)}</span>`:esc(label)}${extra}</button>`}
 function pendingBadge(count){return count>0?`<span class="header-count">${Number(count)}</span>`:''}
 function headerBrandContent(){return '<span class="seal header-seal" aria-hidden="true">慎</span><span class="brand-cn header-wordmark">慎獨</span>'}
 function topbar(){
@@ -182,6 +184,7 @@ function topbar(){
         ${headerLink('history','历史复盘')}
         ${headerLink('actions',actionLabel,`<span data-header-action-count>${pendingBadge(state.stats.pending)}</span>`)}
         ${headerLink('finance','财务收支')}
+        ${headerLink('date-marks','倒计时与纪念日')}
       </nav>
       <div class="header-actions">
         <button class="header-rail-button ${state.route==='calendar'?'active':''}" type="button" id="rail-toggle" data-nav="calendar" aria-label="阶段与日历" ${state.route==='calendar'?'aria-current="page"':''}>阶段与日历</button>
@@ -198,12 +201,12 @@ function topbar(){
       </div>
     </div>
     <nav class="header-mobile-nav" id="mobile-nav" data-ui-native aria-label="手机导航" hidden>
-      <div class="mobile-nav-main">${headerLink('overview','概览')}${headerLink('history','历史复盘')}${headerLink('actions',actionLabel)}${headerLink('finance','财务收支')}</div>
+      <div class="mobile-nav-main">${headerLink('overview','概览')}${headerLink('history','历史复盘')}${headerLink('actions',actionLabel)}${headerLink('finance','财务收支')}${headerLink('date-marks','倒计时与纪念日')}</div>
       <div class="mobile-nav-bottom"><button type="button" class="${state.route==='backup'?'active':''}" data-nav="backup" ${state.route==='backup'?'aria-current="page"':''}>数据备份</button><button type="button" class="${state.route==='users'?'active':''}" data-nav="users" ${state.route==='users'?'aria-current="page"':''}>账户管理</button><button type="button" id="mobile-settings-trigger" data-nav="settings" ${state.route==='settings'?'aria-current="page"':''}>设置</button></div>
     </nav>
   </header>`;
 }
-function shell(content){$('#finance-workspace')?.financeController?.dispose();$('#daily-finance')?.financeController?.dispose();$('.daily-flow')?.reviewTransition?.cancel();cancelDailyTypewriter();setDailyImmersive(false);overviewReelObserver?.disconnect();overviewReelObserver=null;const overview=state.route==='overview';renderMarkup($('#app'),`<div class="app-shell ${overview?'overview-shell':''}">${topbar()}<div class="workspace"><main class="main ${overview?'overview-main':''}" id="main-content">${content}</main></div></div>`);bindCommon()}
+function shell(content){$('#finance-workspace')?.financeController?.dispose();$('#daily-finance')?.financeController?.dispose();$('#date-marks-workspace')?.dateMarksController?.dispose();$('.daily-flow')?.reviewTransition?.cancel();cancelDailyTypewriter();setDailyImmersive(false);overviewReelObserver?.disconnect();overviewReelObserver=null;const overview=state.route==='overview';renderMarkup($('#app'),`<div class="app-shell ${overview?'overview-shell':''}">${topbar()}<div class="workspace"><main class="main ${overview?'overview-main':''}" id="main-content">${content}</main></div></div>`);bindCommon()}
 
 function overviewText(value,limit){const text=String(value??'').replace(/\s+/g,' ').trim(),points=Array.from(text);return points.length>limit?points.slice(0,limit).join('')+'…':text}
 function overviewRecordCard(record,appearance,duplicate=false,index=0){
@@ -1217,6 +1220,16 @@ function financeUiOptions(container,extra={}){
     endWrite:token=>{if(state.settingsWriteOwner===token){delete state.settingsWriteOwner;if(!state.reviewWriteOwner&&!state.dialogWriteOwner&&!state.accountWriteOwner&&!state.adminWriteOwner)state.saving=false}}
   };
 }
+function renderDateMarks(){
+  shell('<div id="date-marks-workspace"></div>');
+  const container=$('#date-marks-workspace'),accountId=state.user.id;
+  const isCurrent=()=>container.isConnected&&state.user?.id===accountId&&state.route==='date-marks';
+  container.dateMarksController=mountDateMarksPage(container,{
+    render:renderMarkup,openModal,closeModal,toast,isCurrent,writeTask:dialogWriteTask,
+    request:(path,options,guard=()=>true)=>request(path,options,()=>isCurrent()&&guard())
+  });
+}
+
 function renderFinance(){
   const initialMonth=state.financeMonth;state.financeMonth=null;
   shell('<div id="finance-workspace"></div>');const container=$('#finance-workspace');
@@ -1408,9 +1421,9 @@ function navigate(route){
  if(TYPES[route])return enterReview(route,defaultPeriod(route),route==='decision');
  browserNavigation.commit({route});
  reviewNavigation.clear();state.route=route;
- document.title=`${({overview:'概览',history:'历史复盘',actions:currentActionTemplate().pageTitle,finance:'财务收支','finance-annual':'年度开销',backup:'数据备份',users:'账户管理',settings:'设置',calendar:'阶段与日历','stage-settings':'阶段与内容设置',guide:'使用指南',activity:'使用日志'}[route]||'慎独')} · 慎独`;
- const render={overview:renderOverview,history:renderHistory,actions:renderActions,finance:renderFinance,'finance-annual':renderFinanceAnnual,backup:renderBackup,users:renderUsers,settings:renderSettings,calendar:renderCalendar,'stage-settings':renderStageSettings,guide:renderGuide,activity:renderActivity}[route];
- if(render){const result=render();if(['settings','calendar','stage-settings','guide','activity','finance','finance-annual'].includes(route)){const heading=$('main h1');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}window.scrollTo({top:0,behavior:'instant'})}return result}
+ document.title=`${({overview:'概览',history:'历史复盘',actions:currentActionTemplate().pageTitle,finance:'财务收支','finance-annual':'年度开销','date-marks':'倒计时与纪念日',backup:'数据备份',users:'账户管理',settings:'设置',calendar:'阶段与日历','stage-settings':'阶段与内容设置',guide:'使用指南',activity:'使用日志'}[route]||'慎独')} · 慎独`;
+ const render={overview:renderOverview,history:renderHistory,actions:renderActions,finance:renderFinance,'finance-annual':renderFinanceAnnual,'date-marks':renderDateMarks,backup:renderBackup,users:renderUsers,settings:renderSettings,calendar:renderCalendar,'stage-settings':renderStageSettings,guide:renderGuide,activity:renderActivity}[route];
+ if(render){const result=render();if(['settings','calendar','stage-settings','guide','activity','finance','finance-annual','date-marks'].includes(route)){const heading=$('main h1');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}window.scrollTo({top:0,behavior:'instant'})}return result}
  renderReview('daily');
 }
 

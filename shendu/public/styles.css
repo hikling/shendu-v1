@@ -535,6 +535,8 @@ body[data-scroll-locked] .shendu-header{padding-right:var(--removed-body-scroll-
 .header-nav{display:flex;align-items:center;gap:clamp(2px,.6vw,10px);min-width:0;height:100%;font-family:"Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
 .header-link,.header-menu-trigger{--nav-color:#175c52;position:relative;min-height:40px;border:0;border-radius:10px;background:transparent;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:7px;color:#4f605a;font:650 .78rem/1.2 "Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;white-space:nowrap;transition:color .2s,background .18s,transform .18s}
 .header-link[data-nav="history"]{--nav-color:#2d527e}.header-link[data-nav="actions"]{--nav-color:#8a5a1f}.header-link[data-nav="finance"]{--nav-color:#175c52}
+.header-nav .header-link[data-nav="actions"]{min-width:0}
+.header-nav .header-action-label{overflow:hidden;text-overflow:ellipsis}
 .header-menu-trigger[data-review-type="weekly"]{--nav-color:#8f4335}.header-menu-trigger[data-review-type="monthly"]{--nav-color:#875b21}.header-menu-trigger[data-review-type="quarterly"]{--nav-color:#345585}.header-menu-trigger[data-review-type="yearly"]{--nav-color:#624782}.header-menu-trigger[data-review-type="decision"]{--nav-color:#455f34}
 .header-link:hover,.header-menu-trigger:hover{color:var(--nav-color);background:color-mix(in srgb,var(--nav-color) 6%,transparent)}
 .header-link.active,.header-menu-trigger.active,.header-menu-trigger[aria-expanded="true"]{color:var(--nav-color)}
@@ -642,6 +644,10 @@ body[data-scroll-locked] .shendu-header{padding-right:var(--removed-body-scroll-
 .overview-empty button span{margin-left:8px}
 @keyframes overview-flow{from{offset-distance:100%}to{offset-distance:0%}}
 @media(max-width:1199px){.header-rail-button{display:inline-flex}}
+@media(min-width:961px) and (max-width:1080px){
+  .header-inner{gap:17px;padding-inline:24px}
+  .header-nav .header-link{padding-inline:10px}
+}
 @media(max-width:960px){
   .app-shell{--header-height:56px}
   .header-inner{padding:0 17px}

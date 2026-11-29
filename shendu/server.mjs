@@ -497,6 +497,31 @@ const validIsoDate = value => {
   const date=new Date(`${value}T00:00:00Z`);return Number.isFinite(date.valueOf())&&date.toISOString().slice(0,10)===value;
 };
 const validEntityId = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value||''));
+const DATE_MARKS_KEY='date_marks';
+function normalizeDateMarkEntries(entries){
+  if(!Array.isArray(entries)||entries.length>100)return null;
+  const ids=new Set(),normalized=[];
+  for(const item of entries){
+    if(!isPlainObject(item))return null;
+    const {id,kind,date}=item;
+    const title=typeof item.title==='string'?item.title.trim():'';
+    const note=typeof item.note==='string'?item.note.trim():null;
+    if(typeof id!=='string'||!validEntityId(id)||!['countdown','anniversary'].includes(kind)||!title||title.length>60||
+      note===null||note.length>240||typeof date!=='string'||!validIsoDate(date)||date<'1900-01-01')return null;
+    const cleanId=id.toLowerCase();
+    if(ids.has(cleanId))return null;
+    ids.add(cleanId);normalized.push({id:cleanId,kind,title,date,note});
+  }
+  return normalized;
+}
+function readDateMarks(userId){
+  return setting(userId,DATE_MARKS_KEY,{revision:'',entries:[]});
+}
+function writeDateMarks(userId,entries){
+  const value={revision:randomUUID(),entries};
+  putSetting(userId,DATE_MARKS_KEY,value);
+  return value;
+}
 // Older site databases may contain record IDs that predate UUID validation.
 // Keep their IDs intact so encrypted content and restored links retain identity.
 const validStoredRecordId = value => typeof value==='string'&&value.length>0&&value.length<=100&&!/[\x00-\x1f\x7f/\\]/.test(value);
@@ -603,7 +628,7 @@ function exportPayload(userId) {
     const user=db.prepare(`SELECT username,display_name FROM users WHERE id=?`).get(userId);
     if(!user)throw new Error('账户不存在');
     const records=db.prepare(`SELECT * FROM records WHERE user_id=? ORDER BY updated_at`).all(userId).map(recordOut);
-    const payload={profile:{username:user.username,displayName:user.display_name},records,stage:normalizeStage(setting(userId,'stage',defaultStage())),theme:normalizeTheme(setting(userId,'theme',defaultTheme())),finance:{...financeLedger.exportUser(userId),receipts:financeReceipts.exportUser(userId)},exportedAt:now()};
+    const payload={profile:{username:user.username,displayName:user.display_name},records,stage:normalizeStage(setting(userId,'stage',defaultStage())),theme:normalizeTheme(setting(userId,'theme',defaultTheme())),finance:{...financeLedger.exportUser(userId),receipts:financeReceipts.exportUser(userId)},dateMarks:{entries:readDateMarks(userId).entries},exportedAt:now()};
     db.exec('COMMIT');return payload;
   }catch(error){try{db.exec('ROLLBACK')}catch{}throw error}
 }
@@ -627,7 +652,8 @@ function createBackupBuffer(userId, password) {
   const payload = exportPayload(userId);
   const entries = [
     { kind: 'profile', value: payload.profile }, { kind: 'stage', value: payload.stage },
-    { kind: 'theme', value: payload.theme }, ...(hasFinanceData(payload.finance)?[{kind:'finance',value:payload.finance}]:[]), ...payload.records.map(value => ({ kind: 'record', value }))
+    { kind: 'theme', value: payload.theme }, ...(hasFinanceData(payload.finance)?[{kind:'finance',value:payload.finance}]:[]),
+    ...(payload.dateMarks?[{kind:DATE_MARKS_KEY,value:payload.dateMarks}]:[]), ...payload.records.map(value => ({ kind: 'record', value }))
   ];
   const serialized=Buffer.from(JSON.stringify({format:'shendu-account-data',version:4,owner:payload.profile,exportedAt:payload.exportedAt,entries}));
   if(serialized.length>MAX_BACKUP_REQUEST_BYTES)throw Object.assign(new Error('个人备份解压后超过网页恢复上限，请使用服务器整站快照备份'),{status:413,code:'backup_limit_exceeded'});
@@ -827,7 +853,7 @@ function backupPreview(parsed,currentUser=null) {
   }, Object.create(null));
   const owner=backupOwner(parsed),unsupportedFields=new Set(parsed.unsupportedFields||[]);
   for (const entry of parsed.entries) {
-    if (!['profile','stage','theme','record','finance'].includes(entry.kind)) unsupportedFields.add(`entry.${entry.kind}`);
+    if (!['profile','stage','theme','record','finance',DATE_MARKS_KEY].includes(entry.kind)) unsupportedFields.add(`entry.${entry.kind}`);
     if (entry.kind==='stage'||entry.kind==='theme') reportDroppedPaths(entry.value,entry.kind==='stage'?normalizeStage(entry.value):normalizeTheme(entry.value),entry.kind,unsupportedFields);
   }
   const conflicts={existing:0,protected:0,newerOrEqualDraft:0,willUpdate:0,willCreate:0,idRemapped:0};
@@ -850,6 +876,7 @@ function backupPreview(parsed,currentUser=null) {
     total: counts.record || 0,
     counts,
     settings: Boolean(counts.stage || counts.theme),
+    dateMarks:prepared.dateMarks?.length??null,
     finance:prepared.finance?{entries:prepared.finance.entries.filter(item=>!item.deletedAt).length,deleted:prepared.finance.entries.filter(item=>item.deletedAt).length,receipts:prepared.finance.receipts.receipts.length,externalImages:true}:null,
     financeImagesNote:prepared.finance?'凭证图片保存在外部存储，恢复账目不会重新上传或找回已丢失的图片。':'此旧备份不含财务资料，恢复将保留当前财务账本。',
     ownerUsername: owner.username,
@@ -881,7 +908,7 @@ function prepareBackup(parsed) {
   const singleton=new Set(),records=[],ids=new Set(),periods=new Set();
   for(const entry of parsed.entries) {
     if(!isPlainObject(entry)||typeof entry.kind!=='string')throw Object.assign(new Error('备份包含无效条目'),{code:'backup_invalid_entries'});
-    if(['profile','stage','theme','finance'].includes(entry.kind)) {
+    if(['profile','stage','theme','finance',DATE_MARKS_KEY].includes(entry.kind)) {
       if(singleton.has(entry.kind)||!isPlainObject(entry.value))throw Object.assign(new Error('备份的账户或设置条目无效'),{code:'backup_invalid_entries'});
       singleton.add(entry.kind);
     }
@@ -896,7 +923,10 @@ function prepareBackup(parsed) {
   const profile=parsed.entries.find(entry=>entry.kind==='profile')?.value||parsed.owner||null;
   if(parsed.owner&&profile&&parsed.owner.username!==profile.username)throw Object.assign(new Error('备份账户归属信息不一致'),{code:'backup_owner_mismatch'});
   const financeEntry=parsed.entries.find(entry=>entry.kind==='finance');
-  return {records,profile,finance:financeEntry?prepareFinance(financeEntry.value):null};
+  const dateMarkEntry=parsed.entries.find(entry=>entry.kind===DATE_MARKS_KEY);
+  const dateMarks=dateMarkEntry?normalizeDateMarkEntries(dateMarkEntry.value.entries):null;
+  if(dateMarkEntry&&!dateMarks)throw Object.assign(new Error('备份中的日期记录无效'),{code:'backup_invalid_date_marks'});
+  return {records,profile,finance:financeEntry?prepareFinance(financeEntry.value):null,dateMarks};
 }
 
 function getBackupPassword(userId) {
@@ -934,7 +964,7 @@ function normalizeImportedRecord(value) {
 }
 
 function applyBackup(userId, parsed, mode) {
-  const {records,profile,finance}=prepareBackup(parsed);
+  const {records,profile,finance,dateMarks}=prepareBackup(parsed);
   db.exec('BEGIN IMMEDIATE');
   try {
     let restored=0;
@@ -969,6 +999,7 @@ function applyBackup(userId, parsed, mode) {
       if (mode==='replace'||!exists) putSetting(userId,e.kind,e.kind==='stage'?normalizeStage(e.value):normalizeTheme(e.value));
     }
     if(finance)importFinance(userId,finance,{replace:mode==='replace'});
+    if(dateMarks&&(mode==='replace'||!readDateMarks(userId).revision))writeDateMarks(userId,dateMarks);
     if(db.prepare(`SELECT COUNT(*) AS n FROM records WHERE user_id=?`).get(userId).n>MAX_RECORDS_PER_USER)throw new Error('恢复后的复盘记录数量超过账户上限');
     if(accountRecordBytes(userId)>MAX_ACCOUNT_CONTENT_BYTES)throw new Error('恢复后的复盘内容超过账户存储上限');
     appendActivity(userId,'data_imported');
@@ -984,13 +1015,15 @@ function siteBackupPayload() {
   db.exec('BEGIN');
   try{
     const users=db.prepare(`SELECT id,username,display_name,password_hash,role,status,session_version,created_at FROM users ORDER BY created_at,id`).all();
-    const settings=db.prepare(`SELECT user_id,key,value,updated_at FROM user_settings WHERE key!='finance_receipt_storage' ORDER BY user_id,key`).all().map(row=>{
+    const settings=db.prepare(`SELECT user_id,key,value,updated_at FROM user_settings WHERE key NOT IN ('finance_receipt_storage',?) ORDER BY user_id,key`).all(DATE_MARKS_KEY).map(row=>{
       if(row.key==='backup_secret'){
         const wrapped=setting(row.user_id,'backup_secret');
         return {user_id:row.user_id,key:row.key,value:wrapped?decryptSecret(wrapped,dataScope('backup-secret',row.user_id)):null,updated_at:row.updated_at};
       }
       return {user_id:row.user_id,key:row.key,value:setting(row.user_id,row.key),updated_at:row.updated_at};
     });
+    const dateMarks=db.prepare('SELECT user_id FROM user_settings WHERE key=? ORDER BY user_id').all(DATE_MARKS_KEY)
+      .map(({user_id})=>({user_id,entries:readDateMarks(user_id).entries}));
     const records=db.prepare(`SELECT * FROM records ORDER BY user_id,updated_at,id`).all().map(recordOut);
     const targets=db.prepare(`SELECT * FROM backup_targets ORDER BY user_id,created_at,id`).all().map(row=>({
       id:row.id,user_id:row.user_id,name:row.name,kind:row.kind,config:decryptSecret(row.encrypted_config,dataScope('backup-target',row.user_id,row.id)),...normalizeBackupSchedule(row),schedule_anchor_at:row.schedule_anchor_at,last_scheduled_slot:row.last_scheduled_slot,
@@ -1001,7 +1034,7 @@ function siteBackupPayload() {
       format:'shendu-site-data',version:1,createdAt:now(),
       schemaVersion:Number(db.prepare(`SELECT value FROM schema_meta WHERE key='schema_version'`).get()?.value||9),
       publicRegistration:db.prepare(`SELECT value FROM schema_meta WHERE key='public_registration'`).get()?.value==='true',
-      users,settings,records,targets,runs,activity:db.prepare(`SELECT * FROM activity_events ORDER BY created_at,id`).all(),finance:users.map(user=>({user_id:user.id,value:financeEnvelope(user.id)})).filter(item=>hasFinanceData(item.value))
+      users,settings,records,targets,runs,dateMarks,activity:db.prepare(`SELECT * FROM activity_events ORDER BY created_at,id`).all(),finance:users.map(user=>({user_id:user.id,value:financeEnvelope(user.id)})).filter(item=>hasFinanceData(item.value))
     };
     db.exec('COMMIT');
     return payload;
@@ -1107,15 +1140,28 @@ function validateSiteBackupPayload(payload) {
     const owners=new Set();
     for(const item of payload.finance){if(!isPlainObject(item)||!userIds.has(item.user_id)||owners.has(item.user_id))throw new Error('整站备份中的财务归属无效');owners.add(item.user_id);prepareFinance(item.value)}
   }
+  if(payload.dateMarks!==undefined){
+    if(!Array.isArray(payload.dateMarks)||payload.dateMarks.length>userIds.size)throw new Error('整站备份中的日期记录无效');
+    const owners=new Set();
+    for(const item of payload.dateMarks){
+      if(!isPlainObject(item)||!userIds.has(item.user_id)||owners.has(item.user_id)||!normalizeDateMarkEntries(item.entries))throw new Error('整站备份中的日期记录无效');
+      owners.add(item.user_id);
+    }
+  }
 }
 function siteBackupPreview(payload) {
-  return {createdAt:payload.createdAt||'',schemaVersion:Number(payload.schemaVersion||0),users:payload.users.length,records:payload.records.length,settings:payload.settings.length,targets:payload.targets.length,runs:payload.runs.length,financeEntries:(payload.finance||[]).reduce((sum,item)=>sum+item.value.entries.length,0),financeReceipts:(payload.finance||[]).reduce((sum,item)=>sum+item.value.receipts.receipts.length,0),financeImagesExternal:true,legacyFinancePreserved:payload.finance===undefined};
+  return {createdAt:payload.createdAt||'',schemaVersion:Number(payload.schemaVersion||0),users:payload.users.length,records:payload.records.length,settings:payload.settings.length,targets:payload.targets.length,runs:payload.runs.length,dateMarks:(payload.dateMarks||[]).reduce((sum,item)=>sum+item.entries.length,0),financeEntries:(payload.finance||[]).reduce((sum,item)=>sum+item.value.entries.length,0),financeReceipts:(payload.finance||[]).reduce((sum,item)=>sum+item.value.receipts.receipts.length,0),financeImagesExternal:true,legacyFinancePreserved:payload.finance===undefined};
 }
 function applySiteBackup(payload) {
   requireMasterKey();
   db.exec('BEGIN IMMEDIATE');
   try{
     const financeToRestore=payload.finance===undefined?payload.users.flatMap(user=>{const existing=db.prepare('SELECT username FROM users WHERE id=?').get(user.id);return existing?.username===user.username?[{user_id:user.id,value:financeEnvelope(user.id)}]:[]}):payload.finance;
+    const dateMarksToRestore=payload.dateMarks??payload.users.flatMap(user=>{
+      const existing=db.prepare('SELECT username FROM users WHERE id=?').get(user.id);
+      const current=existing?.username===user.username?readDateMarks(user.id):null;
+      return current?.revision?[{user_id:user.id,entries:current.entries}]:[];
+    });
     db.exec('DELETE FROM sessions; DELETE FROM backup_runs; DELETE FROM backup_targets; DELETE FROM records; DELETE FROM user_settings; DELETE FROM users;');
     const insertUser=db.prepare(`INSERT INTO users(id,username,display_name,password_hash,role,status,session_version,created_at) VALUES(?,?,?,?,?,?,?,?)`);
     for(const user of payload.users)insertUser.run(user.id,user.username,safeText(user.display_name||user.username,32),user.password_hash,user.role,user.status,Math.max(1,Number(user.session_version)||1),validTime(user.created_at)?user.created_at:now());
@@ -1124,6 +1170,7 @@ function applySiteBackup(payload) {
       else putSetting(item.user_id,item.key,item.key==='stage'?normalizeStage(item.value):normalizeTheme(item.value));
       if(validTime(item.updated_at))db.prepare(`UPDATE user_settings SET updated_at=? WHERE user_id=? AND key=?`).run(item.updated_at,item.user_id,item.key);
     }
+    for(const item of dateMarksToRestore)writeDateMarks(item.user_id,normalizeDateMarkEntries(item.entries));
     const insertRecord=db.prepare(`INSERT INTO records(id,user_id,type,period,title,data,status,version,verification,created_at,updated_at,completed_at,verified_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     for(const record of payload.records){
       const createdAt=validTime(record.created_at)?record.created_at:now(),updatedAt=validTime(record.updated_at)?record.updated_at:createdAt;
@@ -1467,6 +1514,21 @@ async function api(req, res, url) {
     setSessionCookie(res,'',0); return json(res,200,{ok:true});
   }
   const user = requireUser(req,res); if (!user) return;req.authUser=user;
+  if(path==='/api/date-marks'&&method==='GET')return json(res,200,readDateMarks(user.id));
+  if(path==='/api/date-marks'&&method==='PUT'){
+    const body=await readJson(req,256*1024),entries=normalizeDateMarkEntries(body.entries);
+    if(typeof body.revision!=='string'||(body.revision!==''&&!validEntityId(body.revision))||!entries){
+      return error(res,400,'日期记录格式不正确，请检查名称、日期和备注。','date_marks_invalid');
+    }
+    let saved;
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      if(readDateMarks(user.id).revision===body.revision)saved=writeDateMarks(user.id,entries);
+      db.exec('COMMIT');
+    }catch(writeError){try{db.exec('ROLLBACK')}catch{}throw writeError}
+    if(!saved)return error(res,409,'日期记录已在其他页面更新，请刷新后再试。','version_conflict');
+    return json(res,200,saved);
+  }
   if(path==='/api/finance'||path.startsWith('/api/finance/')){
     if(method==='GET'&&limitedUser(user.id,'finance-read',120,60000))return error(res,429,'读取账目过于频繁，请稍后再试','finance_rate_limited');
     if(method!=='GET'&&limitedUser(user.id,'finance-write',360,3600000))return error(res,429,'记账操作过于频繁，请稍后再试','finance_rate_limited');

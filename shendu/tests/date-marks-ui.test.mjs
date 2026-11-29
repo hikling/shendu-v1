@@ -1,0 +1,192 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {JSDOM} from 'jsdom';
+import {mountDateMarksPage} from '../public/date-marks-ui.js';
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+const existing = {
+  id: 'a5e416b1-bd99-4e71-82a2-eba16a9f6495',
+  kind: 'countdown',
+  title: '假期出发',
+  date: '2099-06-10',
+  note: '',
+};
+const another = {
+  id: 'f126f088-83f8-4056-84ec-5d19362bbc69',
+  kind: 'anniversary',
+  title: '首次旅行',
+  date: '2000-02-29',
+  note: '另一页新增',
+};
+
+function fixture(testContext, respond) {
+  const dom = new JSDOM('<main id="workspace"></main><div id="modal-root"></div>', {url: 'https://example.test'});
+  const {document, Event} = dom.window;
+  const $ = selector => document.querySelector(selector);
+  const workspace = $('#workspace');
+  const modal = $('#modal-root');
+  const calls = [];
+  const notices = [];
+  let busy = null;
+  const closeModal = force => {
+    if (!busy || force === true) modal.replaceChildren();
+  };
+  const controller = mountDateMarksPage(workspace, {
+    render: (target, content) => { target.innerHTML = content; },
+    request: (path, options, isCurrent) => {
+      assert.equal(path, '/api/date-marks');
+      calls.push({...options, isCurrent});
+      return respond(options, calls);
+    },
+    openModal(content) {
+      modal.innerHTML = content;
+      modal.querySelector('[data-close]').addEventListener('click', closeModal);
+    },
+    closeModal,
+    toast: message => notices.push(message),
+    writeTask(form) {
+      const current = () => modal.contains(form);
+      let controls;
+      return {
+        current,
+        begin() {
+          if (busy || !current()) return false;
+          busy = form;
+          controls = [...form.elements].map(control => [control, control.disabled]);
+          controls.forEach(([control]) => { control.disabled = true; });
+          return true;
+        },
+        finish() {
+          if (busy !== form) return;
+          busy = null;
+          if (current()) controls.forEach(([control, disabled]) => { control.disabled = disabled; });
+        },
+      };
+    },
+  });
+  testContext.after(() => {
+    controller.dispose();
+    dom.window.close();
+  });
+  return {
+    $, calls, notices, closeModal, controller, document,
+    click: selector => $(selector).click(),
+    submit: selector => $(selector).dispatchEvent(new Event('submit', {bubbles: true, cancelable: true})),
+  };
+}
+
+test('日期读取失败可重试，创建时验证字段且只提交一次，成功后聚焦新卡片', async t => {
+  let finish;
+  const f = fixture(t, async (options, calls) => {
+    if (options.method === 'PUT') return new Promise(resolve => { finish = resolve; });
+    if (calls.length === 1) throw new Error('暂时断开');
+    return {revision: '', entries: []};
+  });
+  assert.equal(f.$('.date-marks-create').disabled, true);
+  await settle();
+  assert.match(f.$('[data-date-contents]').textContent, /暂时无法读取日期/);
+  f.click('[data-date-action="retry"]');
+  await settle();
+  assert.equal(f.$('.date-marks-create').disabled, false);
+  f.click('[data-date-action="create"][data-mark-kind="anniversary"]');
+  const form = f.$('#date-mark-form');
+  assert.equal(form.elements.kind.value, 'anniversary');
+  f.submit('#date-mark-form');
+  assert.equal(f.document.activeElement, form.elements.title);
+  assert.equal(form.elements.title.getAttribute('aria-invalid'), 'true');
+  assert.equal(f.calls.length, 2);
+
+  form.elements.title.value = '  首次旅行  ';
+  form.elements.date.value = '2000-02-29';
+  form.elements.note.value = '留下一张纪念卡';
+  f.submit('#date-mark-form');
+  f.submit('#date-mark-form');
+  const [write] = f.calls.filter(call => call.method === 'PUT');
+  assert.equal(f.calls.filter(call => call.method === 'PUT').length, 1);
+  assert.equal(write.body.revision, '');
+  assert.equal(write.body.entries.length, 1);
+  const [created] = write.body.entries;
+  assert.match(created.id, /^[a-f0-9-]{36}$/);
+  assert.deepEqual(created, {id: created.id, kind: 'anniversary', title: '首次旅行', date: '2000-02-29', note: '留下一张纪念卡'});
+  assert.equal(form.elements.title.disabled, true);
+  finish({revision: 'saved', entries: [created]});
+  await settle();
+  assert.equal(f.$('#date-mark-form'), null);
+  assert.equal(f.$('.date-mark-section.is-anniversary h3').textContent, '首次旅行');
+  assert.equal(f.$('.date-mark-section.is-anniversary time').dateTime, '2000-02-29');
+  assert.equal(f.document.activeElement, f.$('[data-date-action="edit"]'));
+  assert.deepEqual(f.notices, ['已添加日期']);
+});
+
+test('冲突后保留填写，手动载入并保存时合并其他日期，删除需要二次确认', async t => {
+  let writes = 0;
+  const current = {...existing, title: '其他页面改的名称'};
+  const f = fixture(t, async (options, calls) => {
+    if (options.method !== 'PUT') return calls.length === 1
+      ? {revision: 'initial', entries: [existing]}
+      : {revision: 'concurrent', entries: [current, another]};
+    if (++writes === 1) throw Object.assign(new Error('版本冲突'), {status: 409});
+    return {revision: `saved-${writes}`, entries: options.body.entries};
+  });
+  await settle();
+  f.click('[data-date-action="edit"]');
+  const form = f.$('#date-mark-form');
+  form.elements.title.value = '本页填写的名称';
+  form.elements.note.value = '修改后的备注';
+  f.submit('#date-mark-form');
+  await settle();
+  assert.equal(form.elements.title.value, '本页填写的名称');
+  assert.equal(form.elements.note.value, '修改后的备注');
+  assert.equal(f.$('[data-date-refresh]').hidden, false);
+  assert.equal(form.querySelector('button[type="submit"]').disabled, true);
+  assert.equal(f.document.activeElement, f.$('[data-date-refresh]'));
+
+  f.click('[data-date-refresh]');
+  await settle();
+  assert.match(f.$('[data-date-error]').textContent, /其他页面改的名称/);
+  assert.equal(form.elements.title.value, '本页填写的名称');
+  assert.equal(writes, 1);
+  f.submit('#date-mark-form');
+  await settle();
+  assert.deepEqual(f.calls.filter(call => call.method === 'PUT')[1].body, {
+    revision: 'concurrent',
+    entries: [{...existing, title: '本页填写的名称', note: '修改后的备注'}, another],
+  });
+  assert.equal(f.$('.date-mark-section.is-countdown h3').textContent, '本页填写的名称');
+  assert.equal(f.$('.date-mark-section.is-anniversary h3').textContent, another.title);
+
+  const remove = `[data-date-action="delete"][data-mark-id="${existing.id}"]`;
+  f.click(remove);
+  assert.match(f.$('#modal-root h2').textContent, /删除倒计时/);
+  f.click('[data-close]');
+  assert.equal(writes, 2, '关闭确认框后保持已有日期');
+  f.click(remove);
+  f.submit('#date-mark-delete-form');
+  await settle();
+  assert.deepEqual(f.calls.filter(call => call.method === 'PUT')[2].body, {revision: 'saved-2', entries: [another]});
+  assert.equal(f.$('.date-mark-section.is-countdown h3'), null);
+  assert.equal(f.$('.date-mark-section.is-anniversary h3').textContent, another.title);
+  assert.deepEqual(f.notices, ['已保存修改', '已删除日期']);
+});
+
+test('较早的保存请求不会覆盖已经更换的弹窗或列表', async t => {
+  let finish;
+  const f = fixture(t, async options => options.method === 'PUT'
+    ? new Promise(resolve => { finish = resolve; })
+    : {revision: 'initial', entries: [existing]});
+  await settle();
+  f.click('[data-date-action="edit"]');
+  f.$('#date-mark-title').value = '较早的修改';
+  f.submit('#date-mark-form');
+  const write = f.calls.at(-1);
+  assert.equal(write.isCurrent(), true);
+  f.closeModal(true);
+  f.click('[data-date-action="edit"]');
+  f.$('#date-mark-title').value = '新弹窗内的内容';
+  assert.equal(write.isCurrent(), false);
+  finish({revision: 'later', entries: write.body.entries});
+  await settle();
+  assert.equal(f.$('#date-mark-title').value, '新弹窗内的内容');
+  assert.equal(f.$('.date-mark-card h3').textContent, existing.title);
+  assert.deepEqual(f.notices, []);
+});
