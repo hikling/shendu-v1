@@ -1,4 +1,5 @@
 const MILLISECONDS_PER_DAY=86_400_000;
+const KIND_ORDER=['countdown','anniversary','birthday'];
 const beijingCalendar=new Intl.DateTimeFormat('en-US',{
   timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'
 });
@@ -18,23 +19,28 @@ function anniversaryInYear(date,year){
   return `${year}-${monthDay==='02-29'&&!leap?'02-28':monthDay}`;
 }
 
-export function dateMarkDetails(entry,today){
+export function dateMarkDetails(entry,today,lunarDates){
   const todayNumber=dayNumber(today);
   const elapsed=todayNumber-dayNumber(entry.date);
   if(entry.kind==='countdown'){
     return {days:-elapsed||0,nextDate:null,untilNext:null};
   }
-  const year=Number(today.slice(0,4));
-  let nextDate=elapsed<0?entry.date:anniversaryInYear(entry.date,year);
-  if(nextDate<today)nextDate=year<9999?anniversaryInYear(entry.date,year+1):null;
+  let nextDate=entry.date;
+  if(entry.calendar==='lunar'){
+    nextDate=lunarDates?.nextOccurrence(entry.date,today)??null;
+  }else if(elapsed>=0){
+    const year=Number(today.slice(0,4));
+    nextDate=anniversaryInYear(entry.date,year);
+    if(nextDate<today)nextDate=year<9999?anniversaryInYear(entry.date,year+1):null;
+  }
   return {days:elapsed,nextDate,untilNext:nextDate?dayNumber(nextDate)-todayNumber:null};
 }
 
-export function sortDateMarks(entries,today){
-  const dated=entries.map(entry=>({entry,...dateMarkDetails(entry,today)}));
+export function sortDateMarks(entries,today,lunarDates){
+  const dated=entries.map(entry=>({entry,...dateMarkDetails(entry,today,lunarDates)}));
   dated.sort((left,right)=>{
-    if(left.entry.kind!==right.entry.kind)return left.entry.kind==='countdown'?-1:1;
-    if(left.entry.kind==='anniversary')return (left.untilNext??Infinity)-(right.untilNext??Infinity)||right.days-left.days;
+    if(left.entry.kind!==right.entry.kind)return KIND_ORDER.indexOf(left.entry.kind)-KIND_ORDER.indexOf(right.entry.kind);
+    if(left.entry.kind!=='countdown')return (left.untilNext??Infinity)-(right.untilNext??Infinity)||right.days-left.days;
     if((left.days<0)!==(right.days<0))return left.days<0?1:-1;
     return left.days<0?right.days-left.days:left.days-right.days;
   });

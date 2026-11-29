@@ -17,8 +17,10 @@
 .sd-ui[data-slot="label"] { line-height: inherit; user-select: text; }
 .sd-ui[data-slot="card"] { gap: 0; }
 .sd-ui-host > [data-slot="native-select-wrapper"] { display: contents; }
-.history-filter-select .sd-ui-host > [data-slot="native-select-wrapper"] { display: block; width: 100%; }
+.history-filter-select .sd-ui-host > [data-slot="native-select-wrapper"],
+.date-mark-lunar-fields .sd-ui-host > [data-slot="native-select-wrapper"] { display: block; width: 100%; }
 .sd-ui-host > [data-slot="native-select-wrapper"] > [data-slot="native-select-icon"] { display: none !important; }
+.date-mark-lunar-fields .sd-ui-host > [data-slot="native-select-wrapper"] > [data-slot="native-select-icon"] { display: block !important; }
 .sd-ui[data-slot="native-select"][multiple] { appearance: auto; -webkit-appearance: auto; }
 /* These compositions already own one chevron. Restoring browser appearance
    here would put its native arrow beside the authored indicator. */

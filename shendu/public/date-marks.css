@@ -117,6 +117,18 @@
   --mark-soft: #f7efe9;
 }
 
+.date-mark-section.is-birthday {
+  --mark-accent: #735183;
+  --mark-soft: #f3eef7;
+}
+
+@media (min-width: 1040px) {
+  .date-marks-columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 26px;
+  }
+}
+
 .date-mark-section-head {
   display: flex;
   align-items: baseline;
@@ -384,9 +396,58 @@
   margin: 0;
 }
 
-.date-marks-fields .field:first-child,
-.date-marks-fields .field:last-child {
+.date-marks-fields > .field:first-child,
+.date-marks-fields > .field:last-child,
+.date-mark-calendar-field,
+.date-mark-lunar-field {
   grid-column: 1 / -1;
+}
+
+.date-marks-dialog [hidden],
+.date-marks-page .date-mark-metric[hidden] {
+  display: none !important;
+}
+
+.date-mark-lunar-field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.date-mark-lunar-field legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--date-ink);
+  font-size: .86rem;
+  font-weight: 650;
+}
+
+.date-mark-lunar-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr) minmax(0, .9fr);
+  gap: 8px;
+}
+
+.date-mark-lunar-fields select {
+  min-height: 43px;
+  width: 100%;
+  padding-inline: 8px 25px;
+  border: 1px solid #bdcbc2;
+  border-radius: 10px;
+  background: #fffefa;
+  color: var(--date-ink);
+  font-size: 1rem;
+}
+
+.date-mark-lunar-fields [data-slot="native-select-icon"] {
+  right: 7px;
+}
+
+.date-mark-conversion {
+  margin: 8px 0 0;
+  color: var(--date-muted);
+  font-size: .82rem;
 }
 
 .date-marks-fields label {
@@ -458,7 +519,7 @@
 }
 
 .date-marks-page button:focus-visible,
-.date-marks-dialog :is(button, input, textarea):focus-visible {
+.date-marks-dialog :is(button, input, select, textarea):focus-visible {
   outline: 2px solid var(--date-teal);
   outline-offset: 2px;
 }
@@ -484,10 +545,6 @@
 
   .date-marks-hero h1 {
     font-size: clamp(1.75rem, 6.1vw, 2.38rem);
-  }
-
-  .date-marks-hero h1 > span {
-    display: block;
   }
 
   .date-marks-today {

@@ -1,6 +1,6 @@
 import lunarCalendar from 'lunar-javascript';
 
-const {Solar}=lunarCalendar;
+const {Solar,LunarYear,LunarUtil}=lunarCalendar;
 const pad=value=>String(value).padStart(2,'0');
 
 // Date-only values are interpreted by their explicit calendar fields. Never
@@ -39,3 +39,65 @@ export function lunarMonthLabels(month){
   }
   return days;
 }
+
+const MIN_MARK_DATE='1900-01-01';
+const MAX_MARK_DATE='9999-12-31';
+const markDateInRange=date=>typeof date==='string'&&date>=MIN_MARK_DATE&&date<=MAX_MARK_DATE;
+// 1900-01-01 is still the twelfth month of lunar year 1899.
+const validLunarMarkYear=year=>Number.isInteger(year)&&year>=1899&&year<=9999;
+const lunarMarkMonthLabel=month=>`${month<0?'闰':''}${LunarUtil.MONTH[Math.abs(month)]}月`;
+const solarInLunarMonth=(info,day)=>Solar.fromJulianDay(info.getFirstJulianDay()+day-1).toYmd();
+
+function markLunarParts(date){
+  if(!markDateInRange(date))return null;
+  let parts;
+  try{parts=dateParts(date)}catch(error){
+    if(error instanceof RangeError)return null;
+    throw error;
+  }
+  const lunar=Solar.fromYmd(...parts).getLunar();
+  return {year:lunar.getYear(),month:lunar.getMonth(),day:lunar.getDay()};
+}
+
+function markSolarDate(year,month,day){
+  if(!validLunarMarkYear(year)||!Number.isInteger(month)||!Number.isInteger(day)||day<1)return null;
+  const info=LunarYear.fromYear(year).getMonth(month);
+  if(!info||day>info.getDayCount())return null;
+  const date=solarInLunarMonth(info,day);
+  return markDateInRange(date)?date:null;
+}
+
+function markLunarMonths(year){
+  if(!validLunarMarkYear(year))return [];
+  const months=[];
+  for(const info of LunarYear.fromYear(year).getMonthsInYear()){
+    if(!markDateInRange(solarInLunarMonth(info,1)))continue;
+    const month=info.getMonth();
+    let days=info.getDayCount();
+    while(!markDateInRange(solarInLunarMonth(info,days)))days--;
+    months.push({month,days,label:lunarMarkMonthLabel(month)});
+  }
+  return months;
+}
+
+function nextLunarOccurrence(origin,today){
+  const original=markLunarParts(origin);
+  const reference=markLunarParts(today);
+  if(!original||!reference)return null;
+  if(origin>=today)return origin;
+  for(let year=reference.year;year<=Math.min(reference.year+1,9999);year++){
+    const lunarYear=LunarYear.fromYear(year);
+    const month=lunarYear.getMonth(original.month)??lunarYear.getMonth(Math.abs(original.month));
+    const date=solarInLunarMonth(month,Math.min(original.day,month.getDayCount()));
+    if(markDateInRange(date)&&date>=today)return date;
+  }
+  return null;
+}
+
+export const dateMarkLunar=Object.freeze({
+  fromSolar:markLunarParts,
+  toSolar:markSolarDate,
+  months:markLunarMonths,
+  format(month,day){return lunarMarkMonthLabel(month)+LunarUtil.DAY[day]},
+  nextOccurrence:nextLunarOccurrence
+});

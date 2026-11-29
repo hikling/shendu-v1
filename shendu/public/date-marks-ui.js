@@ -1,40 +1,51 @@
-import {dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate} from './date-marks-domain.js?v=1.0.0-date-marks1';
+import {dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate} from './date-marks-domain.js?v=1.0.0-lunar-marks1';
 
 const API = '/api/date-marks';
 const KINDS = {
-  countdown: {label: '倒计时', dateLabel: '目标日期', empty: '记下考试、旅行或交付日期，随时查看还剩几天。'},
-  anniversary: {label: '纪念日', dateLabel: '起始日期', empty: '记下相识、生日或其他值得记住的日子。'},
+  anniversary: {label: '纪念日', dateLabel: '起始日期', placeholder: '例如 我们的相识日', empty: '留下相识、结婚或其他重要日子。'},
+  birthday: {label: '生日', dateLabel: '出生日期', placeholder: '例如 妈妈的生日', empty: '记下家人、朋友或自己的生日。'},
+  countdown: {label: '倒计时', dateLabel: '目标日期', placeholder: '例如 假期出发', empty: '查看距考试、旅行或交付还有几天。'},
 };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[char]));
 const number = new Intl.NumberFormat('zh-CN');
 const dated = date => `<time datetime="${esc(date)}">${esc(formatMarkDate(date))}</time>`;
-const marksMatch = (left, right) => !!left && !!right && ['id', 'kind', 'title', 'date', 'note'].every(key => left[key] === right[key]);
+const calendarOf = entry => entry.calendar === 'lunar' ? 'lunar' : 'solar';
+const marksMatch = (left, right) => !!left && !!right && calendarOf(left) === calendarOf(right) &&
+  ['id', 'kind', 'title', 'date', 'note'].every(key => left[key] === right[key]);
 
-function markCard(entry, today) {
-  const {days, nextDate, untilNext} = dateMarkDetails(entry, today);
-  const anniversary = entry.kind === 'anniversary';
-  const future = anniversary ? days < 0 : days > 0;
-  const headline = future ? '还有' : anniversary ? '已经' : '已过去';
-  const metric = days === 0
+function originalDate(entry, lunarDates) {
+  if (entry.kind === 'countdown') return dated(entry.date);
+  if (calendarOf(entry) === 'solar') return `<span>公历</span> ${dated(entry.date)}`;
+  const {year, month, day} = lunarDates.fromSolar(entry.date);
+  return `<span>农历</span> <time datetime="${esc(entry.date)}">${year}年${esc(lunarDates.format(month, day))}</time>`;
+}
+
+function markCard(entry, today, lunarDates) {
+  const {days, nextDate, untilNext} = dateMarkDetails(entry, today, lunarDates);
+  const recurring = entry.kind !== 'countdown';
+  const birthday = entry.kind === 'birthday';
+  const value = birthday ? untilNext : days;
+  const upcoming = birthday || (recurring ? days < 0 : days > 0);
+  const headline = upcoming ? '还有' : recurring ? '已经' : '已过去';
+  const metric = value === null ? '' : value === 0
     ? '<strong class="date-mark-today-value">今天</strong>'
-    : `<span class="date-mark-period">${headline}</span><strong>${number.format(Math.abs(days))}<small>天</small></strong>`;
+    : `<span class="date-mark-period">${headline}</span><strong>${number.format(Math.abs(value))}<small>天</small></strong>`;
   let next = '';
-  if (anniversary && nextDate && days > 0) {
-    next = untilNext === 0
-      ? '<span class="date-mark-next">今天是周年</span>'
-      : `<span class="date-mark-next">下次周年 ${dated(nextDate)}<span>还有 ${number.format(untilNext)} 天</span></span>`;
+  if (recurring && nextDate) {
+    const label = birthday ? '生日' : days <= 0 ? '纪念日' : '周年';
+    next = `<span class="date-mark-next">${untilNext === 0 ? '今天是' : '下次'}${label} ${dated(nextDate)}${untilNext > 0 && !birthday ? `<span>还有 ${number.format(untilNext)} 天</span>` : ''}</span>`;
   }
   return `<li class="date-mark-item">
     <article class="date-mark-card">
       <div class="date-mark-content">
-        <div class="date-mark-date">${dated(entry.date)}</div>
+        <div class="date-mark-date">${originalDate(entry, lunarDates)}</div>
         <h3>${esc(entry.title)}</h3>
         ${entry.note ? `<p class="date-mark-note">${esc(entry.note)}</p>` : ''}
         ${next}
       </div>
-      <div class="date-mark-metric${days === 0 ? ' is-today' : ''}${!anniversary && days < 0 ? ' is-past' : ''}">${metric}</div>
+      <div class="date-mark-metric${value === 0 ? ' is-today' : ''}${!recurring && days < 0 ? ' is-past' : ''}"${metric ? '' : ' hidden'}>${metric}</div>
       <div class="date-mark-actions">
         <button class="btn btn-ghost" type="button" data-date-action="edit" data-mark-id="${esc(entry.id)}" aria-label="编辑「${esc(entry.title)}」">编辑</button>
         <button class="btn btn-ghost" type="button" data-date-action="delete" data-mark-id="${esc(entry.id)}" aria-label="删除「${esc(entry.title)}」">删除</button>
@@ -43,11 +54,11 @@ function markCard(entry, today) {
   </li>`;
 }
 
-function markSection(kind, entries, today) {
+function markSection(kind, entries, today, lunarDates) {
   const meta = KINDS[kind];
   return `<section class="date-mark-section is-${kind}" aria-labelledby="date-marks-${kind}">
     <header class="date-mark-section-head"><h2 id="date-marks-${kind}">${meta.label}</h2><span>${entries.length} 项</span></header>
-    ${entries.length ? `<ol class="date-mark-list" role="list">${entries.map(entry => markCard(entry, today)).join('')}</ol>` : `
+    ${entries.length ? `<ol class="date-mark-list" role="list">${entries.map(entry => markCard(entry, today, lunarDates)).join('')}</ol>` : `
       <div class="date-mark-empty">
         <p>${meta.empty}</p>
         <button class="btn btn-ghost" type="button" data-date-action="create" data-mark-kind="${kind}">添加${meta.label}</button>
@@ -55,7 +66,7 @@ function markSection(kind, entries, today) {
   </section>`;
 }
 
-export function mountDateMarksPage(container, {request, render, openModal, closeModal, toast, writeTask, isCurrent = () => true}) {
+export function mountDateMarksPage(container, {request, render, openModal, closeModal, toast, writeTask, lunarDates, isCurrent = () => true}) {
   const doc = container.ownerDocument;
   const win = doc.defaultView;
   let active = true;
@@ -71,8 +82,8 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     <header class="date-marks-hero">
       <div class="date-marks-intro">
         <div class="date-marks-today"><span>今天</span><time datetime="${esc(today)}">${esc(formatMarkDate(today))}</time></div>
-        <h1 id="date-marks-title"><span>倒计时与</span><span>纪念日</span></h1>
-        <p>查看目标还有几天，记住重要的日子。</p>
+        <h1 id="date-marks-title">纪念日</h1>
+        <p>记下重要的日子，查看下一次还有几天。</p>
         <button class="btn btn-primary date-marks-create" type="button" data-date-action="create" data-mark-kind="countdown" disabled><span aria-hidden="true">+</span> 新建日期</button>
       </div>
       <div class="date-marks-art" aria-hidden="true"><img src="/assets/date-marks/calendar.webp?v=1.0.0-date-marks1" width="760" height="570" alt="" draggable="false"></div>
@@ -87,9 +98,9 @@ export function mountDateMarksPage(container, {request, render, openModal, close
 
   function showEntries() {
     if (!snapshot || !current()) return;
-    const entries = sortDateMarks(snapshot.entries, today);
+    const entries = sortDateMarks(snapshot.entries, today, lunarDates);
     create.disabled = false;
-    render(contents, `<div class="date-marks-columns">${Object.keys(KINDS).map(kind => markSection(kind, entries.filter(entry => entry.kind === kind), today)).join('')}</div>`);
+    render(contents, `<div class="date-marks-columns">${Object.keys(KINDS).map(kind => markSection(kind, entries.filter(entry => entry.kind === kind), today, lunarDates)).join('')}</div>`);
   }
 
   function showResume(action = null) {
@@ -220,25 +231,38 @@ export function mountDateMarksPage(container, {request, render, openModal, close
 
   function edit(entry, draft = entry || {kind: 'countdown', date: today}) {
     const initialKind = KINDS[draft.kind];
-    const placeholder = kind => kind === 'anniversary' ? '例如 我们的相识日' : '例如 假期出发';
     let id = draft.id || entry?.id;
     openModal(`<div class="modal-head"><div><h2>${entry ? '编辑日期' : '新建日期'}</h2></div></div>
       <form id="date-mark-form" novalidate>
         <div class="date-marks-fields">
           <div class="field date-mark-kind-field">
             <label for="date-mark-kind">类型</label>
-            <select id="date-mark-kind" name="kind"><option value="countdown"${draft.kind === 'countdown' ? ' selected' : ''}>倒计时</option><option value="anniversary"${draft.kind === 'anniversary' ? ' selected' : ''}>纪念日</option></select>
+            <select id="date-mark-kind" name="kind">${Object.entries(KINDS).map(([key, meta]) => `<option value="${key}"${draft.kind === key ? ' selected' : ''}>${meta.label}</option>`).join('')}</select>
+          </div>
+          <div class="field date-mark-calendar-field" data-date-calendar-field${draft.kind === 'countdown' ? ' hidden' : ''}>
+            <label for="date-mark-calendar">历法</label>
+            <select id="date-mark-calendar" name="calendar"><option value="solar"${calendarOf(draft) === 'solar' ? ' selected' : ''}>公历</option><option value="lunar"${calendarOf(draft) === 'lunar' ? ' selected' : ''}>农历</option></select>
           </div>
           <div class="field">
             <label for="date-mark-title">名称</label>
-            <input id="date-mark-title" name="title" maxlength="60" value="${esc(draft.title)}" placeholder="${placeholder(draft.kind)}" aria-describedby="date-mark-title-error" required>
+            <input id="date-mark-title" name="title" maxlength="60" value="${esc(draft.title)}" placeholder="${initialKind.placeholder}" aria-describedby="date-mark-title-error" required>
             <small class="date-mark-field-error" id="date-mark-title-error" role="status"></small>
           </div>
-          <div class="field">
+          <div class="field" data-date-solar>
             <label for="date-mark-date" data-date-field-label>${initialKind.dateLabel}</label>
             <input id="date-mark-date" name="date" type="date" min="1900-01-01" max="9999-12-31" value="${esc(draft.date)}" aria-describedby="date-mark-date-error" required>
             <small class="date-mark-field-error" id="date-mark-date-error" role="status"></small>
           </div>
+          <fieldset class="date-mark-lunar-field" data-date-lunar hidden>
+            <legend data-date-lunar-legend>农历${initialKind.dateLabel}</legend>
+            <div class="date-mark-lunar-fields">
+              <div class="field"><label for="date-mark-lunar-year">年</label><input id="date-mark-lunar-year" name="lunarYear" type="number" inputmode="numeric" min="1899" max="9999" step="1" required aria-describedby="date-mark-lunar-year-error"></div>
+              <div class="field"><label for="date-mark-lunar-month">月</label><select id="date-mark-lunar-month" name="lunarMonth" data-date-native></select></div>
+              <div class="field"><label for="date-mark-lunar-day">日</label><select id="date-mark-lunar-day" name="lunarDay" data-date-native></select></div>
+            </div>
+            <p class="date-mark-conversion" data-date-conversion aria-live="polite"></p>
+            <small class="date-mark-field-error" id="date-mark-lunar-year-error" role="status"></small>
+          </fieldset>
           <div class="field">
             <label for="date-mark-note">备注 <span>（选填）</span></label>
             <textarea id="date-mark-note" name="note" maxlength="240" rows="3" placeholder="留下一点补充">${esc(draft.note)}</textarea>
@@ -252,25 +276,91 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     const title = field('title');
     const date = field('date');
     const kind = field('kind');
+    const calendar = field('calendar');
+    const year = field('lunarYear');
+    const month = field('lunarMonth');
+    const day = field('lunarDay');
+    const lunarSurface = form.querySelector('[data-date-lunar]');
+    const solarSurface = form.querySelector('[data-date-solar]');
+    const calendarSurface = form.querySelector('[data-date-calendar-field]');
+    const conversion = form.querySelector('[data-date-conversion]');
     const note = field('note');
     const save = form.querySelector('button[type="submit"]');
+    let isLunar = false;
+    let availableMonths = [];
     function fieldError(input, message) {
       form.querySelector(`#${input.id}-error`).textContent = message;
       input.setAttribute('aria-invalid', String(Boolean(message)));
     }
     function draftValue() {
-      return {id, kind: kind.value, title: title.value.trim(), date: date.value, note: note.value.trim()};
+      return {id, kind: kind.value, title: title.value.trim(), date: isLunar ? lunarDate() : date.value,
+        note: note.value.trim(), ...(isLunar ? {calendar: 'lunar'} : {})};
     }
-    kind.addEventListener('change', () => {
-      form.querySelector('[data-date-field-label]').textContent = KINDS[kind.value].dateLabel;
-      title.placeholder = placeholder(kind.value);
+    function lunarDate() {
+      return lunarDates?.toSolar(Number(year.value), Number(month.value), Number(day.value)) || '';
+    }
+    function showConversion() {
+      const value = lunarDate();
+      conversion.textContent = value ? `对应公历 ${formatMarkDate(value)}` : '请选择有效的农历日期。';
+      fieldError(year, '');
+    }
+    function updateDays(preferredDay) {
+      const limit = availableMonths.find(value => value.month === Number(month.value))?.days || 0;
+      day.innerHTML = Array.from({length: limit}, (_, index) => {
+        const value = index + 1;
+        return `<option value="${value}">${value}日</option>`;
+      }).join('');
+      day.value = limit ? String(Math.min(preferredDay || 1, limit)) : '';
+      showConversion();
+    }
+    function updateMonths(preferredMonth, preferredDay) {
+      availableMonths = lunarDates?.months(Number(year.value)) || [];
+      month.innerHTML = availableMonths.map(value => `<option value="${value.month}">${esc(value.label)}</option>`).join('');
+      const selected = availableMonths.find(value => value.month === preferredMonth) ||
+        availableMonths.find(value => value.month === Math.abs(preferredMonth)) || availableMonths[0];
+      month.value = selected ? String(selected.month) : '';
+      updateDays(preferredDay);
+    }
+    function updateMode() {
+      const meta = KINDS[kind.value];
+      const recurring = kind.value !== 'countdown';
+      const nextLunar = recurring && calendar.value === 'lunar';
+      if (nextLunar && !isLunar) {
+        const parts = lunarDates?.fromSolar(date.value) || lunarDates?.fromSolar(today);
+        year.value = parts?.year ?? '';
+        updateMonths(parts?.month, parts?.day);
+      } else if (!nextLunar && isLunar) {
+        date.value = lunarDate();
+      }
+      isLunar = nextLunar;
+      calendarSurface.hidden = !recurring;
+      calendar.disabled = !recurring;
+      lunarSurface.hidden = !isLunar;
+      lunarSurface.disabled = !isLunar;
+      solarSurface.hidden = isLunar;
+      date.disabled = isLunar;
+      fieldError(date, '');
+      fieldError(year, '');
+      form.querySelector('[data-date-field-label]').textContent = meta.dateLabel;
+      form.querySelector('[data-date-lunar-legend]').textContent = `农历${meta.dateLabel}`;
+      title.placeholder = meta.placeholder;
+    }
+    kind.addEventListener('change', updateMode);
+    calendar.addEventListener('change', updateMode);
+    year.addEventListener('input', () => {
+      if (year.checkValidity()) updateMonths(Number(month.value), Number(day.value));
+      else showConversion();
     });
+    month.addEventListener('change', () => updateDays(Number(day.value)));
+    day.addEventListener('change', showConversion);
     [title, date].forEach(input => input.addEventListener('input', () => fieldError(input, '')));
+    updateMode();
     bindOperation(form, {
       submitted() {
         const value = draftValue();
         fieldError(title, value.title ? '' : '请填写日期名称。');
-        fieldError(date, date.checkValidity() ? '' : '请选择 1900 年至 9999 年之间的有效日期。');
+        if (isLunar) fieldError(year, value.date ? '' : '请选择能换算为有效公历日期的农历年月日。');
+        else fieldError(date, date.checkValidity() ? '' : '请选择 1900 年至 9999 年之间的有效日期。');
         const invalid = form.querySelector('input[aria-invalid="true"]');
         if (invalid) {
           invalid.focus();
@@ -293,7 +383,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
         }
         return marksMatch(entry, updated)
           ? '已载入最新列表，可以继续保存。'
-          : `最新记录为「${updated.title}」，${formatMarkDate(updated.date)}${updated.note ? `，备注「${updated.note}」` : ''}。保存将使用本次填写的内容。`;
+          : `最新记录为「${updated.title}」，${calendarOf(updated) === 'lunar' ? '按农历重复，' : ''}${formatMarkDate(updated.date)}${updated.note ? `，备注「${updated.note}」` : ''}。保存将使用本次填写的内容。`;
       },
       reauth() {
         const value = draftValue();

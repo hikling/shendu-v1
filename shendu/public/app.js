@@ -1,7 +1,7 @@
 import {backupScheduleLabel} from './backup-schedule.js?v=1.0.0-backups1';
 import {normalizeReviewMetricIds,reconcileReviewMetrics} from './review-metrics.js?v=1.0.0-custom1';
 import {reviewQuestions,reviewDisabledFields} from './review-schema.js?v=1.0.0-finance1';
-import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showStageCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast} from './ui/shadcn.js?v=1.0.0-finance-polish3';
+import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showStageCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar} from './ui/shadcn.js?v=1.0.0-lunar-marks1';
 import {overviewRecordAppearances,overviewVerifiedRecords,overviewRecordExcerpt,overviewLoopMetrics,overviewRecordTitle,overviewDateParts} from './overview-reel.js?v=1.0.0-audit1';
 import {DAILY_STEPS,dailyStepIssues,dailyPrompts,dailyPromptIssues,dailyPromptNeighbor,dailyPromptOwner} from './daily-flow.js?v=1.0.0-finance-audit1';
 import {dailyCalendarModel,dailyCalendarDateLabel} from './daily-calendar.js?v=1.0.0-art1';
@@ -12,7 +12,7 @@ import {createReviewNavigator} from './review-navigation.js?v=1.0.0-finance1';
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
 import {createReviewTransition} from './review-transition.js?v=1.0.0-transition1';
 import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.0.0-finance-audit1';
-import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-date-marks1';
+import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-lunar-marks1';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
 import {createReviewIntroPicker,reviewIntroLines,reviewIntroLayout} from './review-intros.js?v=1.0.0-intros2';
 const $ = (s, root = document) => root.querySelector(s);
@@ -185,7 +185,7 @@ function topbar(){
         ${headerLink('history','历史复盘')}
         ${headerLink('actions',actionLabel,`<span data-header-action-count>${pendingBadge(state.stats.pending)}</span>`)}
         ${headerLink('finance','财务收支')}
-        ${headerLink('date-marks','倒计时与纪念日')}
+        ${headerLink('date-marks','纪念日')}
       </nav>
       <div class="header-actions">
         <button class="header-rail-button ${state.route==='calendar'?'active':''}" type="button" id="rail-toggle" data-nav="calendar" aria-label="阶段与日历" ${state.route==='calendar'?'aria-current="page"':''}>阶段与日历</button>
@@ -202,7 +202,7 @@ function topbar(){
       </div>
     </div>
     <nav class="header-mobile-nav" id="mobile-nav" data-ui-native aria-label="手机导航" hidden>
-      <div class="mobile-nav-main">${headerLink('overview','概览')}${headerLink('history','历史复盘')}${headerLink('actions',actionLabel)}${headerLink('finance','财务收支')}${headerLink('date-marks','倒计时与纪念日')}</div>
+      <div class="mobile-nav-main">${headerLink('overview','概览')}${headerLink('history','历史复盘')}${headerLink('actions',actionLabel)}${headerLink('finance','财务收支')}${headerLink('date-marks','纪念日')}</div>
       <div class="mobile-nav-bottom"><button type="button" class="${state.route==='backup'?'active':''}" data-nav="backup" ${state.route==='backup'?'aria-current="page"':''}>数据备份</button><button type="button" class="${state.route==='users'?'active':''}" data-nav="users" ${state.route==='users'?'aria-current="page"':''}>账户管理</button><button type="button" id="mobile-settings-trigger" data-nav="settings" ${state.route==='settings'?'aria-current="page"':''}>设置</button></div>
     </nav>
   </header>`;
@@ -1226,7 +1226,7 @@ function renderDateMarks(){
   const container=$('#date-marks-workspace'),accountId=state.user.id;
   const isCurrent=()=>container.isConnected&&state.user?.id===accountId&&state.route==='date-marks';
   container.dateMarksController=mountDateMarksPage(container,{
-    render:renderMarkup,openModal,closeModal,toast,isCurrent,writeTask:dialogWriteTask,
+    render:renderMarkup,openModal,closeModal,toast,isCurrent,writeTask:dialogWriteTask,lunarDates:dateMarkLunar,
     request:(path,options,guard=()=>true)=>request(path,options,()=>isCurrent()&&guard())
   });
 }
@@ -1423,7 +1423,7 @@ function navigate(route){
  browserNavigation.commit({route});
  if(route!=='date-marks'&&state.reloadStorageOnLeave){window.location.reload();return}
  reviewNavigation.clear();state.route=route;
- document.title=`${({overview:'概览',history:'历史复盘',actions:currentActionTemplate().pageTitle,finance:'财务收支','finance-annual':'年度开销','date-marks':'倒计时与纪念日',backup:'数据备份',users:'账户管理',settings:'设置',calendar:'阶段与日历','stage-settings':'阶段与内容设置',guide:'使用指南',activity:'使用日志'}[route]||'慎独')} · 慎独`;
+ document.title=`${({overview:'概览',history:'历史复盘',actions:currentActionTemplate().pageTitle,finance:'财务收支','finance-annual':'年度开销','date-marks':'纪念日',backup:'数据备份',users:'账户管理',settings:'设置',calendar:'阶段与日历','stage-settings':'阶段与内容设置',guide:'使用指南',activity:'使用日志'}[route]||'慎独')} · 慎独`;
  const render={overview:renderOverview,history:renderHistory,actions:renderActions,finance:renderFinance,'finance-annual':renderFinanceAnnual,'date-marks':renderDateMarks,backup:renderBackup,users:renderUsers,settings:renderSettings,calendar:renderCalendar,'stage-settings':renderStageSettings,guide:renderGuide,activity:renderActivity}[route];
  if(render){const result=render();if(['settings','calendar','stage-settings','guide','activity','finance','finance-annual','date-marks'].includes(route)){const heading=$('main h1');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}window.scrollTo({top:0,behavior:'instant'})}return result}
  renderReview('daily');

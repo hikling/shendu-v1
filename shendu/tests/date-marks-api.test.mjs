@@ -17,6 +17,9 @@ const password='date-marks-login-'+randomUUID(),backupPassword='date-marks-backu
 const ownerName='date_marks_owner',memberName='date_marks_member';
 const mark={id:randomUUID(),kind:'anniversary',title:'首次旅行',date:'2000-02-29',note:'留一张纪念卡'};
 const countdown={id:randomUUID(),kind:'countdown',title:'读书计划',date:'2099-11-29',note:''};
+const lunarAnniversary={id:randomUUID(),kind:'anniversary',title:'团聚纪念',date:'2025-07-25',note:'',calendar:'lunar'};
+const lunarBirthday={id:randomUUID(),kind:'birthday',title:'农历生日',date:'2023-03-22',note:'',calendar:'lunar'};
+const solarBirthday={id:randomUUID(),kind:'birthday',title:'公历生日',date:'2000-02-29',note:'',calendar:'solar'};
 let server,base,owner,member;
 
 async function api(path,{method='GET',body,auth=owner}={}){
@@ -108,11 +111,19 @@ test('日期记录隔离、加密，并拒绝同一版本的并发改写',async(
   }finally{db.close()}
 });
 
-test('日期记录验证日期、类型、长度、编号和条数，提交空数组删除所有条目',async()=>{
+test('生日和纪念日保留各自历法，旧日期继续使用原有字段',async()=>{
+  const saved=await put([mark,lunarAnniversary,lunarBirthday,solarBirthday,{...countdown,calendar:'solar'}]);
+  assert.deepEqual(saved.entries,[mark,lunarAnniversary,lunarBirthday,solarBirthday,countdown]);
+  assert.deepEqual((await dateMarks()).value,saved);
+});
+
+test('日期记录验证日期、类型、历法、长度、编号和条数，提交空数组删除所有条目',async()=>{
   const current=(await dateMarks()).value;
   const invalid=[
     [{...mark,date:'1900-02-29'}],[{...mark,date:'1899-12-31'}],[{...mark,date:'10000-01-01'}],
     [{...mark,kind:'unknown'}],[{...mark,title:' '}],[{...mark,title:'字'.repeat(61)}],
+    [{...lunarBirthday,calendar:'gregorian'}],[{...lunarBirthday,calendar:null}],[{...lunarAnniversary,calendar:['lunar']}],
+    [{...countdown,calendar:'lunar'}],[{...lunarBirthday,date:'2026-02-30'}],
     [{...mark,note:'字'.repeat(241)}],[{...mark,id:[mark.id]}],[mark,{...mark,id:mark.id.toUpperCase()}],
     Array.from({length:101},()=>({...mark,id:randomUUID()}))
   ];
@@ -126,27 +137,28 @@ test('日期记录验证日期、类型、长度、编号和条数，提交空�
 });
 
 test('个人备份支持日期条目合并、替换与旧备份保留',async()=>{
-  const original=await put([mark]);
+  const entries=[mark,lunarBirthday];
+  const original=await put(entries);
   assert.equal((await api('/api/backup/password',{method:'POST',body:{password:backupPassword}})).status,200);
   const backup=await api('/api/backup/export',{method:'POST',body:{}});
   assert.equal(backup.status,200,backup.text);
   assert.ok(!backup.text.includes(mark.title));
   const clear=backupPayload(backup.text);
-  assert.deepEqual(clear.entries.find(item=>item.kind==='date_marks').value,{entries:[mark]});
+  assert.deepEqual(clear.entries.find(item=>item.kind==='date_marks').value,{entries});
   const inspect=await api('/api/data/inspect',{method:'POST',body:{encryptedBackup:backup.text,password:backupPassword}});
-  assert.equal(inspect.status,200,inspect.text);assert.equal(inspect.value.dateMarks,1);
+  assert.equal(inspect.status,200,inspect.text);assert.equal(inspect.value.dateMarks,entries.length);
 
   const importBackup=(mode,encryptedBackup=backup.text,auth=owner)=>api('/api/data/import',{
     method:'POST',auth,body:{encryptedBackup,password:backupPassword,mode,confirmation:'RESTORE',sourceUsername:ownerName}
   });
   assert.equal((await importBackup('merge',backup.text,member)).status,200);
-  assert.deepEqual((await dateMarks(member)).value.entries,[mark]);
+  assert.deepEqual((await dateMarks(member)).value.entries,entries);
   const changed=await put([countdown]);
   assert.equal((await importBackup('merge')).status,200);
   assert.deepEqual((await dateMarks()).value,changed);
   assert.equal((await importBackup('replace')).status,200);
   const restored=(await dateMarks()).value;
-  assert.deepEqual(restored.entries,[mark]);
+  assert.deepEqual(restored.entries,entries);
   assert.notEqual(restored.revision,original.revision);
   assert.notEqual(restored.revision,changed.revision);
   assert.equal((await save(changed.revision,[])).status,409);
@@ -158,14 +170,15 @@ test('个人备份支持日期条目合并、替换与旧备份保留',async()=>
 });
 
 test('整站备份还原两账户的日期，并只为同身份账户保留旧备份缺少的日期',async()=>{
-  const original=await put([countdown]);await put([mark],member);
+  const ownerEntries=[countdown,lunarAnniversary],memberEntries=[mark,lunarBirthday,solarBirthday];
+  const original=await put(ownerEntries);await put(memberEntries,member);
   const exported=await api('/api/admin/site-backup/export',{method:'POST',body:{currentPassword:password,backupPassword}});
   assert.equal(exported.status,200,exported.text);
   const clear=backupPayload(exported.text);
   assert.equal(clear.dateMarks.length,2);
   assert.ok(clear.settings.every(item=>item.key!=='date_marks'));
   const inspect=await api('/api/admin/site-backup/inspect',{method:'POST',body:{encryptedBackup:exported.text,backupPassword}});
-  assert.equal(inspect.status,200,inspect.text);assert.equal(inspect.value.dateMarks,2);
+  assert.equal(inspect.status,200,inspect.text);assert.equal(inspect.value.dateMarks,ownerEntries.length+memberEntries.length);
   await put([mark]);await put([],member);
 
   const restore=encryptedBackup=>api('/api/admin/site-backup/restore',{
@@ -174,15 +187,15 @@ test('整站备份还原两账户的日期，并只为同身份账户保留旧�
   const restored=await restore(exported.text);assert.equal(restored.status,200,restored.text);
   assert.equal((await dateMarks()).status,401);
   owner=await login(ownerName);member=await login(memberName);
-  assert.deepEqual((await dateMarks()).value.entries,[countdown]);
+  assert.deepEqual((await dateMarks()).value.entries,ownerEntries);
   assert.notEqual((await dateMarks()).value.revision,original.revision);
-  assert.deepEqual((await dateMarks(member)).value.entries,[mark]);
+  assert.deepEqual((await dateMarks(member)).value.entries,memberEntries);
 
   delete clear.dateMarks;
   const newMemberName='date_marks_renamed';
   clear.users.find(user=>user.username===memberName).username=newMemberName;
   const legacy=await restore(sealBackup(exported.text,clear));assert.equal(legacy.status,200,legacy.text);
   owner=await login(ownerName);member=await login(newMemberName);
-  assert.deepEqual((await dateMarks()).value.entries,[countdown]);
+  assert.deepEqual((await dateMarks()).value.entries,ownerEntries);
   assert.deepEqual((await dateMarks(member)).value,{revision:'',entries:[]});
 });

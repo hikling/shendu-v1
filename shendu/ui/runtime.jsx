@@ -314,8 +314,8 @@ function componentFor(node) {
     const selected = node.multiple ? [...node.selectedOptions].map(option => option.value) : node.value;
     const historyFilter=node.matches('#history-type,#history-year,#history-month')&&node.closest('.history-page');
     const financeCompact=node.hasAttribute('data-finance-compact')&&node.closest('.finance-page,.finance-daily,.finance-dialog,.finance-import-row');
-    // Multiple selects retain their native multi-value list contract.
-    if(node.multiple)return <NativeSelect {...props} defaultValue={selected} {...raw(node)}/>;
+    // Lunar month and day lists change with year/month and retain a native control.
+    if(node.multiple||(node.hasAttribute('data-date-native')&&node.closest('.date-mark-lunar-field')))return <NativeSelect {...props} defaultValue={selected} {...raw(node)}/>;
     if(!props['aria-label']&&!props['aria-labelledby'])props['aria-label']=selectLabel(node);
     const options=readOptions(node);
     if(financeCompact||historyFilter)return <CompactSelect nativeProps={props} initial={selected} options={options} html={node.innerHTML} variant={historyFilter?'history':'finance'}/>;

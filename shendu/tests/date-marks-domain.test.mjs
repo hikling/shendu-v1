@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dateMarksToday,dateMarkDetails,sortDateMarks,formatMarkDate} from '../public/date-marks-domain.js';
+import {dateMarkLunar} from '../ui/lunar-calendar.js';
 
 test('the calendar advances at Beijing midnight regardless of the local time zone',()=>{
   assert.equal(dateMarksToday(new Date('2026-11-29T15:59:59.999Z')),'2026-11-29');
@@ -38,4 +39,29 @@ test('sort puts upcoming countdowns and upcoming anniversaries first without cha
     'today','future','passed-last','passed-old','annual-soon','annual-later'
   ]);
   assert.equal(entries[0].id,'passed-old');
+});
+
+test('a lunar birthday matches lunar new year before and after the civil New Year',()=>{
+  const mark={kind:'birthday',calendar:'lunar',date:'2000-02-05'};
+  assert.deepEqual(dateMarkLunar.fromSolar(mark.date),{year:2000,month:1,day:1});
+  const before=dateMarkDetails(mark,'2026-12-31',dateMarkLunar);
+  assert.equal(before.nextDate,'2027-02-06');
+  assert.equal(before.untilNext,37);
+  assert.equal(dateMarkDetails(mark,'2027-02-06',dateMarkLunar).untilNext,0);
+  assert.equal(dateMarkDetails({...mark,calendar:'solar'},'2026-12-31',dateMarkLunar).nextDate,'2027-02-05');
+});
+
+test('lunar recurrence uses a named leap month when available and handles shorter months',()=>{
+  assert.equal(dateMarkLunar.toSolar(2025,-6,1),'2025-07-25');
+  assert.equal(dateMarkLunar.toSolar(2026,-6,1),null);
+  const leapBirthday={kind:'birthday',calendar:'lunar',date:'2025-07-25'};
+  assert.equal(dateMarkDetails(leapBirthday,'2026-07-01',dateMarkLunar).nextDate,'2026-07-14');
+  const normalAnniversary={kind:'anniversary',calendar:'lunar',date:'2024-07-06'};
+  assert.equal(dateMarkDetails(normalAnniversary,'2025-06-24',dateMarkLunar).nextDate,'2025-06-25');
+  const dayThirty={kind:'anniversary',calendar:'lunar',date:dateMarkLunar.toSolar(2026,6,30)};
+  assert.equal(dateMarkLunar.toSolar(2027,6,30),null);
+  assert.equal(dateMarkDetails(dayThirty,'2027-07-01',dateMarkLunar).nextDate,dateMarkLunar.toSolar(2027,6,29));
+  assert.equal(dateMarkLunar.format(-6,1),'闰六月初一');
+  assert.equal(dateMarkLunar.toSolar(1899,12,1),'1900-01-01');
+  assert.equal(dateMarkLunar.toSolar(9999,12,3),null);
 });

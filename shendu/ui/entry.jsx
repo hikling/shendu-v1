@@ -4,3 +4,4 @@ export * from './runtime.jsx';
 export * from './surfaces.jsx';
 export * from './finance-period.jsx';
 export * from './finance-pie.jsx';
+export {dateMarkLunar} from './lunar-calendar.js';

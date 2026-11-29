@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
+import {mountDateMarksPage} from '../public/date-marks-ui.js';
 
 const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
 const source=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
@@ -27,6 +28,39 @@ const login=async(path,options)=>{logins.push({path,...options});return{ok:login
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const controls=new Function('$','$$','state','prepareDialogContainer','showDialog','dismissDialog','cancelDailyTypewriter','setDailyImmersive','reviewNavigation','renderMarkup','esc','fetch','toast',`const browserNavigation={suspend(){}};let modalReturnFocus=null;\n${names.map(owner).join('\n')}\nreturn {openModal,closeModal,renderAuth,sessionExpired};`)($,$$,state,ui.prepareDialogContainer,ui.showDialog,ui.dismissDialog,()=>{},()=>{},{clear(){}},ui.renderMarkup,escape,login,()=>{});
 const settle=()=>new Promise(resolve=>setTimeout(resolve,30));
+
+test('the built date dialog switches its real radio group and selects a valid lunar birthday',async()=>{
+  ui.renderMarkup(app,'<div id="date-test"></div>');
+  const controller=mountDateMarksPage($('#date-test'),{
+    render:ui.renderMarkup,openModal:controls.openModal,closeModal:controls.closeModal,toast(){},
+    lunarDates:ui.dateMarkLunar,
+    request:async (path,options)=>({revision:'test',entries:options.body?.entries||[]}),
+    writeTask:form=>({current:()=>form.isConnected,begin:()=>true,finish(){}})
+  });
+  try{
+    await settle();
+    $('button[data-mark-kind="birthday"]').click();
+    const picker=$('[data-ui-choice-for="date-mark-calendar"]');
+    $('[aria-label="农历"]',picker).click();
+    await settle();
+    const fieldset=$('[data-date-lunar]');
+    assert.equal(fieldset.hidden,false);
+    assert.equal($('[data-date-solar]').hidden,true);
+    const year=$('#date-mark-lunar-year'),month=$('#date-mark-lunar-month'),day=$('#date-mark-lunar-day');
+    assert.equal(month.dataset.slot,'native-select');
+    assert.equal(day.dataset.slot,'native-select');
+    year.value='2025';year.dispatchEvent(new Event('input',{bubbles:true}));
+    month.value='-6';month.dispatchEvent(new Event('change',{bubbles:true}));
+    day.value='5';day.dispatchEvent(new Event('change',{bubbles:true}));
+    assert.match($('[data-date-conversion]').textContent,/2025年7月29日/);
+    $('#date-mark-title').value='农历生日';
+    $('#date-mark-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    await settle();
+    assert.equal($('.is-birthday h3').textContent,'农历生日');
+    assert.equal($('.is-birthday .date-mark-date time').dateTime,'2025-07-29');
+    assert.equal(app.inert,false);
+  }finally{controller.dispose();controls.closeModal(true)}
+});
 
 test('contextual finance receipt preview owns its header without generic dialog artwork',async()=>{
   ui.renderMarkup(app,'<button id="receipt-entry">查看截图</button>');const trigger=$('#receipt-entry');trigger.focus();

@@ -24,7 +24,8 @@ let bridgeFound = false;
 for (const path of scripts) {
   const script = await resource(path, /javascript/);
   for (const match of script.matchAll(/from\s*['"]([^'"]*\/ui\/[^'"]+\.js(?:\?[^'"]*)?)['"]/g)) {
-    await resource(new URL(match[1], new URL(path, base)).href, /javascript/);
+    const bridge=await resource(new URL(match[1], new URL(path, base)).href, /javascript/);
+    assert.match(bridge,/\bdateMarkLunar\b/,'The local component bundle must include lunar date conversion');
     bridgeFound = true;
   }
 }

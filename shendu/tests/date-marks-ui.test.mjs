@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {JSDOM} from 'jsdom';
 import {mountDateMarksPage} from '../public/date-marks-ui.js';
+import {dateMarkLunar} from '../ui/lunar-calendar.js';
+import {dateMarkDetails,dateMarksToday} from '../public/date-marks-domain.js';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const existing = {
@@ -32,6 +34,7 @@ function fixture(testContext, respond) {
     if (!busy || force === true) modal.replaceChildren();
   };
   const controller = mountDateMarksPage(workspace, {
+    lunarDates: dateMarkLunar,
     render: (target, content) => { target.innerHTML = content; },
     request: (path, options, isCurrent) => {
       assert.equal(path, '/api/date-marks');
@@ -71,9 +74,49 @@ function fixture(testContext, respond) {
   return {
     $, calls, notices, closeModal, controller, document,
     click: selector => $(selector).click(),
+    change(selector,value,event='change') {
+      $(selector).value=value;
+      $(selector).dispatchEvent(new Event(event,{bubbles:true}));
+    },
     submit: selector => $(selector).dispatchEvent(new Event('submit', {bubbles: true, cancelable: true})),
   };
 }
+
+test('农历生日可录入闰月，显示下次生日，编辑时转换到原公历日期', async t => {
+  const f=fixture(t,async options=>options.method==='PUT'
+    ? {revision:'saved-1',entries:options.body.entries}
+    : {revision:'',entries:[]});
+  await settle();
+  f.click('[data-mark-kind="birthday"]');
+  assert.equal(f.$('#date-mark-kind').value,'birthday');
+  f.$('#date-mark-title').value='奶奶生日';
+  f.change('#date-mark-calendar','lunar');
+  f.change('#date-mark-lunar-year','2025','input');
+  f.change('#date-mark-lunar-month','-6');
+  f.change('#date-mark-lunar-day','5');
+  assert.match(f.$('[data-date-conversion]').textContent,/2025年7月29日/);
+  f.submit('#date-mark-form');
+  await settle();
+  const {entries:[entry]}=f.calls.at(-1).body;
+  assert.equal(entry.date,'2025-07-29');
+  assert.equal(entry.calendar,'lunar');
+  const next=f.$('.is-birthday .date-mark-next time');
+  assert.equal(next.dateTime,dateMarkDetails(entry,dateMarksToday(),dateMarkLunar).nextDate);
+  assert.match(f.$('.is-birthday .date-mark-date').textContent,/农历 2025年闰六月初五/);
+
+  f.click('.is-birthday [data-date-action="edit"]');
+  assert.equal(f.$('#date-mark-lunar-month').value,'-6');
+  f.change('#date-mark-calendar','solar');
+  assert.equal(f.$('#date-mark-date').value,entry.date);
+  f.change('#date-mark-calendar','lunar');
+  assert.equal(f.$('#date-mark-lunar-day').value,'5');
+  f.change('#date-mark-lunar-year','','input');
+  f.change('#date-mark-lunar-year','202','input');
+  f.change('#date-mark-lunar-year','2026','input');
+  assert.equal(f.$('#date-mark-lunar-month').value,'6');
+  assert.equal(f.$('#date-mark-lunar-day').value,'5');
+  assert.match(f.$('[data-date-conversion]').textContent,/2026年7月18日/);
+});
 
 test('日期读取失败可重试，创建时验证字段且只提交一次，成功后聚焦新卡片', async t => {
   let finish;
