@@ -1,4 +1,4 @@
-import {dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.0.0-upcoming-marks1';
+import {dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.0.0-date-calendar1';
 
 const API = '/api/date-marks';
 const UPCOMING_PREVIEW_LIMIT = 5;
@@ -89,7 +89,7 @@ function upcomingSection(entries, expanded) {
   </section>`;
 }
 
-export function mountDateMarksPage(container, {request, render, openModal, closeModal, toast, writeTask, lunarDates, isCurrent = () => true}) {
+export function mountDateMarksPage(container, {request, render, openModal, closeModal, toast, writeTask, lunarDates, showCalendar, isCurrent = () => true}) {
   const doc = container.ownerDocument;
   const win = doc.defaultView;
   let active = true;
@@ -99,6 +99,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
   let loading = false;
   let midnight;
   let dialog = null;
+  let calendar = null;
   const current = () => active && container.isConnected && isCurrent();
 
   render(container, `<section class="workspace-page date-marks-page" aria-labelledby="date-marks-title">
@@ -112,10 +113,12 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       <div class="date-marks-art" aria-hidden="true"><img src="/assets/date-marks/calendar.webp?v=1.0.0-date-marks1" width="760" height="570" alt="" draggable="false"></div>
     </header>
     <div class="date-marks-resume" data-date-resume></div>
+    <div data-date-calendar></div>
     <div data-date-contents></div>
   </section>`);
 
   const contents = container.querySelector('[data-date-contents]');
+  const calendarHost = container.querySelector('[data-date-calendar]');
   const create = container.querySelector('.date-marks-create');
   const headerDate = container.querySelector('.date-marks-today time');
 
@@ -125,6 +128,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     const upcoming = upcomingDateMarks(snapshot.entries, today, lunarDates);
     const expanded = contents.querySelector('.date-marks-upcoming-more')?.open;
     create.disabled = false;
+    calendar = showCalendar?.(calendarHost, {today, entries: snapshot.entries, lunarDates, isCurrent: current, onCreate: date => createDate('countdown', date)});
     render(contents, `${upcomingSection(upcoming, expanded)}<div class="date-marks-columns">${Object.keys(KINDS).map(kind => markSection(kind, entries.filter(entry => entry.kind === kind), today, lunarDates)).join('')}</div>`);
   }
 
@@ -454,6 +458,15 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     });
   }
 
+  function createDate(kind, date) {
+    if (!snapshot || !current()) return;
+    if (snapshot.entries.length >= 100) {
+      toast('日期列表已满，删除一条后可以继续添加。', 'info');
+      return;
+    }
+    edit(null, {kind, date});
+  }
+
   function onClick(event) {
     const button = event.target.closest('button[data-date-action]');
     if (!button || button.disabled || !current()) return;
@@ -470,11 +483,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     }
     if (!snapshot) return;
     if (operation === 'create') {
-      if (snapshot.entries.length >= 100) {
-        toast('日期列表已满，删除一条后可以继续添加。', 'info');
-        return;
-      }
-      edit(null, {kind: button.dataset.markKind, date: today});
+      createDate(button.dataset.markKind, today);
       return;
     }
     const entry = snapshot.entries.find(mark => mark.id === button.dataset.markId);
@@ -494,6 +503,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     dispose() {
       active = false;
       resume = null;
+      calendar?.dispose();
       if (dialog?.form.closest('#modal-root')?.isConnected) {
         dialog.task.finish();
         closeModal(true);

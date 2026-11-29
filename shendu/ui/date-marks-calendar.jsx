@@ -1,0 +1,110 @@
+import * as React from 'react';
+import {zhCN} from 'date-fns/locale';
+import {Button} from './components/ui/button';
+import {Calendar, CalendarDayButton} from './components/ui/calendar';
+import {calendarDate, calendarDateLibrary} from './calendar-date';
+import {calendarValue} from './surfaces';
+import {mountComponent} from './runtime';
+import {dateMarksInMonth, formatMarkDate} from '../public/date-marks-domain.js';
+import './date-marks-calendar.css';
+
+const firstMonth = calendarDate('1900-01-01');
+const lastMonth = calendarDate('9999-12-01');
+const kindLabels = {birthday: '生日', anniversary: '纪念日', countdown: '倒计时'};
+const weekdays = '日一二三四五六';
+const weekdayName = date => `星期${weekdays[date.getDay()]}`;
+const monthName = date => `${date.getFullYear()}年${date.getMonth() + 1}月`;
+
+function DateMarkDayButton(props) {
+  return <CalendarDayButton {...props} data-day={calendarValue(props.day.date)}
+    aria-current={props.modifiers.today ? 'date' : undefined}/>;
+}
+
+function DateMarksCalendar({today, entries, lunarDates, onCreate, isCurrent}) {
+  // An unpinned date follows Beijing midnight. Browsed months and explicitly
+  // selected days stay put when a record changes or the page regains focus.
+  const [pinnedMonth, setPinnedMonth] = React.useState(null);
+  const [pinnedDate, setPinnedDate] = React.useState(null);
+  const todayMonth = today.slice(0, 7);
+  const month = pinnedMonth ?? todayMonth;
+  const selected = pinnedDate ?? today;
+  const selectedMonth = selected.slice(0, 7);
+  const dateLib = React.useMemo(() => calendarDateLibrary(today), [today]);
+  const markedDays = React.useMemo(() => dateMarksInMonth(entries, month, lunarDates), [entries, month, lunarDates]);
+  const dayEntries = React.useMemo(() => {
+    const byDay = selectedMonth === month ? markedDays : dateMarksInMonth(entries, selectedMonth, lunarDates);
+    return byDay.get(selected) ?? [];
+  }, [entries, lunarDates, markedDays, month, selected, selectedMonth]);
+  const lunar = lunarDates?.fromSolar(selected);
+
+  function returnToToday() {
+    if (!isCurrent()) return;
+    setPinnedMonth(null);
+    setPinnedDate(null);
+  }
+
+  function selectDate(date) {
+    if (!date || !isCurrent()) return;
+    const value = calendarValue(date);
+    setPinnedDate(value === today ? null : value);
+    setPinnedMonth(value === today ? null : value.slice(0, 7));
+  }
+
+  return <section className="date-marks-calendar sd-surface" aria-labelledby="date-marks-calendar-title">
+    <header className="date-marks-calendar-head date-mark-section-head">
+      <h2 id="date-marks-calendar-title">日历</h2>
+      <Button type="button" variant="ghost" className="date-marks-calendar-today" onClick={returnToToday}>回到今天</Button>
+    </header>
+    <div className="date-marks-calendar-spread">
+      <div className="date-marks-calendar-grid sd-calendar">
+        <Calendar mode="single" required fixedWeeks showOutsideDays={false}
+          month={calendarDate(`${month}-01`)} selected={calendarDate(selected)}
+          today={calendarDate(today)} dateLib={dateLib} locale={zhCN} weekStartsOn={1}
+          startMonth={firstMonth} endMonth={lastMonth}
+          onMonthChange={date => {
+            if (isCurrent()) setPinnedMonth(calendarValue(date).slice(0, 7));
+          }}
+          onSelect={selectDate}
+          modifiers={{hasEntries: date => markedDays.has(calendarValue(date))}}
+          modifiersClassNames={{hasEntries: 'date-marks-calendar-marked'}}
+          components={{DayButton: DateMarkDayButton}}
+          labels={{
+            labelNav: () => '切换月份',
+            labelNext: () => '下个月',
+            labelPrevious: () => '上个月',
+            labelGrid: monthName,
+            labelWeekday: weekdayName,
+            labelDayButton(date, modifiers) {
+              const value = calendarValue(date);
+              const count = markedDays.get(value)?.length ?? 0;
+              return `${formatMarkDate(value)} ${weekdayName(date)}${modifiers.today ? '，今天' : ''}${modifiers.selected ? '，已选择' : ''}${count ? `，${count} 项记录` : ''}`;
+            },
+          }}
+          formatters={{formatCaption: monthName, formatWeekdayName: date => weekdays[date.getDay()]}}/>
+        <p className="date-marks-calendar-legend"><i aria-hidden="true"/>有记录的日期</p>
+      </div>
+      <section className="date-marks-calendar-agenda" aria-labelledby="date-marks-calendar-selected">
+        <div className="date-marks-calendar-selection" aria-live="polite" aria-atomic="true">
+          <h3 id="date-marks-calendar-selected"><time dateTime={selected}>{formatMarkDate(selected)}</time></h3>
+          <p>{weekdayName(calendarDate(selected))}{lunar ? ` · 农历${lunarDates.format(lunar.month, lunar.day)}` : ''}</p>
+          {dayEntries.length ? <ul className="date-marks-calendar-entries" role="list">
+            {dayEntries.map(entry => <li key={entry.id}>
+              <div className="date-marks-calendar-entry-title">
+                <strong>{entry.title}</strong>
+                <span>{entry.calendar === 'lunar' ? '农历' : ''}{kindLabels[entry.kind]}</span>
+              </div>
+              {entry.note && <p>{entry.note}</p>}
+            </li>)}
+          </ul> : <p className="date-marks-calendar-empty">这天暂无记录。</p>}
+        </div>
+        <Button type="button" variant="outline" className="date-marks-calendar-add"
+          onClick={() => {if (isCurrent()) onCreate(selected);}}>添加这一天</Button>
+      </section>
+    </div>
+  </section>;
+}
+
+export function showDateMarksCalendar(container, {isCurrent, ...options}) {
+  return mountComponent(container, <DateMarksCalendar {...options}
+    isCurrent={() => container.isConnected && (isCurrent?.() ?? true)}/>);
+}

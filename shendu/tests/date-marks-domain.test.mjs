@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dateMarksToday,dateMarkDetails,sortDateMarks,upcomingDateMarks,formatMarkDate} from '../public/date-marks-domain.js';
+import {dateMarksToday,dateMarkDetails,sortDateMarks,upcomingDateMarks,dateMarksInMonth,formatMarkDate} from '../public/date-marks-domain.js';
 import {dateMarkLunar} from '../ui/lunar-calendar.js';
 
 test('the calendar advances at Beijing midnight regardless of the local time zone',()=>{
@@ -76,6 +76,22 @@ test('upcoming dates use the leap-month fallback and omit dates with no next occ
   ]);
   const pastAnniversary={kind:'anniversary',date:'2020-02-29'};
   assert.deepEqual(upcomingDateMarks([pastAnniversary],'9999-03-01',dateMarkLunar),[]);
+});
+
+test('month view includes past targets, recurring dates and same-day entries in snapshot order',()=>{
+  const historical={kind:'countdown',date:'2025-02-01'};
+  const leapDay={kind:'anniversary',date:'2024-02-29'};
+  const sameDay={kind:'countdown',date:'2025-02-28'};
+  const notStarted={kind:'birthday',date:'2026-02-28'};
+  const lunar={kind:'birthday',calendar:'lunar',date:'2000-02-05'};
+  assert.deepEqual(dateMarksInMonth([historical,leapDay,sameDay,notStarted],'2025-02',dateMarkLunar),new Map([
+    ['2025-02-01',[historical]],['2025-02-28',[leapDay,sameDay]]
+  ]));
+  assert.deepEqual(dateMarksInMonth([lunar],'2027-01',dateMarkLunar),new Map());
+  assert.deepEqual(dateMarksInMonth([lunar],'2027-02',dateMarkLunar),new Map([['2027-02-06',[lunar]]]));
+  const leapMonth={kind:'birthday',calendar:'lunar',date:'2025-07-25'};
+  assert.deepEqual(dateMarksInMonth([leapMonth],'2026-07',dateMarkLunar),new Map([['2026-07-14',[leapMonth]]]));
+  assert.deepEqual(dateMarksInMonth([lunar],'9999-12',dateMarkLunar),new Map());
 });
 
 test('lunar recurrence uses a named leap month when available and handles shorter months',()=>{

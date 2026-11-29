@@ -18,6 +18,68 @@ const surface=document.getElementById('surface'),calendar=document.getElementByI
 const notifications=document.createElement('div');notifications.id='notifications';document.body.append(notifications);ui.initializeToasts(notifications);
 const settle=()=>new Promise(resolve=>setTimeout(resolve,30));
 
+test('date marks calendar displays lunar occurrences and opens an editor for the selected civil date',async t=>{
+  t.after(()=>ui.disposeUi(calendar));
+  const entries=[
+    {id:'lunar',kind:'birthday',calendar:'lunar',date:'2000-02-05',title:'家人生日'},
+    {id:'countdown',kind:'countdown',date:'2027-02-06',title:'旅行出发',note:'早班车'},
+  ];
+  const created=[];
+  const options={today:'2027-02-05',entries,lunarDates:ui.dateMarkLunar,onCreate:date=>created.push(date)};
+  const control=ui.showDateMarksCalendar(calendar,options);
+  const day=date=>calendar.querySelector(`button[data-day="${date}"]`);
+  const selected=()=>calendar.querySelector('#date-marks-calendar-selected time').dateTime;
+  const root=calendar.querySelector('[data-slot="calendar"]');
+  const next=calendar.querySelector('[aria-label="下个月"]');
+  assert.equal(selected(),'2027-02-05');
+  assert.equal(day('2027-02-05').getAttribute('aria-current'),'date');
+  const marked=day('2027-02-06');
+  assert.ok(marked.closest('.date-marks-calendar-marked'));
+  assert.match(marked.getAttribute('aria-label'),/2 项记录/);
+  day('2027-02-05').focus();
+  await settle();
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+  await settle();
+  assert.equal(document.activeElement.getAttribute('data-day'),'2027-02-06');
+  assert.equal(selected(),'2027-02-05');
+  marked.click();await settle();
+  assert.equal(selected(),'2027-02-06');
+  assert.match(calendar.querySelector('.date-marks-calendar-agenda').textContent,/农历正月初一/);
+  assert.deepEqual([...calendar.querySelectorAll('.date-marks-calendar-entries strong')].map(node=>node.textContent),['家人生日','旅行出发']);
+  calendar.querySelector('.date-marks-calendar-add').click();
+  assert.deepEqual(created,['2027-02-06']);
+  next.focus();next.click();await settle();
+  assert.equal(calendar.querySelector('[data-slot="calendar"]'),root);
+  assert.equal(document.activeElement,next);
+  assert.ok(day('2027-03-01'));
+  assert.equal(selected(),'2027-02-06');
+  ui.showDateMarksCalendar(calendar,{...options,entries:[entries[0]]});
+  assert.ok(day('2027-03-01'));
+  assert.equal(document.activeElement,next);
+  assert.deepEqual([...calendar.querySelectorAll('.date-marks-calendar-entries strong')].map(node=>node.textContent),['家人生日']);
+  calendar.querySelector('.date-marks-calendar-today').click();await settle();
+  assert.equal(selected(),'2027-02-05');
+  assert.ok(day('2027-02-05'));
+  control.dispose();
+  assert.equal(calendar.children.length,0);
+});
+
+test('date marks calendar follows Beijing midnight until a different day is chosen',async t=>{
+  t.after(()=>ui.disposeUi(calendar));
+  const options={entries:[],lunarDates:ui.dateMarkLunar,onCreate:()=>{}};
+  const show=today=>ui.showDateMarksCalendar(calendar,{...options,today});
+  const selected=()=>calendar.querySelector('#date-marks-calendar-selected time').dateTime;
+  show('2026-12-31');
+  assert.equal(selected(),'2026-12-31');
+  show('2027-01-01');
+  assert.equal(selected(),'2027-01-01');
+  assert.equal(calendar.querySelector('button[aria-current="date"]').dataset.day,'2027-01-01');
+  calendar.querySelector('button[data-day="2027-01-08"]').click();await settle();
+  show('2027-01-02');
+  assert.equal(selected(),'2027-01-08');
+  assert.equal(calendar.querySelector('button[aria-current="date"]').dataset.day,'2027-01-02');
+});
+
 test('finance month menu browses without committing, keeps controls mounted and commits once per real change',async()=>{
   const changes=[];let alive=true;
   const control=ui.showFinanceMonthPicker(calendar,{value:'2026-11',today:'2026-11-16',isCurrent:()=>alive,onChange:month=>changes.push(month)});

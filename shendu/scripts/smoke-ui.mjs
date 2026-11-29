@@ -26,6 +26,7 @@ for (const path of scripts) {
   for (const match of script.matchAll(/from\s*['"]([^'"]*\/ui\/[^'"]+\.js(?:\?[^'"]*)?)['"]/g)) {
     const bridge=await resource(new URL(match[1], new URL(path, base)).href, /javascript/);
     assert.match(bridge,/\bdateMarkLunar\b/,'The local component bundle must include lunar date conversion');
+    assert.match(bridge,/\bshowDateMarksCalendar\b/,'The local component bundle must include the date marks calendar');
     bridgeFound = true;
   }
 }

@@ -59,6 +59,19 @@ export function upcomingDateMarks(entries,today,lunarDates){
   return upcoming.sort((left,right)=>left.days-right.days);
 }
 
+export function dateMarksInMonth(entries,month,lunarDates){
+  const dates=new Map();
+  const firstDate=`${month}-01`;
+  for(const entry of entries){
+    const date=entry.kind==='countdown'?entry.date:dateMarkDetails(entry,firstDate,lunarDates).nextDate;
+    if(date?.slice(0,7)!==month)continue;
+    const dayEntries=dates.get(date);
+    if(dayEntries)dayEntries.push(entry);
+    else dates.set(date,[entry]);
+  }
+  return dates;
+}
+
 export function formatMarkDate(date){
   const [year,month,day]=date.split('-').map(Number);
   return `${year}年${month}月${day}日`;

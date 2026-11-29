@@ -1,7 +1,7 @@
 import {backupScheduleLabel} from './backup-schedule.js?v=1.0.0-backups1';
 import {normalizeReviewMetricIds,reconcileReviewMetrics} from './review-metrics.js?v=1.0.0-custom1';
 import {reviewQuestions,reviewDisabledFields} from './review-schema.js?v=1.0.0-finance1';
-import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showStageCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar} from './ui/shadcn.js?v=1.0.0-lunar-marks1';
+import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showStageCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar,showDateMarksCalendar} from './ui/shadcn.js?v=1.0.0-date-calendar1';
 import {overviewRecordAppearances,overviewVerifiedRecords,overviewRecordExcerpt,overviewLoopMetrics,overviewRecordTitle,overviewDateParts} from './overview-reel.js?v=1.0.0-audit1';
 import {DAILY_STEPS,dailyStepIssues,dailyPrompts,dailyPromptIssues,dailyPromptNeighbor,dailyPromptOwner} from './daily-flow.js?v=1.0.0-finance-audit1';
 import {dailyCalendarModel,dailyCalendarDateLabel} from './daily-calendar.js?v=1.0.0-art1';
@@ -12,7 +12,7 @@ import {createReviewNavigator} from './review-navigation.js?v=1.0.0-finance1';
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
 import {createReviewTransition} from './review-transition.js?v=1.0.0-transition1';
 import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.0.0-finance-audit1';
-import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-upcoming-marks1';
+import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-date-calendar1';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
 import {createReviewIntroPicker,reviewIntroLines,reviewIntroLayout} from './review-intros.js?v=1.0.0-intros2';
 const $ = (s, root = document) => root.querySelector(s);
@@ -1232,7 +1232,7 @@ function renderDateMarks(){
   const container=$('#date-marks-workspace'),accountId=state.user.id;
   const isCurrent=()=>container.isConnected&&state.user?.id===accountId&&state.route==='date-marks';
   container.dateMarksController=mountDateMarksPage(container,{
-    render:renderMarkup,openModal,closeModal,toast,isCurrent,writeTask:dialogWriteTask,lunarDates:dateMarkLunar,
+    render:renderMarkup,openModal,closeModal,toast,isCurrent,writeTask:dialogWriteTask,lunarDates:dateMarkLunar,showCalendar:showDateMarksCalendar,
     request:(path,options,guard=()=>true)=>request(path,options,()=>isCurrent()&&guard())
   });
 }
