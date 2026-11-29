@@ -222,15 +222,26 @@ fi
 echo "应用健康检查通过，正在启动完整服务并清理旧容器……"
 docker compose up -d --remove-orphans
 caddy_mount_matches() {
-  mounted_config="$(docker compose exec -T caddy cat /etc/caddy/Caddyfile)" || return 1
-  host_config="$(cat "$app_dir/Caddyfile")" || return 1
-  [ "$mounted_config" = "$host_config" ]
+  caddy_mount_error='找不到当前部署的 Caddy 容器'
+  caddy_container="$(docker compose ps -q caddy)" && [ -n "$caddy_container" ] || return 1
+
+  # Use the bind source selected by Compose, including host-specific overrides.
+  caddy_mount_error='找不到 Caddy 配置在本机的挂载文件'
+  caddy_config_path="$(docker inspect --format '{{range .Mounts}}{{if and (eq .Type "bind") (eq .Destination "/etc/caddy/Caddyfile")}}{{println .Source}}{{end}}{{end}}' "$caddy_container")" || return 1
+  [ -f "$caddy_config_path" ] || return 1
+
+  caddy_mount_error='无法读取 Caddy 的本机或容器内配置'
+  host_digest="$(sha256sum < "$caddy_config_path")" || return 1
+  mounted_digest="$(docker exec "$caddy_container" sha256sum /etc/caddy/Caddyfile)" || return 1
+
+  caddy_mount_error='Caddy 容器内的配置与本机挂载文件内容不一致'
+  [ "${host_digest%% *}" = "${mounted_digest%% *}" ]
 }
 # 更新中断后重跑时，两次 Git 提交可能相同，但旧容器仍在读取替换前的文件。
 if [ "$caddyfile_changed" = "1" ] || ! caddy_mount_matches; then
-  echo "检测到 Caddyfile 已更新，正在重建 Caddy 以加载新配置……"
+  echo "正在重建 Caddy 并核对挂载配置……"
   docker compose up -d --force-recreate --no-deps caddy || fail 'Caddy 重建失败，请查看容器日志。'
-  caddy_mount_matches || fail 'Caddy 未挂载当前部署的配置文件，请查看容器日志。'
+  caddy_mount_matches || fail "$caddy_mount_error，请在 $app_dir 执行 docker compose logs --tail=60 caddy 查看启动日志。"
 fi
 docker compose exec -T shendu node scripts/smoke-ui.mjs http://127.0.0.1:3000 || fail '应用前端资源检查失败，请查看日志。'
 docker compose ps

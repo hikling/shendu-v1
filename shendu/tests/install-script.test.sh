@@ -76,6 +76,7 @@ case " $* " in
     exit 0
     ;;
 esac
+caddy_config_path="${MOCK_CADDY_CONFIG_PATH:-$MOCK_FIXTURE/shendu/Caddyfile}"
 case "$*" in
   'compose version'*) [ "${MOCK_COMPOSE_BAD:-0}" != 1 ] ;;
   info*)
@@ -90,18 +91,30 @@ case "$*" in
     ;;
   load*) [ "${MOCK_IMAGE_LOAD_FAIL:-0}" != 1 ] || exit 1; : > "$MOCK_CASE/image-loaded" ;;
   build*) [ "${MOCK_BUILD_FAIL:-0}" != 1 ] || exit 1; : > "$MOCK_CASE/image-loaded" ;;
+  'inspect --format '*'.Mounts'*' caddy-fixture-id'|'inspect --format '*'.Mounts'*' caddy-recreated-id')
+    [ "${MOCK_CADDY_BIND_MISSING:-0}" != 1 ] || exit 0
+    printf '%s\n' "$caddy_config_path"
+    ;;
   inspect*) printf '%s\n' "${MOCK_CONTAINER_STATE:-running|healthy}" ;;
   'compose ps -q --status running shendu') [ "${MOCK_CONTAINER_RUNNING:-0}" != 1 ] || printf 'running-shendu\n' ;;
+  'compose ps -q caddy')
+    if [ -f "$MOCK_CASE/caddy-recreated" ]; then
+      printf 'caddy-recreated-id\n'
+    else
+      printf 'caddy-fixture-id\n'
+    fi
+    ;;
   'compose config'*) [ "${MOCK_CONFIG_FAIL:-0}" != 1 ] ;;
   'compose build'*) [ "${MOCK_BUILD_FAIL:-0}" != 1 ] ;;
   'compose pull'*) [ "${MOCK_PULL_FAIL:-0}" != 1 ] ;;
   'compose up -d --force-recreate --no-deps caddy') : > "$MOCK_CASE/caddy-recreated" ;;
   'compose up'*) [ "${MOCK_HEALTH_FAIL:-0}" != 1 ] ;;
-  'compose exec -T caddy cat /etc/caddy/Caddyfile')
-    if [ "${MOCK_STALE_CADDY_FILE:-0}" = 1 ] && [ ! -f "$MOCK_CASE/caddy-recreated" ]; then
-      printf 'previous config\n'
+  'exec caddy-fixture-id sha256sum /etc/caddy/Caddyfile'|'exec caddy-recreated-id sha256sum /etc/caddy/Caddyfile')
+    if [ "${MOCK_STALE_CADDY_FILE:-0}" = always ] ||
+      { [ "${MOCK_STALE_CADDY_FILE:-0}" = 1 ] && [ "$2" = caddy-fixture-id ]; }; then
+      printf 'previous config\n' | sha256sum
     else
-      cat "$MOCK_FIXTURE/shendu/Caddyfile"
+      sha256sum < "$caddy_config_path"
     fi
     ;;
   'compose exec'*) [ "${MOCK_SMOKE_FAIL:-0}" != 1 ] ;;
@@ -215,6 +228,7 @@ new_case() {
   unset MOCK_IMAGE_CACHED MOCK_IMAGE_LOAD_FAIL MOCK_CHECKSUM_BAD MOCK_IMAGE_BYTES_BAD MOCK_IMAGE_META_BAD MOCK_PLATFORM SHENDU_BUILD_FROM_SOURCE SHENDU_UPDATE_GIT_ONLY MOCK_CONTAINER_STATE MOCK_CONTAINER_RUNNING
   unset SHENDU_BACKUP_BEFORE_UPDATE
   unset MOCK_REMOTE_SHA MOCK_NOT_ANCESTOR MOCK_MERGE_FAIL MOCK_RESET_FAIL MOCK_STALE_CADDY_FILE
+  unset MOCK_CADDY_CONFIG_PATH MOCK_CADDY_BIND_MISSING
   # Redirect only system package-source paths in the copied scripts; OS detection
   # is supplied by the fake cat command. All actual installer logic stays intact.
   sed "s|/etc/apt/|$MOCK_CASE/etc/apt/|g" "$repo_dir/install.sh" > "$MOCK_CASE/install.sh"
@@ -224,7 +238,7 @@ new_case() {
   cp "$repo_dir/shendu/scripts/smoke-ui.mjs" "$MOCK_FIXTURE/shendu/scripts/smoke-ui.mjs"
   # The test fixture is a complete deployment source boundary, not real app data.
   : > "$MOCK_FIXTURE/shendu/Dockerfile"
-  : > "$MOCK_FIXTURE/shendu/Caddyfile"
+  printf 'reviews.acme.org {\n  reverse_proxy shendu:3000\n}\n' > "$MOCK_FIXTURE/shendu/Caddyfile"
   cp "$repo_dir/shendu/scripts/update.sh" "$MOCK_FIXTURE/shendu/scripts/update.sh"
   cp "$repo_dir/shendu/scripts/site-backup.sh" "$MOCK_FIXTURE/shendu/scripts/site-backup.sh"
   cp "$repo_dir/shendu/scripts/prepare-image.sh" "$MOCK_FIXTURE/shendu/scripts/prepare-image.sh"
@@ -835,10 +849,45 @@ pass 'update protects local ignored files when merging new paths'
 new_case
 mkdir -p "$MOCK_FIXTURE/.git"
 existing_env
+mkdir -p "$app_dir/proxy config"
+MOCK_CADDY_CONFIG_PATH="$app_dir/proxy config/Caddyfile.local"; export MOCK_CADDY_CONFIG_PATH
+printf 'local.acme.org {\n  reverse_proxy localhost:8080\n}\n' > "$MOCK_CADDY_CONFIG_PATH"
+cp "$MOCK_CADDY_CONFIG_PATH" "$MOCK_CASE/caddy-config-before"
+run_full_update || fail 'valid custom Caddy bind was rejected'
+assert_not_logged 'compose up -d --force-recreate --no-deps caddy'
+assert_logged 'exec caddy-fixture-id sha256sum /etc/caddy/Caddyfile'
+cmp "$MOCK_CADDY_CONFIG_PATH" "$MOCK_CASE/caddy-config-before" || fail 'custom Caddy config changed'
+pass 'update validates the actual custom Caddy bind source and leaves the proxy config in place'
+
+new_case
+mkdir -p "$MOCK_FIXTURE/.git"
+existing_env
 MOCK_STALE_CADDY_FILE=1; export MOCK_STALE_CADDY_FILE
 run_full_update || fail 'retry with stale Caddy mount failed'
 assert_logged 'compose up -d --force-recreate --no-deps caddy'
+assert_logged 'exec caddy-recreated-id sha256sum /etc/caddy/Caddyfile'
 pass 'update retries refresh a stale Caddy mount on the same Git commit'
+
+new_case
+mkdir -p "$MOCK_FIXTURE/.git"
+existing_env
+MOCK_STALE_CADDY_FILE=always; export MOCK_STALE_CADDY_FILE
+if run_full_update; then fail 'persistent config mismatch unexpectedly passed update'; fi
+assert_logged 'compose up -d --force-recreate --no-deps caddy'
+assert_logged 'exec caddy-recreated-id sha256sum /etc/caddy/Caddyfile'
+assert_not_logged 'node scripts/smoke-ui.mjs'
+assert_output 'Caddy 容器内的配置与本机挂载文件内容不一致'
+pass 'update reports a Caddy config mismatch that survives recreation'
+
+new_case
+mkdir -p "$MOCK_FIXTURE/.git"
+existing_env
+MOCK_CADDY_BIND_MISSING=1; export MOCK_CADDY_BIND_MISSING
+if run_full_update; then fail 'missing Caddy bind unexpectedly passed update'; fi
+assert_not_logged 'sha256sum /etc/caddy/Caddyfile'
+assert_not_logged 'node scripts/smoke-ui.mjs'
+assert_output '找不到 Caddy 配置在本机的挂载文件'
+pass 'update fails when Caddy has no file bound to its configuration path'
 
 for reset_failed in 0 1; do
   new_case
