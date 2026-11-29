@@ -52,3 +52,19 @@ test('reauthentication is single-flight, handles network failure and cannot dism
   pending[1].resolve({ok:true,json:async()=>({})});await settle();assert.ok($('#replacement'));assert.equal(f.state.reauthOpen,true);
   f.renderAuth();assert.equal(f.state.reauthOpen,false);assert.equal(f.state.user,null);
 });
+
+test('date-page reauthentication keeps the form owner and defers receipt-policy reload',async()=>{
+  const user={id:'same-account',username:'owner'};
+  const f=fixture(undefined,async()=>({ok:true,json:async()=>({user,reloadForStorage:true})}));
+  f.state.user={...user};f.state.route='date-marks';
+  f.sessionExpired();
+  $('#reauth-password').value='personal-password';
+  submit('#reauth-form');
+  await settle();
+  assert.equal(f.state.user,user);
+  assert.equal(f.state.reloadStorageOnLeave,true);
+  assert.equal($('#reauth-form'),null);
+  assert.equal(f.notices.at(-1)[0],'已重新登录，请再次保存');
+  f.renderAuth();
+  assert.equal(f.state.reloadStorageOnLeave,undefined);
+});

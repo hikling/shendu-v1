@@ -95,6 +95,13 @@ test('the browser owns leaving the initial app entry and disposal removes all ev
 const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
 function appOwner(name){const start=app.indexOf(`function ${name}(`),end=/\n(?:async )?function |\nconst browserNavigation=/.exec(app.slice(start+1));assert.ok(start>=0&&end);return app.slice(app.slice(start-6,start)==='async '?start-6:start,start+1+end.index)}
 
+test('leaving the date workspace commits the destination before refreshing receipt policy',()=>{
+  const state={route:'date-marks',reloadStorageOnLeave:true},events=[];
+  const run=new Function('TYPES','state','browserNavigation','window',`${appOwner('navigate')}\nreturn navigate;`)({},state,{commit:({route})=>events.push(route)},{location:{reload:()=>events.push('reload')}});
+  run('finance');
+  assert.deepEqual(events,['finance','reload']);
+});
+
 test('direct review restoration resolves only a current-account record ID and missing records return to history',()=>{
   const record={id:randomUUID(),type:'decision',period:'2026-11-16'},state={records:[record],current:null},pages=[],opened=[],messages=[];
   const restore=new Function('state','navigate','enterReview','toast',`${appOwner('restoreBrowserRoute')}\nreturn restoreBrowserRoute;`)(state,page=>pages.push(page),(type,period,forceNew,row)=>{opened.push({type,period,forceNew,row});state.current=row||{type,period}},message=>messages.push(message));
