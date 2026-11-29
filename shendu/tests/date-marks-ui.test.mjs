@@ -83,6 +83,44 @@ function fixture(testContext, respond) {
   };
 }
 
+test('最近的日子跨类型按实际日期排列，删除首项后自动更新', async t => {
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-29T09:00:00Z')});
+  const entries=[
+    {...existing,id:'tenth',title:'旅行出发',date:'2026-12-09'},
+    {id:'lunar',kind:'birthday',calendar:'lunar',title:'农历生日',date:'2025-07-29',note:''},
+    {...another,id:'today',title:'今天的周年',date:'2020-11-29'},
+    {...existing,id:'past',title:'已过去的倒计时',date:'2026-11-28'},
+    {...existing,id:'tomorrow',title:'明天交付',date:'2026-11-30'},
+    {...existing,id:'third',title:'三天后开始',date:'2026-12-02'},
+    {...existing,id:'fourth',title:'四天后开会',date:'2026-12-03'},
+    {...existing,id:'last',title:'之后出发',date:'2027-08-01'},
+  ];
+  const f=fixture(t,async options=>options.method==='PUT'
+    ? {revision:'saved-1',entries:options.body.entries}
+    : {revision:'test',entries});
+  await settle();
+  const titles=()=>[...f.document.querySelectorAll('.date-marks-upcoming-title')].map(node=>node.textContent);
+  assert.deepEqual(titles(),['今天的周年','明天交付','三天后开始','四天后开会','旅行出发','农历生日','之后出发']);
+  assert.equal(f.$('.date-marks-upcoming-row.is-nearest .date-marks-upcoming-days').textContent.trim(),'今天');
+  assert.equal(f.$('.date-marks-upcoming-row.is-nearest time').dateTime,'2026-11-29');
+  assert.equal(f.$('.date-marks-upcoming-more time').dateTime,'2027-07-08');
+  assert.match(f.$('.date-marks-upcoming-more li').textContent,/农历生日.*2027年7月8日/s);
+  assert.match(f.$('.date-marks-upcoming-more li').textContent,/还有\s+221\s+天/);
+  assert.ok(f.$('[data-mark-id="past"]'));
+
+  f.$('.date-marks-upcoming-more').open=true;
+  f.click('[data-date-action="delete"][data-mark-id="today"]');
+  f.submit('#date-mark-delete-form');
+  await settle();
+  assert.equal(f.$('.is-nearest .date-marks-upcoming-title').textContent,'明天交付');
+  assert.equal(f.$('.is-nearest time').dateTime,'2026-11-30');
+  assert.equal(f.$('.date-marks-upcoming-more').open,true);
+  t.mock.timers.setTime(Date.parse('2026-11-29T16:00:01Z'));
+  f.document.dispatchEvent(new f.document.defaultView.Event('visibilitychange'));
+  assert.equal(f.$('.is-nearest .date-marks-upcoming-days').textContent.trim(),'今天');
+  assert.equal(f.$('.date-marks-upcoming-more').open,true);
+});
+
 test('农历生日可录入闰月，显示下次生日，编辑时转换到原公历日期', async t => {
   const f=fixture(t,async options=>options.method==='PUT'
     ? {revision:'saved-1',entries:options.body.entries}

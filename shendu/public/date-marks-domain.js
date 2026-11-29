@@ -47,6 +47,18 @@ export function sortDateMarks(entries,today,lunarDates){
   return dated.map(({entry})=>entry);
 }
 
+export function upcomingDateMarks(entries,today,lunarDates){
+  const upcoming=[];
+  for(const entry of entries){
+    const {days,nextDate,untilNext}=dateMarkDetails(entry,today,lunarDates);
+    const countdown=entry.kind==='countdown';
+    const date=countdown?entry.date:nextDate;
+    const remaining=countdown?days:untilNext;
+    if(date&&remaining>=0)upcoming.push({entry,date,days:remaining});
+  }
+  return upcoming.sort((left,right)=>left.days-right.days);
+}
+
 export function formatMarkDate(date){
   const [year,month,day]=date.split('-').map(Number);
   return `${year}年${month}月${day}日`;

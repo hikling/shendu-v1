@@ -1,6 +1,7 @@
-import {dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate} from './date-marks-domain.js?v=1.0.0-lunar-marks1';
+import {dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.0.0-upcoming-marks1';
 
 const API = '/api/date-marks';
+const UPCOMING_PREVIEW_LIMIT = 5;
 const KINDS = {
   anniversary: {label: '纪念日', dateLabel: '起始日期', placeholder: '例如 我们的相识日', empty: '留下相识、结婚或其他重要日子。'},
   birthday: {label: '生日', dateLabel: '出生日期', placeholder: '例如 妈妈的生日', empty: '记下家人、朋友或自己的生日。'},
@@ -66,6 +67,28 @@ function markSection(kind, entries, today, lunarDates) {
   </section>`;
 }
 
+function upcomingSection(entries, expanded) {
+  const row = ({entry, date, days}, index) => `
+    <li class="date-marks-upcoming-row${index === 0 ? ' is-nearest' : ''}">
+      <div class="date-marks-upcoming-copy">
+        <strong class="date-marks-upcoming-title">${esc(entry.title)}</strong>
+        <span class="date-marks-upcoming-meta">${calendarOf(entry) === 'lunar' ? '农历' : ''}${KINDS[entry.kind].label}<span aria-hidden="true">·</span>${dated(date)}</span>
+      </div>
+      <span class="date-marks-upcoming-days">${days === 0 ? '今天' : `还有 <strong>${number.format(days)}</strong> 天`}</span>
+    </li>`;
+  const preview = entries.slice(0, UPCOMING_PREVIEW_LIMIT);
+  const remaining = entries.slice(UPCOMING_PREVIEW_LIMIT);
+  return `<section class="date-marks-upcoming" aria-labelledby="date-marks-upcoming-title">
+    <header class="date-mark-section-head"><h2 id="date-marks-upcoming-title">最近的日子</h2></header>
+    ${preview.length ? `<ol class="date-marks-upcoming-list" role="list">${preview.map(row).join('')}</ol>` :
+      '<p class="date-marks-upcoming-empty">暂无即将到来的日期。</p>'}
+    ${remaining.length ? `<details class="date-marks-upcoming-more"${expanded ? ' open' : ''}>
+      <summary data-date-action="toggle-upcoming">查看其余 ${remaining.length} 项</summary>
+      <ol class="date-marks-upcoming-list" role="list" start="${UPCOMING_PREVIEW_LIMIT + 1}">${remaining.map((item, index) => row(item, UPCOMING_PREVIEW_LIMIT + index)).join('')}</ol>
+    </details>` : ''}
+  </section>`;
+}
+
 export function mountDateMarksPage(container, {request, render, openModal, closeModal, toast, writeTask, lunarDates, isCurrent = () => true}) {
   const doc = container.ownerDocument;
   const win = doc.defaultView;
@@ -99,8 +122,10 @@ export function mountDateMarksPage(container, {request, render, openModal, close
   function showEntries() {
     if (!snapshot || !current()) return;
     const entries = sortDateMarks(snapshot.entries, today, lunarDates);
+    const upcoming = upcomingDateMarks(snapshot.entries, today, lunarDates);
+    const expanded = contents.querySelector('.date-marks-upcoming-more')?.open;
     create.disabled = false;
-    render(contents, `<div class="date-marks-columns">${Object.keys(KINDS).map(kind => markSection(kind, entries.filter(entry => entry.kind === kind), today, lunarDates)).join('')}</div>`);
+    render(contents, `${upcomingSection(upcoming, expanded)}<div class="date-marks-columns">${Object.keys(KINDS).map(kind => markSection(kind, entries.filter(entry => entry.kind === kind), today, lunarDates)).join('')}</div>`);
   }
 
   function showResume(action = null) {

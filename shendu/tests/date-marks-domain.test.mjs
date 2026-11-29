@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dateMarksToday,dateMarkDetails,sortDateMarks,formatMarkDate} from '../public/date-marks-domain.js';
+import {dateMarksToday,dateMarkDetails,sortDateMarks,upcomingDateMarks,formatMarkDate} from '../public/date-marks-domain.js';
 import {dateMarkLunar} from '../ui/lunar-calendar.js';
 
 test('the calendar advances at Beijing midnight regardless of the local time zone',()=>{
@@ -49,6 +49,33 @@ test('a lunar birthday matches lunar new year before and after the civil New Yea
   assert.equal(before.untilNext,37);
   assert.equal(dateMarkDetails(mark,'2027-02-06',dateMarkLunar).untilNext,0);
   assert.equal(dateMarkDetails({...mark,calendar:'solar'},'2026-12-31',dateMarkLunar).nextDate,'2027-02-05');
+});
+
+test('upcoming dates mix countdowns and recurring dates, keep ties stable, and include today',()=>{
+  const lunar={kind:'birthday',calendar:'lunar',date:'2000-02-05'};
+  const expired={kind:'countdown',date:'2026-12-30'};
+  const anniversary={kind:'anniversary',date:'2020-01-02'};
+  const today={kind:'countdown',date:'2026-12-31'};
+  const sameDay={kind:'countdown',date:'2027-01-02'};
+  const entries=[lunar,expired,anniversary,today,sameDay];
+  assert.deepEqual(upcomingDateMarks(entries,'2026-12-31',dateMarkLunar),[
+    {entry:today,date:'2026-12-31',days:0},
+    {entry:anniversary,date:'2027-01-02',days:2},
+    {entry:sameDay,date:'2027-01-02',days:2},
+    {entry:lunar,date:'2027-02-06',days:37}
+  ]);
+  assert.equal(entries[0],lunar);
+});
+
+test('upcoming dates use the leap-month fallback and omit dates with no next occurrence',()=>{
+  const leapBirthday={kind:'birthday',calendar:'lunar',date:'2025-07-25'};
+  const countdown={kind:'countdown',date:'2026-07-15'};
+  assert.deepEqual(upcomingDateMarks([countdown,leapBirthday],'2026-07-01',dateMarkLunar),[
+    {entry:leapBirthday,date:'2026-07-14',days:13},
+    {entry:countdown,date:'2026-07-15',days:14}
+  ]);
+  const pastAnniversary={kind:'anniversary',date:'2020-02-29'};
+  assert.deepEqual(upcomingDateMarks([pastAnniversary],'9999-03-01',dateMarkLunar),[]);
 });
 
 test('lunar recurrence uses a named leap month when available and handles shorter months',()=>{

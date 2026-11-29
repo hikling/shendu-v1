@@ -98,6 +98,99 @@
   object-fit: contain;
 }
 
+.date-marks-upcoming {
+  --mark-accent: var(--date-teal);
+  margin-block-start: clamp(22px, 3.6vw, 39px);
+}
+
+.date-marks-upcoming-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.date-marks-upcoming-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px clamp(10px, 2vw, 22px);
+  padding: 9px clamp(11px, 2vw, 18px);
+  border: 1px solid var(--date-line);
+  border-radius: 11px;
+  background: var(--date-paper);
+}
+
+.date-marks-upcoming-row.is-nearest {
+  padding-block: 13px;
+  border-color: #bfd8cd;
+  background: #edf6ef;
+}
+
+.date-marks-upcoming-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.date-marks-upcoming-title {
+  margin: 0;
+  color: var(--date-ink);
+  font-size: .96rem;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.is-nearest .date-marks-upcoming-title {
+  font: 800 1.24rem/1.35 var(--mobile-songti, var(--date-serif));
+}
+
+.date-marks-upcoming-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 9px;
+  color: var(--date-muted);
+  font-size: .8rem;
+  line-height: 1.4;
+}
+
+.date-marks-upcoming-days {
+  color: var(--date-teal);
+  font-size: .86rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.is-nearest .date-marks-upcoming-days {
+  font-size: 1rem;
+}
+
+.date-marks-upcoming-more > summary {
+  min-height: 44px;
+  padding: 12px 8px;
+  border-radius: 6px;
+  color: var(--date-teal);
+  font-size: .84rem;
+  cursor: pointer;
+}
+
+.date-marks-upcoming-more > summary::marker {
+  color: var(--date-teal);
+}
+
+.date-marks-upcoming-empty {
+  margin: 0;
+  padding: 9px 0;
+  color: var(--date-muted);
+  font-size: .87rem;
+  line-height: 1.6;
+}
+
 .date-marks-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -519,6 +612,7 @@
 }
 
 .date-marks-page button:focus-visible,
+.date-marks-upcoming-more > summary:focus-visible,
 .date-marks-dialog :is(button, input, select, textarea):focus-visible {
   outline: 2px solid var(--date-teal);
   outline-offset: 2px;
@@ -561,6 +655,10 @@
     width: 126%;
     margin-inline-end: -9%;
     margin-top: 4px;
+  }
+
+  .is-nearest .date-marks-upcoming-title {
+    font-size: 1.1rem;
   }
 
   .date-mark-list {
