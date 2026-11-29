@@ -1,6 +1,7 @@
-import {RECEIPT_NON_AMOUNT_FIELD,normalizeReceiptCurrencyAmount,parseReceiptText} from './finance-domain.js?v=1.0.0-smart-ocr1';
+import {RECEIPT_NON_AMOUNT_FIELD,normalizeReceiptCurrencyAmount,parseReceiptText} from './finance-domain.js?v=1.0.0-finance-audit1';
 
 export const RECEIPT_LIMITS=Object.freeze({files:20,fileBytes:20*1024*1024,pixels:32*1024*1024,imageBytes:2*1024*1024,thumbBytes:96*1024});
+const OCR_TIMEOUT=90000;
 let worker=null,workerPromise=null,workerGeneration=0,activeBatch=null,ocrProgress=()=>{};
 const cancelled=()=>new DOMException('已取消图片处理','AbortError');
 const assertCurrent=(isCurrent,signal)=>{if(signal?.aborted||!isCurrent())throw cancelled()};
@@ -78,18 +79,41 @@ export async function compressReceipt(file,{isCurrent=()=>true,signal}={}){
   }finally{image.close?.()}
 }
 
-async function localWorker(){
-  if(worker)return worker;if(workerPromise)return workerPromise;
+async function localWorker(isCurrent,signal){
+  if(worker)return worker;
+  if(workerPromise){
+    const pending=workerPromise;
+    if(pending.generation===workerGeneration)return pending.promise;
+    // A canceled initialization may still be releasing a WASM worker.
+    // Wait for its cleanup before creating the new batch's worker.
+    await pending.promise.catch(()=>{});
+    assertCurrent(isCurrent,signal);
+    return localWorker(isCurrent,signal);
+  }
   const generation=workerGeneration;
-  const initializing=(async()=>{
+  let acceptWorker=true,startupError,timer;
+  const startupFailure=new Promise((_,reject)=>{
+    startupError=()=>{
+      acceptWorker=false;
+      reject(new Error('无法启动本地截图识别'));
+    };
+    timer=setTimeout(startupError,OCR_TIMEOUT);
+  });
+  const creating=(async()=>{
     const library=(await import('/ocr/tesseract.esm.min.js')).default;
+    assertCurrent(isCurrent,signal);
+    if(!acceptWorker)throw cancelled();
     const origin=location.origin;
-    const created=await library.createWorker(['chi_sim','eng'],1,{workerPath:origin+'/ocr/worker.min.js',corePath:origin+'/ocr/core',langPath:origin+'/ocr/lang',workerBlobURL:false,errorHandler:()=>{},logger:message=>ocrProgress(message)});
-    if(generation!==workerGeneration){await created.terminate();throw cancelled()}
+    // Tesseract 7 reports failed language loading and initialization through
+    // errorHandler without rejecting the promise returned by createWorker.
+    const created=await library.createWorker(['chi_sim','eng'],1,{workerPath:origin+'/ocr/worker.min.js',corePath:origin+'/ocr/core',langPath:origin+'/ocr/lang',workerBlobURL:false,errorHandler:()=>startupError?.(),logger:message=>{if(acceptWorker&&generation===workerGeneration)ocrProgress(message)}});
+    if(!acceptWorker||generation!==workerGeneration){await created.terminate();throw cancelled()}
     worker=created;return created;
   })();
-  workerPromise=initializing;
-  try{return await initializing}finally{if(workerPromise===initializing)workerPromise=null}
+  const initializing=Promise.race([creating,startupFailure]);
+  const pending={generation,promise:initializing};
+  workerPromise=pending;
+  try{return await initializing}finally{clearTimeout(timer);startupError=null;if(workerPromise===pending)workerPromise=null}
 }
 function resetWorker(abortBatch){
   workerGeneration++;const prior=worker;worker=null;ocrProgress=()=>{};if(abortBatch)activeBatch?.abort();
@@ -196,11 +220,12 @@ function currencyRetryRegion(data,{width,height}){
 async function recognize(image,{isCurrent,signal,onProgress}){
   const generation=workerGeneration;
   const current=()=>generation===workerGeneration&&isCurrent();
-  ocrProgress=message=>{if(!signal?.aborted&&current())onProgress({stage:'recognizing',message:'正在本地识别截图',progress:Number(message.progress)||0})};
+  const reportProgress=message=>{if(!signal?.aborted&&current())onProgress({stage:'recognizing',message:'正在本地识别截图',progress:Number(message.progress)||0})};
+  ocrProgress=reportProgress;
   let timer,abort;
   try{
     const task=(async()=>{
-      const engine=await localWorker();assertCurrent(current,signal);
+      const engine=await localWorker(current,signal);assertCurrent(current,signal);
       const {data}=await engine.recognize(image.blob,{},{blocks:true});
       assertCurrent(current,signal);
       const text=data?.text||'',rectangle=paymentAmountRegion(data?.blocks,image);
@@ -222,11 +247,11 @@ async function recognize(image,{isCurrent,signal,onProgress}){
       }catch(caught){assertCurrent(current,signal);return {text}}
     })();
     const result=await Promise.race([task,new Promise((_,reject)=>{
-      timer=setTimeout(()=>{resetWorker(false);reject(new Error('本地识别用时较长，可先手动填写账目'))},90000);
+      timer=setTimeout(()=>{resetWorker(false);reject(new Error('本地识别用时较长，可先手动填写账目'))},OCR_TIMEOUT);
       abort=()=>{resetWorker(false);reject(cancelled())};signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
     })]);
     assertCurrent(current,signal);return result;
-  }finally{clearTimeout(timer);if(abort)signal?.removeEventListener('abort',abort);ocrProgress=()=>{}}
+  }finally{clearTimeout(timer);if(abort)signal?.removeEventListener('abort',abort);if(ocrProgress===reportProgress)ocrProgress=()=>{}}
 }
 
 const RECEIPT_FAILURE_REASONS=Object.freeze({
@@ -330,7 +355,7 @@ export async function processReceiptFiles(files,{request,isCurrent=()=>true,onPr
       warnings.push(...imageWarning);onProgress({stage:'processed',message:`已处理${index+1}/${list.length}张截图`,index:index+1,total:list.length});
     }
     return {candidates,receiptIds:[...new Set(receiptIds)],usedReceiptIds:[...usedReceiptIds],warnings:[...new Set(warnings)],imageStatus:configured?'stored':'not_stored'};
-  }finally{signal?.removeEventListener('abort',abort);if(activeBatch===owner)activeBatch=null;ocrProgress=()=>{}}
+  }finally{signal?.removeEventListener('abort',abort);if(activeBatch===owner)activeBatch=null}
 }
 
 export async function loadReceiptUrls(ids,variant,{request,isCurrent=()=>true}={}){

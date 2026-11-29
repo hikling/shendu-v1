@@ -11,7 +11,7 @@ import { randomBytes, createCipheriv, createDecipheriv, pbkdf2Sync, createHmac, 
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
 import { runInNewContext } from 'node:vm';
-import { atomicWriteFile, validBase64, validateSnapshotDatabase } from '../scripts/backup-safety.mjs';
+import { atomicCopyFile, atomicWriteFile, validBase64, validateSnapshotDatabase } from '../scripts/backup-safety.mjs';
 import { verificationMinimum } from '../public/verification-policy.js';
 
 const appDir = fileURLToPath(new URL('../', import.meta.url));
@@ -133,6 +133,7 @@ test('安全合并不能用较新草稿覆盖已锁定记录', async () => {
   record.updated_at = '2099-01-01T00:00:00.000Z'; record.status = 'draft'; record.data.journal = 'overwritten'; record.verification = null;
   const result = await api('/api/data/import', { method: 'POST', body: { encryptedBackup: reseal(accountBackup, payload), password: backupPassword, mode: 'merge' } });
   assert.equal(result.status, 200, result.text);
+  assert.equal(result.value.restored, 0);
   const restored = (await api(`/api/records/${recordId}`)).value.record;
   assert.equal(restored.status, 'verified'); assert.equal(restored.data.journal, secretText);
 });
@@ -157,11 +158,62 @@ test('个人替换在写入后触发账户容量限制时整笔回滚', async ()
   assert.equal(result.status, 400, result.text);
   assert.equal((await api('/api/records')).text, before);
 });
-test('整站恢复数据库约束失败时回滚账户、记录和会话', async () => {
+test('个人合并和替换时重新编号同一草稿的版本，已有编辑器必须刷新', async () => {
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date());
+  const body = { type: 'decision', period: today, title: '旧草稿', data: { journal: '旧草稿' } };
+  const id = '66666666-6666-4666-8666-666666666666', version = 1_000_000;
+  const payload = envelopePayload(accountBackup), source = payload.entries.find(entry => entry.kind === 'record').value;
+  const draft = { ...source, ...body, id, version, status: 'draft', verification: null, verified_at: null, completed_at: null };
+  payload.entries.push({ kind: 'record', value: draft });
+  const seeded = await api('/api/data/import', { method: 'POST', body: { encryptedBackup: reseal(accountBackup, payload), password: backupPassword, mode: 'merge' } });
+  assert.equal(seeded.status, 200, seeded.text);
+  assert.equal((await api(`/api/records/${id}`)).value.record.version, version);
+  Object.assign(draft, { title: '恢复草稿', data: { journal: '恢复内容' }, updated_at: new Date(Date.now() + 60_000).toISOString(), version: 1 });
+  const encryptedBackup = reseal(accountBackup, payload);
+  let openVersion = version;
+  for (const mode of ['merge', 'replace']) {
+    const imported = await api('/api/data/import', { method: 'POST', body: { encryptedBackup, password: backupPassword, mode, confirmation: 'RESTORE' } });
+    assert.equal(imported.status, 200, imported.text);
+    assert.equal(imported.value.restored, mode === 'merge' ? 1 : 2);
+    const staleSave = await api('/api/records', { method: 'PUT', body: { ...body, id, version: openVersion } });
+    assert.equal(staleSave.status, 409, staleSave.text);
+    const restored = (await api(`/api/records/${id}`)).value.record;
+    assert.equal(restored.data.journal, '恢复内容');
+    assert.equal(restored.version, openVersion + 1);
+    openVersion = restored.version;
+  }
+  assert.equal(openVersion, 1_000_002);
+  const site = await api('/api/admin/site-backup/export', { method: 'POST', body: { currentPassword: password, backupPassword } });
+  assert.equal(site.status, 200, site.text);
+  assert.equal((await api('/api/admin/site-backup/inspect', { method: 'POST', body: { backupPassword, encryptedBackup: site.text } })).status, 200);
+  const siteRestored = await api('/api/admin/site-backup/restore', { method: 'POST', body: { currentPassword: password, backupPassword, confirmation: 'RESTORE_SITE', encryptedBackup: site.text } });
+  assert.equal(siteRestored.status, 200, siteRestored.text);
+  const login = await api('/api/auth/login', { method: 'POST', auth: '', body: { username: 'audit_owner', password } });
+  assert.equal(login.status, 200, login.text);
+  cookie = login.cookie;
+  assert.equal((await api(`/api/records/${id}`)).value.record.version, openVersion);
+});
+test('整站校验和恢复均拒绝重复复盘周期，既有账户、记录和会话保持可用', async () => {
   const before = (await api('/api/records')).text, payload = envelopePayload(siteBackup);
   payload.records.push({ ...payload.records[0], id: '11111111-1111-4111-8111-111111111111' });
-  const result = await api('/api/admin/site-backup/restore', { method: 'POST', body: { encryptedBackup: reseal(siteBackup, payload), currentPassword: password, backupPassword, confirmation: 'RESTORE_SITE' } });
-  assert.equal(result.status, 400); assert.equal((await api('/api/records')).text, before);
+  const encryptedBackup = reseal(siteBackup, payload);
+  for (const operation of ['inspect', 'restore']) {
+    const result = await api(`/api/admin/site-backup/${operation}`, { method: 'POST', body: { encryptedBackup, currentPassword: password, backupPassword, confirmation: 'RESTORE_SITE' } });
+    assert.equal(result.status, 400, result.text);
+    assert.equal(result.value.error, 'site_backup_invalid_record');
+    assert.match(result.value.message, /重复周期/);
+  }
+  assert.equal((await api('/api/records')).text, before);
+});
+test('整站校验严格识别公开注册开关，旧备份可缺省', async () => {
+  const payload = envelopePayload(siteBackup);
+  const inspect = value => api('/api/admin/site-backup/inspect', { method: 'POST', body: { backupPassword, encryptedBackup: reseal(siteBackup, value) } });
+  const invalid = await inspect({ ...payload, publicRegistration: 'false' });
+  assert.equal(invalid.status, 400);
+  assert.match(invalid.value.message, /公开注册状态/);
+  delete payload.publicRegistration;
+  const missing = await inspect(payload);
+  assert.equal(missing.status, 200, missing.text);
 });
 test('网页整站恢复能恢复原账户、加密记录并注销旧会话', async () => {
   assert.equal((await api('/api/admin/site-backup/restore', { method: 'POST', body: { encryptedBackup: siteBackup, currentPassword: password, backupPassword, confirmation: 'RESTORE_SITE' } })).status, 200);
@@ -280,6 +332,7 @@ test('已认证但内含错误主密钥的快照不能替换现有数据库', ()
 test('主密钥及快照写入失败保留旧文件；输出不能覆盖数据库或密钥', () => {
   const file = join(root, 'atomic.txt'); writeFileSync(file, 'previous');
   assert.throws(() => atomicWriteFile(file, Symbol('invalid data'))); assert.equal(readFileSync(file, 'utf8'), 'previous');
+  assert.throws(() => atomicCopyFile(join(root, 'missing-copy-source'), file)); assert.equal(readFileSync(file, 'utf8'), 'previous');
   for (const output of [join(dataDir, 'shendu.db'), join(dataDir, 'backup-master.key'), passwordFile]) assert.notEqual(cli('snapshot', output).status, 0);
 });
 test('快照输出拒绝 SQLite 边车文件和目录别名，原数据库与密钥保持不变', () => {
@@ -290,7 +343,7 @@ test('快照输出拒绝 SQLite 边车文件和目录别名，原数据库与密
   const beforeDatabase = readFileSync(database), beforeKey = readFileSync(key);
   const alias = join(root, 'output-guard-alias');
   symlinkSync(directory, alias, process.platform === 'win32' ? 'junction' : 'dir');
-  for (const output of [database + '-wal', database + '-shm', join(alias, 'shendu.db'), join(alias, 'backup-master.key')]) {
+  for (const output of [database + '-wal', database + '-shm', database + '-journal', database + '.before-restore', key + '.before-restore', join(alias, 'shendu.db'), join(alias, 'backup-master.key')]) {
     const result = cli('snapshot', output, directory);
     assert.notEqual(result.status, 0, output);
     assert.match(result.stderr, /备份输出不能覆盖/);
@@ -299,6 +352,22 @@ test('快照输出拒绝 SQLite 边车文件和目录别名，原数据库与密
   }
   assert.equal(existsSync(database + '-wal'), false);
   assert.equal(existsSync(database + '-shm'), false);
+});
+test('重做服务器恢复前完整保留原数据库和原密钥两份副本', () => {
+  const snapshot = join(root, 'snapshot.shendu-db'), directory = join(root, 'snapshot-restore-pair');
+  assert.equal(cli('restore', snapshot, directory).status, 0);
+  const database = join(directory, 'shendu.db'), key = join(directory, 'backup-master.key');
+  const before = new DatabaseSync(database);
+  try {
+    before.exec("UPDATE schema_meta SET value='false' WHERE key='public_registration';");
+  } finally { before.close(); }
+  const previousKey = readFileSync(key);
+  assert.equal(cli('restore', snapshot, directory).status, 0);
+  assert.deepEqual(readFileSync(key + '.before-restore'), previousKey);
+  const previous = new DatabaseSync(database + '.before-restore', { readOnly: true });
+  try {
+    assert.equal(previous.prepare("SELECT value FROM schema_meta WHERE key='public_registration'").get().value, 'false');
+  } finally { previous.close(); }
 });
 test('网页整站导出检查解压上限，避免生成无法导入的高压缩率文件', () => {
   const source = readFileSync(join(appDir, 'server.mjs'), 'utf8');

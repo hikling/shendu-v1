@@ -60,6 +60,19 @@ export function createBrowserNavigator({window:win,guard,restore}){
     win.requestAnimationFrame(()=>{if(enabled&&owner===generation&&active.index===index)win.scrollTo({top:active.scrollY,behavior:'instant'})});
   };
   const cancel=()=>{generation++;phase=null};
+  function commit(target,{replace:replaceEntry=false}={}){
+    if(!enabled||applying)return;
+    const current=metadata(history.state);
+    if(current?.session!==active.session)return;
+    if(current.index!==active.index){
+      // A save can finish during the browser's return to the active page.
+      // Wait for its history entry before changing the review address.
+      generation++;phase={kind:'committing',target,replaceEntry};return;
+    }
+    cancel();remember();const path=browserRoutePath(target);
+    if(replaceEntry||path===browserRoutePath(active.target)){active.target=parseBrowserRoute(path);replace();return}
+    active={session:active.session,index:active.index+1,target:parseBrowserRoute(path),scrollY:0};history.pushState(stateFor(active),'',path);
+  }
   const replay=operation=>{phase={...operation,kind:'replaying'};history.go(operation.destination.index-active.index)};
   const confirm=()=>{
     const operation=phase,owner=generation;phase={...operation,kind:'confirming'};
@@ -81,7 +94,12 @@ export function createBrowserNavigator({window:win,guard,restore}){
     if(phase?.kind==='replaying'&&entry.index===phase.destination.index){
       generation++;phase=null;active=destination;apply(target,entry.scrollY);return;
     }
-    if(entry.index===active.index){if(phase?.kind==='restoring')confirm();else if(phase?.kind==='approved-restoring')replay(phase);return}
+    if(entry.index===active.index){
+      if(phase?.kind==='committing')commit(phase.target,{replace:phase.replaceEntry});
+      else if(phase?.kind==='restoring')confirm();
+      else if(phase?.kind==='approved-restoring')replay(phase);
+      return;
+    }
     if(!phase||phase.kind==='replaying'){
       generation++;phase={kind:'restoring',destination};
     }
@@ -103,12 +121,7 @@ export function createBrowserNavigator({window:win,guard,restore}){
       active={session:previous?.session||win.crypto.randomUUID(),index:previous?.index||0,target:parseBrowserRoute(win.location),scrollY:previous?.scrollY||0};
       enabled=true;replace();apply(active.target,active.scrollY);
     },
-    commit(target,{replace:replaceEntry=false}={}){
-      if(!enabled||applying)return;
-      cancel();remember();const path=browserRoutePath(target);
-      if(replaceEntry||path===browserRoutePath(active.target)){active.target=parseBrowserRoute(path);replace();return}
-      active={session:active.session,index:active.index+1,target:parseBrowserRoute(path),scrollY:0};history.pushState(stateFor(active),'',path);
-    },
+    commit,
     suspend(){enabled=false;cancel()},
     reset(){enabled=false;cancel();const previous=metadata(history.state);active={session:previous?.session||win.crypto.randomUUID(),index:previous?.index||0,target:overview(),scrollY:0};replace()},
     dispose(){enabled=false;cancel();win.removeEventListener('popstate',pop);win.removeEventListener('scroll',scroll)}

@@ -14,7 +14,7 @@ function fixture(path='/overview'){
   let controller=createBrowserNavigator(options);
   const flush=()=>{let count=0;while(tasks.length){assert.ok(count++<100,'history recovery must settle');tasks.shift()()}};
   controller.start();flush();
-  return {win,entries,renders,prompts,flush,get controller(){return controller},setDirty:value=>dirty=value,setSaving:value=>saving=value,scroll(top){win.scrollY=top;listeners.get('scroll')?.()},reload(){controller.dispose();controller=createBrowserNavigator(options);controller.start();flush()}};
+  return {win,entries,renders,prompts,flush,step:()=>tasks.shift()?.(),get controller(){return controller},setDirty:value=>dirty=value,setSaving:value=>saving=value,scroll(top){win.scrollY=top;listeners.get('scroll')?.()},reload(){controller.dispose();controller=createBrowserNavigator(options);controller.start();flush()}};
 }
 
 test('page and review addresses whitelist navigation identity and validate civil periods',()=>{
@@ -61,6 +61,25 @@ test('reload retains history indexes and first save replaces the review address 
   const f=fixture('/finance');f.controller.commit({route:'review',type:'daily',period:'2026-11-16'});const id=randomUUID(),count=f.renders.length;
   f.controller.commit({route:'review',id},{replace:true});assert.equal(f.entries.length,3);assert.equal(f.renders.length,count);assert.equal(f.win.location.pathname,'/review/'+id);
   f.reload();assert.deepEqual(f.renders.at(-1),{route:'review',id});f.win.history.go(-1);f.flush();assert.equal(f.win.location.pathname,'/finance');f.win.history.go(1);f.flush();assert.equal(f.win.location.pathname,'/review/'+id);
+});
+
+test('a save finishing during browser back updates only its own review address',()=>{
+  const f=fixture('/history');
+  f.controller.commit({route:'review',type:'daily',period:'2026-11-16'});
+  f.setSaving(true);
+  f.win.history.go(-1);
+  f.step();
+  assert.equal(f.win.location.pathname,'/history');
+  const id=randomUUID();
+  f.controller.commit({route:'review',id},{replace:true});
+  f.setSaving(false);
+  assert.equal(f.win.location.pathname,'/history');
+  f.flush();
+  assert.equal(f.win.location.pathname,'/review/'+id);
+  assert.deepEqual(f.entries.slice(1).map(entry=>[entry.path,entry.state.shendu.index]),[['/history',0],['/review/'+id,1]]);
+  f.win.history.go(-1);
+  f.flush();
+  assert.equal(f.renders.at(-1).route,'history');
 });
 
 test('authentication reset invalidates outstanding confirmation and resolves prior IDs through the new account',()=>{

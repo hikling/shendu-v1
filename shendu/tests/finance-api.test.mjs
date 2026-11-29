@@ -8,6 +8,7 @@ import {join,dirname,basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomBytes,randomUUID,createCipheriv,createDecipheriv,pbkdf2Sync,createHash} from 'node:crypto';
 import {receiptStorageIdentity} from '../finance-receipts.mjs';
+import {createFinanceLedger} from '../finance-ledger.mjs';
 import {gzipSync,gunzipSync} from 'node:zlib';
 import net from 'node:net';
 import http from 'node:http';
@@ -100,6 +101,22 @@ test('custom categories archive rather than remove historic labels, with exact v
   assert.equal((await api('/api/finance/categories/uncategorized',{method:'PUT',auth:a.cookie,body:{version:0,name:'待分类',keywords:[],active:false}})).status,400);
 });
 
+test('day marker quota still allows a member to correct an existing day',async()=>{
+  const dayDb=new DatabaseSync(':memory:'),time='2026-11-29T00:00:00.000Z';
+  try{
+    dayDb.exec("CREATE TABLE users (id TEXT PRIMARY KEY); INSERT INTO users VALUES ('member')");
+    const finance=createFinanceLedger({db:dayDb,encryptData:JSON.stringify,decryptData:JSON.parse,dataScope:()=>undefined,now:()=>time,today:()=>today,readJson:async req=>req.body,json:(res,status,value)=>Object.assign(res,{status,value}),withActivity:(_id,_action,_details,write)=>write()});
+    dayDb.prepare(`WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n<49999)
+      INSERT INTO finance_days SELECT 'member',date('1880-01-01','+'||n||' day'),?,1,? FROM seq`).run(JSON.stringify({state:'unrecorded'}),time);
+    const mark=(date,res={})=>finance.handle({method:'POST',body:{date,state:'zero'}},res,new URL('http://localhost/api/finance/day'),{id:'member'});
+    await assert.rejects(mark(today),{code:'finance_day_limit',status:413});
+    const previous={};
+    await mark('1880-01-01',previous);
+    assert.equal(previous.status,200);
+    assert.equal(previous.value.day.state,'zero');
+  }finally{dayDb.close()}
+});
+
 test('expanded automatic purposes persist through the shared rules without rewriting manual or historical classifications',async()=>{
   const a=await account();
   for(const [purpose,expected] of [
@@ -181,8 +198,8 @@ test('daily zero is explicit, and paging/search do not truncate monthly aggregat
   const a=await account();let day=await api('/api/finance?date='+today,{auth:a.cookie});assert.equal(day.value.day.state,'unrecorded');
   assert.equal((await api('/api/finance/day',{method:'POST',auth:a.cookie,body:{date:today,state:'zero'}})).status,200);day=await api('/api/finance?date='+today,{auth:a.cookie});assert.equal(day.value.day.state,'zero');
   for(let i=0;i<55;i++)await create(a.cookie,{expression:'1',purpose:i===0?'唯一一笔':'餐饮'});
-  const first=await ledger(a.cookie);assert.equal(first.entries.length,50);assert.equal(first.summary.expenseCents,5500);assert.ok(first.nextCursor);
-  const second=await ledger(a.cookie,'&cursor='+first.nextCursor);assert.equal(second.entries.length,5);assert.equal(new Set([...first.entries,...second.entries].map(item=>item.id)).size,55);assert.equal(second.summary.expenseCents,5500);
+  const first=await ledger(a.cookie);assert.equal(first.entries.length,50);assert.equal(first.summary.expenseCents,5500);assert.ok(first.nextCursor);assert.equal(first.partialDate,today);
+  const second=await ledger(a.cookie,'&cursor='+first.nextCursor);assert.equal(second.entries.length,5);assert.equal(new Set([...first.entries,...second.entries].map(item=>item.id)).size,55);assert.equal(second.summary.expenseCents,5500);assert.equal(second.partialDate,null);
   const searched=await ledger(a.cookie,'&q='+encodeURIComponent('唯一'));assert.equal(searched.entries.length,1);assert.equal(searched.summary.expenseCents,5500);assert.deepEqual(first.expenseCategoryTotals,[{categoryId:'food',name:'餐饮',cents:5500}]);assert.deepEqual(second.expenseCategoryTotals,first.expenseCategoryTotals);assert.deepEqual(searched.expenseCategoryTotals,first.expenseCategoryTotals);const dayTotals=await api('/api/finance?date='+today+'&q=不存在&kind=income',{auth:a.cookie});assert.equal(dayTotals.value.entries.length,0);assert.deepEqual(dayTotals.value.expenseCategoryTotals,first.expenseCategoryTotals);assert.equal(dayTotals.value.trend[0].spendingCents,5500);
   assert.equal((await api('/api/finance/day',{method:'POST',auth:a.cookie,body:{date:today,state:'zero'}})).status,409);
   assert.equal((await api('/api/finance?date=2026-02-30',{auth:a.cookie})).status,400);
@@ -417,10 +434,25 @@ test('automatic categories are account-owned, encrypted, idempotent, atomic and 
   try{const failed=await api('/api/finance/entries',{method:'POST',auth:a.cookie,body:rollbackBody});assert.equal(failed.status,500);assert.equal((await ledger(a.cookie)).categories.some(row=>row.name===rollbackBody.purpose),false,'category must roll back with failed entry');}finally{db.exec('DROP TRIGGER fail_auto_entry')}
   const different=await create(a.cookie,{purpose:'修伞',categoryId:''});
   assert.equal((await ledger(a.cookie)).categories.find(row=>row.id===different.categoryId).name,'修伞');
+  const archived=await api('/api/finance/categories/'+categoryId,{method:'PUT',auth:a.cookie,body:{version:1,name:body.purpose,keywords:[],active:false}});
+  assert.equal(archived.status,200,archived.text);
+  const next=await create(a.cookie,{purpose:body.purpose,categoryId:''});
+  assert.equal(next.categoryId,'uncategorized');
   await api('/api/backup/password',{method:'POST',auth:a.cookie,body:{password:backupPassword}});
   const exported=await api('/api/backup/export',{method:'POST',auth:a.cookie,body:{}});assert.equal(exported.status,200,exported.text);
   const restored=await api('/api/data/import',{method:'POST',auth:a.cookie,body:{encryptedBackup:exported.text,password:backupPassword,mode:'replace',confirmation:'RESTORE'}});assert.equal(restored.status,200,restored.text);
-  assert.equal((await ledger(a.cookie)).categories.find(row=>row.id===long.categoryId).name,longPurpose);
+  const view=await ledger(a.cookie);
+  assert.equal(view.categories.find(row=>row.id===long.categoryId).name,longPurpose);
+  assert.equal(view.entries.find(row=>row.id===body.id).categoryId,categoryId);
+  assert.deepEqual(view.categories.filter(row=>row.name===body.purpose).map(row=>[row.id,row.active]),[[categoryId,false]]);
+  // Older builds could save both names under different IDs.
+  const legacy=clearBackup(exported.text),finance=legacy.entries.find(item=>item.kind==='finance').value;
+  const legacyCategory={...finance.categories.find(row=>row.id===categoryId),id:randomUUID(),active:true,version:1};
+  finance.categories.push(legacyCategory);
+  finance.entries.find(row=>row.id===next.id).categoryId=legacyCategory.id;
+  const legacyRestore=await api('/api/data/import',{method:'POST',auth:a.cookie,body:{encryptedBackup:sealBackup(exported.text,legacy),password:backupPassword,mode:'replace',confirmation:'RESTORE'}});
+  assert.equal(legacyRestore.status,200,legacyRestore.text);
+  assert.equal((await ledger(a.cookie)).entries.find(row=>row.id===next.id).categoryId,legacyCategory.id);
 });
 
 test('storage disconnect routes clear credentials and CSP without deleting ledger data, and survive encrypted backup restore',async()=>{

@@ -1,6 +1,6 @@
-import {parseMoneyExpression,parseFinanceLines,formatFinanceMoney,DEFAULT_FINANCE_CATEGORIES,FINANCE_KINDS,suggestFinanceCategory,financeCategoryLabel} from './finance-domain.js?v=1.0.0-smart-ocr1';
+import {parseMoneyExpression,parseFinanceLines,formatFinanceMoney,DEFAULT_FINANCE_CATEGORIES,FINANCE_KINDS,suggestFinanceCategory,financeCategoryLabel} from './finance-domain.js?v=1.0.0-finance-audit1';
 
-import {matchFinanceReceipts} from './finance-receipt-matching.js?v=1.0.0-smart-ocr1';
+import {matchFinanceReceipts} from './finance-receipt-matching.js?v=1.0.0-finance-audit1';
 
 const $=(selector,root)=>root.querySelector(selector),$$=(selector,root)=>[...root.querySelectorAll(selector)];
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -52,25 +52,24 @@ function dayCardParts(isoDate){
 }
 function summarizeDayRows(rows,nameOf){
   let expenseCents=0,refundCents=0,incomeCents=0,activeCount=0;
-  const catTotals=new Map();
+  const expenseCategories=new Map(),incomeCategories=new Map();
   for(const row of rows){
     if(row.deletedAt)continue;
     activeCount++;
     if(row.kind==='expense'){
       expenseCents+=row.amountCents;
       const cid=String(row.categoryId||'uncategorized');
-      catTotals.set(cid,(catTotals.get(cid)||0)+row.amountCents);
+      expenseCategories.set(cid,(expenseCategories.get(cid)||0)+row.amountCents);
     }
     if(row.kind==='refund')refundCents+=row.amountCents;
     if(row.kind==='income'){
       incomeCents+=row.amountCents;
-      if(!expenseCents){
-        const cid=String(row.categoryId||'other-income');
-        catTotals.set(cid,(catTotals.get(cid)||0)+row.amountCents);
-      }
+      const cid=String(row.categoryId||'other-income');
+      incomeCategories.set(cid,(incomeCategories.get(cid)||0)+row.amountCents);
     }
   }
-  const topCategories=[...catTotals.entries()].sort((a,b)=>b[1]-a[1]).slice(0,2).map(([cid])=>({id:cid,name:nameOf?nameOf(cid):'',color:categoryAccent(cid)})).filter(item=>item.name);
+  const matchingCategories=expenseCents>0||refundCents>0?expenseCategories:incomeCategories;
+  const topCategories=[...matchingCategories.entries()].sort((a,b)=>b[1]-a[1]).slice(0,2).map(([cid])=>({id:cid,name:nameOf?nameOf(cid):'',color:categoryAccent(cid)})).filter(item=>item.name);
   const netExpenseCents=expenseCents-refundCents,totalCount=rows.length;
   let label='当日记录',amountText='¥0.00',tone='is-neutral',subline='';
   if(expenseCents>0||refundCents>0){
@@ -107,7 +106,7 @@ function createWorkspace(container,options,mode='month'){
   let disposed=false,pending=false,loadOwner=null,storageOwner=null,data=null,storage=null,categories=[...DEFAULT_FINANCE_CATEGORIES],cursor=null;
   let importController=null,receiptModule=null,storageDialogOwner=null,lastMatchResult=null;
   let entries=[],draft={...blank(),...(options.draft||{})},searchTimer,periodController=null,quickRows=[],refreshQuick=null,dayPicker=null,monthPie=null,dayPie=null,yearPie=null,dayOwner=null,selectedDay='',chartMonth=null,expandedLedgerDay=null;
-  let expandedLedgerMonth=null,monthDetailRows=[],monthDetailCursor=null,monthDetailLoading=false,monthDetailError='',monthDetailOwner=null;
+  let expandedLedgerMonth=null,monthDetailRows=[],monthDetailCursor=null,monthDetailPartialDate=null,monthDetailLoading=false,monthDetailError='',monthDetailOwner=null;
   if(!draft.text&&(draft.expression||draft.purpose))draft.text=`${draft.expression} ${draft.purpose}`.trim();
   const aborter=new AbortController();
   const day=options.date||options.today();
@@ -149,7 +148,7 @@ function createWorkspace(container,options,mode='month'){
       if(!available.length&&quickRows.length===1&&draft.categoryId&&!quickRows[0].chosen)quickRows[0].categoryId=draft.categoryId;
     };
     refreshQuick=()=>{
-      const parsed=parseFinanceLines(textarea.value,{categories,kind:'expense'});reconcile(parsed);textarea.readOnly=quickRows.some(row=>row.attemptedBody);$('[data-clear-entry]',form).disabled=textarea.readOnly;
+      const parsed=parseFinanceLines(textarea.value,{categories,kind:'expense'});reconcile(parsed);
       render($('[data-finance-line-preview]',form),quickRows.map(row=>`<div class="finance-line-row"><span class="finance-line-number">${row.line}</span><span class="finance-line-purpose">${esc(row.purpose)}</span><strong>¥${money(row.amountCents)}</strong><select data-finance-compact data-line-category="${esc(row.id)}" ${row.attemptedBody?'disabled':''} aria-label="第 ${row.line} 行分类">${categoryOptions(categories,row.categoryId,row.purpose)}</select></div>`).join(''));
       $('[data-finance-line-errors]',form).textContent=parsed.errors.map(error=>`第 ${error.line} 行：${error.message}`).join('\n');
       const output=$('[data-finance-calculation]',form);output.textContent=`${quickRows.length} 笔待入账 · 合计 ¥${money(parsed.totalCents)}`;output.classList.toggle('is-error',Boolean(parsed.errors.length));
@@ -180,25 +179,26 @@ function createWorkspace(container,options,mode='month'){
 
   function openDetailed(){
     const seed={...blank(),kind:'income'};
-    options.openModal?.(`<div class="modal-head"><div><h2>收入记账</h2><p>核对收入日期、金额和来源，明细入账后锁定。</p></div></div><form id="finance-detail-form" class="finance-entry-form finance-income-form">${entryForm(seed,{modal:true,incomeOnly:true})}</form>`,'workspace-dialog finance-dialog finance-detail-dialog');
-    const form=container.ownerDocument.querySelector('#finance-detail-form');if(form)bindForm(form,seed,{modal:true,incomeOnly:true,automaticCategory:true});
+    options.openModal?.(`<div class="modal-head"><div><h2>收入记账</h2><p>核对收入日期、金额和来源，明细入账后锁定。</p></div></div><form id="finance-detail-form" class="finance-entry-form finance-income-form">${entryForm(seed)}</form>`,'workspace-dialog finance-dialog finance-detail-dialog');
+    const form=container.ownerDocument.querySelector('#finance-detail-form');if(form)bindForm(form,seed);
   }
 
-  function entryForm(entry={},extra={}){
-    const prefix=`finance-form-${++formSequence}`,kind=entry.kind||'expense',refunds=entries.filter(row=>row.kind==='expense'&&!row.deletedAt);
-    if(extra.original&&!refunds.some(row=>row.id===extra.original.id))refunds.unshift(extra.original);
-    return `<fieldset><div class="finance-form-top"><div class="field"><label for="${prefix}-date">日期</label><input id="${prefix}-date" name="date" type="date" required value="${esc(entry.date||day)}"></div>${extra.incomeOnly?'<input type="hidden" name="kind" value="income">':extra.refundOnly?'<input type="hidden" name="kind" value="refund">':`<div class="field"><label for="${prefix}-kind">收支类型</label><select data-finance-compact id="${prefix}-kind" name="kind">${Object.entries(FINANCE_KINDS).map(([key,label])=>`<option value="${key}" ${kind===key?'selected':''}>${esc(label)}</option>`).join('')}</select></div>`}</div><div class="finance-money-row"><div class="field"><label for="${prefix}-amount">金额 / 算式</label><input id="${prefix}-amount" name="expression" inputmode="decimal" autocomplete="off" maxlength="240" required value="${esc(entry.expression||'')}" placeholder="例如 8+8+8-1" aria-describedby="${prefix}-calculation"><output id="${prefix}-calculation" data-finance-calculation>输入金额，自动计算合计</output></div><div class="field"><label for="${prefix}-purpose">${extra.incomeOnly?'收入来源':'用途'}</label><input id="${prefix}-purpose" name="purpose" maxlength="160" value="${esc(entry.purpose||'')}" placeholder="${extra.incomeOnly?'例如 工资、奖金':'例如 早餐、打车'}"></div></div><div class="finance-form-bottom">${extra.incomeOnly?'<input type="hidden" name="categoryId" value="">':`<div class="field"><label for="${prefix}-category">分类</label><div data-category-host><select data-finance-compact id="${prefix}-category" name="categoryId">${categoryOptions(categories,entry.categoryId==='uncategorized'&&!extra.original?'':entry.categoryId,'',kind)}</select></div><span class="help" data-category-hint>${esc(entry.purpose?`自动分类：${financeCategoryLabel(entry.purpose,categories,kind)}`:'常见用途归入对应类别，其他用途直接作为分类。')}</span></div>`}<div class="field"><label for="${prefix}-note">备注（选填）</label><input id="${prefix}-note" name="note" maxlength="500" value="${esc(entry.note||'')}" placeholder="补充说明（可不填）"></div></div>${extra.incomeOnly?'':`<div class="finance-refund-source" data-refund-source ${kind==='refund'?'':'hidden'}><label for="${prefix}-refund">对应的原支出</label><select data-finance-compact id="${prefix}-refund" name="refundOf"><option value="">选择原支出</option>${refunds.map(row=>`<option value="${esc(row.id)}" ${row.id===entry.refundOf?'selected':''}>${esc(row.date)} · ${esc(row.purpose||categoryName(row.categoryId))} · ¥${money(row.amountCents)}</option>`).join('')}</select><span class="help">到账后确认金额和对应支出，明细入账后锁定。</span></div>`}<p class="error-text" data-form-error role="status" aria-live="polite"></p><div class="finance-form-actions"><button class="btn btn-ghost" type="button" data-clear-entry>取消</button><button class="btn btn-primary" type="submit">确认入账</button></div></fieldset>`;
+  function entryForm(entry,original=null){
+    const prefix=`finance-form-${++formSequence}`,{kind}=entry,income=kind==='income';
+    const refunds=income?[]:entries.filter(row=>row.kind==='expense'&&!row.deletedAt);
+    if(original&&!refunds.some(row=>row.id===original.id))refunds.unshift(original);
+    return `<fieldset><div class="finance-form-top"><div class="field"><label for="${prefix}-date">日期</label><input id="${prefix}-date" name="date" type="date" required value="${esc(entry.date||day)}"></div><input type="hidden" name="kind" value="${kind}"></div><div class="finance-money-row"><div class="field"><label for="${prefix}-amount">金额 / 算式</label><input id="${prefix}-amount" name="expression" inputmode="decimal" autocomplete="off" maxlength="240" required value="${esc(entry.expression||'')}" placeholder="例如 8+8+8-1" aria-describedby="${prefix}-calculation"><output id="${prefix}-calculation" data-finance-calculation>输入金额，自动计算合计</output></div><div class="field"><label for="${prefix}-purpose">${income?'收入来源':'用途'}</label><input id="${prefix}-purpose" name="purpose" maxlength="160" value="${esc(entry.purpose||'')}" placeholder="${income?'例如 工资、奖金':'例如 早餐、打车'}"></div></div><div class="finance-form-bottom">${income?'<input type="hidden" name="categoryId" value="">':`<div class="field"><label for="${prefix}-category">分类</label><div data-category-host><select data-finance-compact id="${prefix}-category" name="categoryId">${categoryOptions(categories,entry.categoryId,'',kind)}</select></div><span class="help" data-category-hint>${esc(entry.purpose?`自动分类：${financeCategoryLabel(entry.purpose,categories,kind)}`:'常见用途归入对应类别，其他用途直接作为分类。')}</span></div>`}<div class="field"><label for="${prefix}-note">备注（选填）</label><input id="${prefix}-note" name="note" maxlength="500" value="${esc(entry.note||'')}" placeholder="补充说明（可不填）"></div></div>${income?'':`<div class="finance-refund-source" data-refund-source><label for="${prefix}-refund">对应的原支出</label><select data-finance-compact id="${prefix}-refund" name="refundOf"><option value="">选择原支出</option>${refunds.map(row=>`<option value="${esc(row.id)}" ${row.id===entry.refundOf?'selected':''}>${esc(row.date)} · ${esc(row.purpose||categoryName(row.categoryId))} · ¥${money(row.amountCents)}</option>`).join('')}</select><span class="help">到账后确认金额和对应支出，明细入账后锁定。</span></div>`}<p class="error-text" data-form-error role="status" aria-live="polite"></p><div class="finance-form-actions"><button class="btn btn-ghost" type="button" data-clear-entry>取消</button><button class="btn btn-primary" type="submit">确认入账</button></div></fieldset>`;
   }
 
-  function bindForm(form,entry={},extra={}){
-    let categoryChosen=Boolean(entry.categoryId);const entryId=id();
+  function bindForm(form,entry){
+    let categoryChosen=Boolean(entry.categoryId);const entryId=id(),{kind}=entry;
     const refreshCalculation=()=>{
       const output=$('[data-finance-calculation]',form),text=form.elements.expression.value.trim();
       try{const amount=parseMoneyExpression(text);output.textContent=amount>0?`合计 ¥${money(amount)}`:'入账金额需要大于 0';output.classList.toggle('is-error',amount<=0)}catch{output.textContent=text?'请检查算式，只支持数字、小数、加减。':'输入金额，自动计算合计';output.classList.toggle('is-error',Boolean(text))}
     };
     let suggesting=false;
     const refreshSuggestion=()=>{
-      const kind=form.elements.kind?.value||'expense',purpose=form.elements.purpose.value;
+      const purpose=form.elements.purpose.value;
       const hint=$('[data-category-hint]',form);
       if(hint)hint.textContent=purpose.trim()?`自动分类：${financeCategoryLabel(purpose,categories,kind)}`:'常见用途归入对应类别，其他用途直接作为分类。';
       if(categoryChosen)return;
@@ -214,17 +214,13 @@ function createWorkspace(container,options,mode='month'){
         categoryChosen=Boolean(event.target.value);
         if(!categoryChosen)refreshSuggestion();
       }
-      if(event.target.name==='kind'){
-        const source=$('[data-refund-source]',form);if(source)source.hidden=event.target.value!=='refund';
-        refreshSuggestion();
-      }
     });
     $('[data-clear-entry]',form).addEventListener('click',()=>{if(!pending)options.closeModal?.()});
     form.addEventListener('submit',event=>{
       event.preventDefault();if(pending||!alive())return;
       const values=new FormData(form),expression=String(values.get('expression')||'');
       try{if(parseMoneyExpression(expression)<=0)throw new Error('入账金额需要大于 0。')}catch(error){$('[data-form-error]',form).textContent=error.message||'请检查金额算式。';form.elements.expression.focus();return}
-      const kind=extra.incomeOnly?'income':extra.refundOnly?'refund':String(values.get('kind')||'expense'),body={id:entryId,date:String(values.get('date')||day),kind,expression,purpose:String(values.get('purpose')||''),categoryId:String(values.get('categoryId')||''),note:String(values.get('note')||''),refundOf:kind==='refund'?String(values.get('refundOf')||''):null,receiptIds:[],source:daily?'daily':'finance'};
+      const body={id:entryId,date:String(values.get('date')||day),kind,expression,purpose:String(values.get('purpose')||''),categoryId:String(values.get('categoryId')||''),note:String(values.get('note')||''),refundOf:kind==='refund'?String(values.get('refundOf')||''):null,receiptIds:[],source:daily?'daily':'finance'};
       write(form,async current=>{
         await request('/api/finance/entries',{method:'POST',body},current);if(!current())return;
         if(!daily)expandedLedgerDay=body.date;
@@ -321,6 +317,7 @@ function createWorkspace(container,options,mode='month'){
       const result=await request(`/api/finance?${params}`,{},current);if(!current())return;
       monthDetailRows=append?[...monthDetailRows,...(result.entries||[])]:result.entries||[];
       monthDetailCursor=result.nextCursor||null;
+      monthDetailPartialDate=result.partialDate||null;
       monthDetailLoading=false;monthDetailError='';
       renderEntries();
     }catch(error){
@@ -430,7 +427,8 @@ function createWorkspace(container,options,mode='month'){
           for(const row of monthDetailRows){if(!dayMap.has(row.date))dayMap.set(row.date,[]);dayMap.get(row.date).push(row)}
           bodyHtml=`<div class="finance-spread-days">${[...dayMap].map(([date,rows])=>{
             const parts=dayCardParts(date),dayInfo=summarizeDayRows(rows,categoryName);
-            return `<section class="finance-spread-day"><aside class="finance-spread-day-rail"><div class="finance-spread-day-stamp"><strong>${esc(parts.dayNum)}</strong><div><span>${esc(parts.shortMonthDay)} · ${esc(parts.weekdayShort)}</span><small>${rows.length} 笔流水</small></div></div><div class="finance-spread-day-sum ${esc(dayInfo.tone)}"><strong>${esc(dayInfo.amountText)}</strong>${dayInfo.subline?`<small>${esc(dayInfo.subline)}</small>`:''}</div></aside><div class="finance-spread-day-rows">${rows.map(annualEntryHtml).join('')}</div></section>`;
+            const partial=monthDetailCursor&&monthDetailPartialDate===date;
+            return `<section class="finance-spread-day"><aside class="finance-spread-day-rail"><div class="finance-spread-day-stamp"><strong>${esc(parts.dayNum)}</strong><div><span>${esc(parts.shortMonthDay)} · ${esc(parts.weekdayShort)}</span><small>${partial?'已加载 ':''}${rows.length} 笔流水</small></div></div><div class="finance-spread-day-sum ${esc(dayInfo.tone)}">${partial?'<small>已加载小计</small>':''}<strong>${esc(dayInfo.amountText)}</strong>${dayInfo.subline?`<small>${esc(dayInfo.subline)}</small>`:''}</div></aside><div class="finance-spread-day-rows">${rows.map(annualEntryHtml).join('')}</div></section>`;
           }).join('')}</div>`;
           if(monthDetailError)bodyHtml+=`<p class="finance-spread-state is-error">${esc(monthDetailError)} <button type="button" class="link-button" data-finance-month-retry>重试</button></p>`;
           if(monthDetailCursor)bodyHtml+=`<button type="button" class="btn btn-ghost finance-spread-more" data-finance-month-more ${monthDetailLoading?'disabled':''}>${monthDetailLoading?'正在读取…':`加载 ${esc(selected.monthNum)}月 更早记录`}</button>`;
@@ -468,9 +466,9 @@ function createWorkspace(container,options,mode='month'){
       return;
     }
     const groups=new Map();for(const entry of entries){if(!groups.has(entry.date))groups.set(entry.date,[]);groups.get(entry.date).push(entry)}
-    if(meta)meta.textContent=entries.length?`共 ${groups.size} 天 · ${entries.length} 笔`:'';
+    if(meta)meta.textContent=entries.length?`${cursor?'已加载':'共'} ${groups.size} 天 · ${entries.length} 笔`:'';
     if(daily){
-      render(list,entries.length?[...groups].map(([date,rows])=>`<section class="finance-day-group"><div class="finance-section-title"><h2>${esc(date)}</h2><span>${rows.length} 笔</span></div>${rows.map(entryHtml).join('')}</section>`).join(''):`<div class="finance-empty"><span aria-hidden="true">¥</span><h3>这一天还没有入账</h3><p>可以记下真实花销，或明确标记今天零支出。</p></div>`);
+      render(list,entries.length?[...groups].map(([date,rows])=>`<section class="finance-day-group"><div class="finance-section-title"><h2>${esc(date)}</h2><span>${cursor&&data?.partialDate===date?'已加载 ':''}${rows.length} 笔</span></div>${rows.map(entryHtml).join('')}</section>`).join(''):`<div class="finance-empty"><span aria-hidden="true">¥</span><h3>这一天还没有入账</h3><p>可以记下真实花销，或明确标记今天零支出。</p></div>`);
       const more=$('[data-finance-more]',container);if(more)more.hidden=!cursor;
       return;
     }
@@ -480,7 +478,7 @@ function createWorkspace(container,options,mode='month'){
       const more=$('[data-finance-more]',container);if(more)more.hidden=!cursor;
       return;
     }
-    const daySummaries=[...groups].map(([date,rows])=>({date,rows,parts:dayCardParts(date),info:summarizeDayRows(rows,categoryName)}));
+    const daySummaries=[...groups].map(([date,rows])=>({date,rows,parts:dayCardParts(date),info:summarizeDayRows(rows,categoryName),partial:Boolean(cursor&&data?.partialDate===date)}));
     const activeDate=expandedLedgerDay&&groups.has(expandedLedgerDay)?expandedLedgerDay:null;
     expandedLedgerDay=activeDate;
     const selected=activeDate?daySummaries.find(item=>item.date===activeDate):null;
@@ -514,15 +512,15 @@ function createWorkspace(container,options,mode='month'){
       const pctText=formatSharePct(rawPct);
       const isSelected=item.date===activeDate;
       const catsHtml=item.info.topCategories.length?`<span class="finance-day-card-cats">${item.info.topCategories.map(cat=>`<span><i style="background:${esc(cat.color)}" aria-hidden="true"></i>${esc(cat.name)}</span>`).join('<em class="finance-day-cat-sep" aria-hidden="true">·</em>')}</span>`:'<span class="finance-day-card-cats is-empty" aria-hidden="true"></span>';
-      return `<button type="button" class="finance-day-card ${item.info.tone}${isSelected?' is-selected':''}" data-finance-day-card="${esc(item.date)}" aria-expanded="${isSelected?'true':'false'}"><span class="finance-day-card-head"><span class="finance-day-card-stamp"><strong>${esc(item.parts.dayNum)}</strong><span class="finance-day-card-meta"><span>${esc(item.parts.shortMonthDay)} · ${esc(item.parts.weekdayShort)}</span>${item.date===options.today()?'<em class="finance-day-today">今天</em>':''}</span></span><span class="finance-day-card-count">${item.info.totalCount} 笔</span></span>${catsHtml}<span class="finance-day-card-foot"><span class="finance-day-card-amount"><small>${esc(item.info.label)}</small><strong>${esc(item.info.amountText)}</strong>${item.info.subline?`<span class="finance-day-card-sub">${esc(item.info.subline)}</span>`:''}</span><span class="finance-day-card-meter"><span class="finance-day-card-bar" aria-hidden="true"><i style="width:${barWidth}%"></i></span><span class="finance-day-card-share"><span>${esc(shareLabel)}</span><em>${esc(pctText)}</em></span></span></span></button>`;
+      return `<button type="button" class="finance-day-card ${item.info.tone}${isSelected?' is-selected':''}" data-finance-day-card="${esc(item.date)}" aria-expanded="${isSelected?'true':'false'}"><span class="finance-day-card-head"><span class="finance-day-card-stamp"><strong>${esc(item.parts.dayNum)}</strong><span class="finance-day-card-meta"><span>${esc(item.parts.shortMonthDay)} · ${esc(item.parts.weekdayShort)}</span>${item.date===options.today()?'<em class="finance-day-today">今天</em>':''}</span></span><span class="finance-day-card-count">${item.partial?'已加载 ':''}${item.info.totalCount} 笔</span></span>${catsHtml}<span class="finance-day-card-foot"><span class="finance-day-card-amount"><small>${item.partial?'已加载小计':esc(item.info.label)}</small><strong>${esc(item.info.amountText)}</strong>${item.info.subline?`<span class="finance-day-card-sub">${esc(item.info.subline)}</span>`:''}</span><span class="finance-day-card-meter"><span class="finance-day-card-bar" aria-hidden="true"><i style="width:${barWidth}%"></i></span><span class="finance-day-card-share"><span>${item.partial?'已加载 · ':''}${esc(shareLabel)}</span><em>${esc(pctText)}</em></span></span></span></button>`;
     }).join('');
     let detailHtml='';
     if(selected){
-      const stripParts=[];
-      if(selected.info.expenseCents>0||selected.info.refundCents>0)stripParts.push(`<div class="finance-detail-metric is-expense"><span>当日净支出</span><strong>${selected.info.netExpenseCents<0?'−':''}¥${money(Math.abs(selected.info.netExpenseCents))}</strong></div>`);
-      if(selected.info.incomeCents>0)stripParts.push(`<div class="finance-detail-metric is-income"><span>当日收入</span><strong>+¥${money(selected.info.incomeCents)}</strong></div>`);
-      if(selected.info.refundCents>0)stripParts.push(`<div class="finance-detail-metric is-refund"><span>含退款</span><strong>¥${money(selected.info.refundCents)}</strong></div>`);
-      detailHtml=`<aside class="finance-day-detail" data-finance-day-detail="${esc(selected.date)}" aria-label="${esc(selected.date)} 收支明细"><header class="finance-day-detail-head"><div class="finance-day-detail-title"><span class="finance-detail-date-badge" aria-hidden="true"><small>${esc(selected.parts.month)}月</small><strong>${esc(selected.parts.dayNum)}</strong></span><div><h3>${esc(selected.parts.month)}月${esc(selected.parts.dayNum)}日</h3><p>${esc(selected.parts.fullTitle)} · ${selected.rows.length} 笔流水</p></div></div><button type="button" class="finance-day-close" data-finance-day-close aria-label="收起当日明细">收起</button></header>${stripParts.length?`<div class="finance-day-detail-strip">${stripParts.join('')}</div>`:''}<div class="finance-day-detail-list">${selected.rows.map(entryHtml).join('')}</div></aside>`;
+      const stripParts=[],prefix=selected.partial?'已加载':'当日';
+      if(selected.info.expenseCents>0||selected.info.refundCents>0)stripParts.push(`<div class="finance-detail-metric is-expense"><span>${prefix}净支出</span><strong>${selected.info.netExpenseCents<0?'−':''}¥${money(Math.abs(selected.info.netExpenseCents))}</strong></div>`);
+      if(selected.info.incomeCents>0)stripParts.push(`<div class="finance-detail-metric is-income"><span>${prefix}收入</span><strong>+¥${money(selected.info.incomeCents)}</strong></div>`);
+      if(selected.info.refundCents>0)stripParts.push(`<div class="finance-detail-metric is-refund"><span>${selected.partial?'已加载退款':'含退款'}</span><strong>¥${money(selected.info.refundCents)}</strong></div>`);
+      detailHtml=`<aside class="finance-day-detail" data-finance-day-detail="${esc(selected.date)}" aria-label="${esc(selected.date)} 收支明细"><header class="finance-day-detail-head"><div class="finance-day-detail-title"><span class="finance-detail-date-badge" aria-hidden="true"><small>${esc(selected.parts.month)}月</small><strong>${esc(selected.parts.dayNum)}</strong></span><div><h3>${esc(selected.parts.month)}月${esc(selected.parts.dayNum)}日</h3><p>${esc(selected.parts.fullTitle)} · ${selected.partial?'已加载 ':''}${selected.rows.length} 笔流水</p></div></div><button type="button" class="finance-day-close" data-finance-day-close aria-label="收起当日明细">收起</button></header>${stripParts.length?`<div class="finance-day-detail-strip">${stripParts.join('')}</div>`:''}<div class="finance-day-detail-list">${selected.rows.map(entryHtml).join('')}</div></aside>`;
     }
     render(list,`<div class="finance-ledger-board${activeDate?' has-selection':''}"><div class="finance-day-cards" data-ui-native>${cardsHtml}</div>${detailHtml}</div>`);
     const more=$('[data-finance-more]',container);if(more)more.hidden=!cursor;
@@ -648,7 +646,7 @@ function createWorkspace(container,options,mode='month'){
       if(!annual){if(!noFormLoss()){const host=$('[data-finance-form]',container);if(host)mountQuickEntry(host)}refreshQuick?.()}
       const dayCount=new Set(entries.map(item=>item.date)).size;
       const annualCards=annual?buildAnnualMonthCards():[];
-      status(daily?'确认入账后，账目已保存；复盘仍可保留为草稿。':annual?(annualCards.length?`${filters.year} 年共有 ${annualCards.length} 个月有记录 · 点击月份展开当月收支明细。`:`${filters.year} 年暂无符合条件的收支记录。`):entries.length?`共 ${dayCount} 天有记录 · 点击日期卡牌展开当日明细；上方总计与月度图表按整月计算。`:`明细显示 ${filters.month} 整月；上方总计与月度图表按整月计算。`);
+      status(daily?'确认入账后，账目已保存；复盘仍可保留为草稿。':annual?(annualCards.length?`${filters.year} 年共有 ${annualCards.length} 个月有记录 · 点击月份展开当月收支明细。`:`${filters.year} 年暂无符合条件的收支记录。`):entries.length?`${cursor?'已加载':'共'} ${dayCount} 天记录 · 点击日期卡牌展开明细；上方总计与月度图表按整月计算。`:`明细显示 ${filters.month} 整月；上方总计与月度图表按整月计算。`);
     }catch(error){if(current()){status(error.message||'账目暂时未能读取。',true);if(annual){yearPie?.setData({loading:false,error:'年度花销暂时未能读取，请刷新年度账本重试。'});syncYearNavState()}else if(!daily){dayPicker?.setDisabled?.(pending);monthPie?.setData({loading:false,error:'当月花销暂时未能读取，请刷新账本重试。'});dayPie?.setData({loading:false,error:'请先重新读取当月账本。'});dayOwner=null}const list=$('[data-finance-entries]',container);if(!data)render(list,'<div class="finance-empty"><h3>暂时没有翻开账本</h3><button class="btn" type="button" data-finance-retry>重新读取</button></div>')}}
   }
 
@@ -668,7 +666,7 @@ function createWorkspace(container,options,mode='month'){
       render(host,`<img alt="${esc(title)}的${esc(kind)}凭证，第${index+1}张" hidden>`);const image=$('img',host);
       const failed=error=>{if(!accepted()||!image.isConnected)return;image.hidden=true;message.hidden=false;message.textContent=error?.message||'截图加载失败，可能是授权已过期或网络暂时不可用。请重新读取。';retry.hidden=false;retry.disabled=false};
       image.addEventListener('error',()=>failed(),{once:true});image.addEventListener('load',()=>{if(accepted()&&image.isConnected){message.hidden=true;image.hidden=false}},{once:true});
-      try{const {loadReceiptUrls}=options.receiptClient||await import('./receipt-client.js?v=1.0.0-smart-ocr1');if(!accepted())return;const urls=await loadReceiptUrls([receiptId],'image',{request,isCurrent:accepted});if(!accepted())return;const url=safeImageUrl(urls[receiptId]);if(!url)throw new Error('这张截图暂时无法读取，请检查凭证存储后重试。');message.textContent='正在载入截图…';image.src=url;image.hidden=false}
+      try{const {loadReceiptUrls}=options.receiptClient||await import('./receipt-client.js?v=1.0.0-finance-audit1');if(!accepted())return;const urls=await loadReceiptUrls([receiptId],'image',{request,isCurrent:accepted});if(!accepted())return;const url=safeImageUrl(urls[receiptId]);if(!url)throw new Error('这张截图暂时无法读取，请检查凭证存储后重试。');message.textContent='正在载入截图…';image.src=url;image.hidden=false}
       catch(error){failed(error)}finally{if(accepted()){loading=false;retry.disabled=false}}
     }
     function changeImage(offset){
@@ -682,8 +680,8 @@ function createWorkspace(container,options,mode='month'){
     const originalCategory=categories.find(category=>category.id===entry.categoryId);
     const activeCategoryId=originalCategory&&originalCategory.active!==false?entry.categoryId:'';
     const value={date:options.today(),kind:'refund',expression:money(entry.amountCents).replaceAll(',',''),purpose:`退回：${entry.purpose||categoryName(entry.categoryId)}`,categoryId:activeCategoryId,refundOf:entry.id,receiptIds:[]};
-    options.openModal?.(`<div class="modal-head"><div><h2>登记退款</h2><p>到账后再登记，退款会从净支出中扣除。</p></div></div><form id="finance-refund-form" class="finance-entry-form">${entryForm(value,{modal:true,refundOnly:true,original:entry})}</form>`,'workspace-dialog finance-dialog finance-detail-dialog');
-    const form=container.ownerDocument.querySelector('#finance-refund-form');if(form)bindForm(form,value,{modal:true,refundOnly:true,original:entry});
+    options.openModal?.(`<div class="modal-head"><div><h2>登记退款</h2><p>到账后再登记，退款会从净支出中扣除。</p></div></div><form id="finance-refund-form" class="finance-entry-form">${entryForm(value,entry)}</form>`,'workspace-dialog finance-dialog finance-detail-dialog');
+    const form=container.ownerDocument.querySelector('#finance-refund-form');if(form)bindForm(form,value);
   }
   async function loadStorage(){const owner={};storageOwner=owner;const current=()=>alive()&&storageOwner===owner;try{const result=await request('/api/finance/storage',{},current);if(!current())return;storage=result;const node=$('[data-storage-note]',container);if(node)node.textContent=result.configured?'压缩截图保存在你配置的私有存储。':'尚未配置图片存储：收入可直接登记，支出需先配置存储并上传截图。'}catch{if(current()){const node=$('[data-storage-note]',container);if(node)node.textContent='图片存储状态暂未读取，可打开设置重试。'}}}
   async function storageDialog(){
@@ -758,7 +756,7 @@ function createWorkspace(container,options,mode='month'){
       const button=event.target.closest('[data-match-preview]');if(!button||!live()||pending)return;const receiptId=button.dataset.matchPreview,host=$$('[data-match-image]',form).find(node=>node.dataset.matchImage===receiptId),owner={};if(!host)return;previewOwners.set(receiptId,owner);
       if(!host.hidden){host.hidden=true;return}host.hidden=false;render(host,'<p class="help" role="status">正在读取截图…</p>');
       const current=()=>live()&&!host.hidden&&previewOwners.get(receiptId)===owner;
-      try{const module=options.receiptClient||await import('./receipt-client.js?v=1.0.0-smart-ocr1');if(!current())return;const urls=await module.loadReceiptUrls([receiptId],'image',{request,isCurrent:current});if(!current())return;const url=safeImageUrl(urls[receiptId]);if(!url)throw new Error('截图暂时无法读取，请点击重新查看。');render(host,`<img src="${esc(url)}" alt="截图 ${number(receiptId)}，用于核对花销" loading="lazy">`);const image=$('img',host);image.addEventListener('error',()=>{if(current())render(host,'<p class="help">图片未能载入，请收起后重新查看。</p>')},{once:true})}
+      try{const module=options.receiptClient||await import('./receipt-client.js?v=1.0.0-finance-audit1');if(!current())return;const urls=await module.loadReceiptUrls([receiptId],'image',{request,isCurrent:current});if(!current())return;const url=safeImageUrl(urls[receiptId]);if(!url)throw new Error('截图暂时无法读取，请点击重新查看。');render(host,`<img src="${esc(url)}" alt="截图 ${number(receiptId)}，用于核对花销" loading="lazy">`);const image=$('img',host);image.addEventListener('error',()=>{if(current())render(host,'<p class="help">图片未能载入，请收起后重新查看。</p>')},{once:true})}
       catch(error){if(current())render(host,`<p class="help" role="status">${esc(error.message||'截图读取失败，请重试。')}</p>`)}
     });
     update();
@@ -804,17 +802,17 @@ function createWorkspace(container,options,mode='month'){
     });
   }
 
-  function importPreview(candidates,warnings=[],{manual=false,usedReceiptIds=[]}={}){
+  function importPreview(candidates,warnings=[],{usedReceiptIds=[]}={}){
     const normalize=candidate=>{let duplicate=candidate.duplicate===true;try{const amount=parseMoneyExpression(candidate.expression);duplicate ||= entries.some(entry=>!entry.deletedAt&&entry.date===(candidate.date||day)&&entry.kind===(candidate.kind||'expense')&&entry.amountCents===amount)}catch{}return {...candidate,duplicate,id:id(),receiptIds:candidate.receiptIds||[],categoryChosen:false,categoryId:automaticCategory(candidate.purpose,categories,candidate.kind)}};
-    const rows=candidates.map(candidate=>normalize({...candidate,manual}));
+    const rows=candidates.map(normalize);
     const existingUsage=receiptOwners(usedReceiptIds),candidateCounts=new Map();
     for(const row of rows){
       if(row.kind!=='expense')continue;
       for(const id of row.receiptIds)candidateCounts.set(id,(candidateCounts.get(id)||0)+1);
     }
     const initiallySelected=row=>row.kind==='expense'&&!row.duplicate&&row.receiptIds.every(id=>!existingUsage.has(id)&&candidateCounts.get(id)===1);
-    const rowFields=(row,index)=>`<div class="finance-import-row-head"><label class="finance-checkbox"><input name="select-${index}" type="checkbox" ${initiallySelected(row)?'checked':''}>第 ${index+1} 笔${row.duplicate?' · 疑似重复，确认仍需保留时勾选':''}${!row.manual&&row.confidence!=='high'?' · 请仔细核对':''}</label><button class="link-button" type="button" data-import-remove="${index}" aria-label="移除第 ${index+1} 笔">移除</button></div><div class="finance-form-top"><label>日期<input name="date-${index}" type="date" value="${esc(row.date||day)}" required></label><input type="hidden" name="kind-${index}" value="expense"><div class="finance-income-kind"><span>类型</span><strong>支出</strong></div></div><div class="finance-money-row"><label>金额 / 算式<input name="expression-${index}" value="${esc(row.expression||'')}" inputmode="decimal" maxlength="240" placeholder="例如 8+8+8-1"><output data-import-calculation aria-live="polite"></output></label><label>用途<input name="purpose-${index}" value="${esc(row.purpose||'')}" maxlength="160" placeholder="例如 早餐、打车"></label></div><label>分类<select data-finance-compact name="category-${index}">${categoryOptions(categories,row.categoryId,'',row.kind)}</select><span class="help" data-import-category-hint>${esc(row.purpose?`自动分类：${financeCategoryLabel(row.purpose,categories,row.kind)}`:'根据用途自动分类')}</span></label><label>备注（选填）<input name="note-${index}" value="${esc(row.note||'')}" maxlength="500"></label>${row.kind!=='expense'?'<p class="help">这张截图可能是收入或退款，请从收入记账或原支出退款入口登记。</p>':''}${row.receiptIds?.length?`<p class="finance-import-receipt-note">已附 ${row.receiptIds.length} 张压缩截图 · 确认入账后可在收支明细查看</p>`:'<p class="help">截图未保存，不能确认支出。</p>'}${row.warnings?.length?`<p class="help">${row.warnings.map(esc).join('；')}</p>`:''}<p class="help" data-import-conflict hidden></p><p class="finance-import-result" data-import-result></p>`;
-    options.openModal?.(`<div class="modal-head"><div><h2>${manual?'记下多笔收支':'核对截图账目'}</h2><p>${manual?'逐行填写金额和用途，可以增加或移除行，核对后再确认入账。':'请核对日期、金额和用途，明细入账后锁定。'}</p></div></div>${warnings.length?`<div class="finance-import-warnings" role="status">${warnings.map(warning=>`<p>${esc(warning)}</p>`).join('')}</div>`:''}<form id="finance-import-form"><fieldset><div class="finance-import-rows">${rows.map((row,index)=>`<section class="finance-import-row" data-import-index="${index}">${rowFields(row,index)}</section>`).join('')}</div><p class="error-text" data-form-error role="status"></p><div class="modal-actions"><button class="btn" type="button" data-close>取消</button><button class="btn btn-primary" type="submit">确认选中账目入账</button></div></fieldset></form>`,'workspace-dialog finance-dialog finance-import-dialog');
+    const rowFields=(row,index)=>`<div class="finance-import-row-head"><label class="finance-checkbox"><input name="select-${index}" type="checkbox" ${initiallySelected(row)?'checked':''}>第 ${index+1} 笔${row.duplicate?' · 疑似重复，确认仍需保留时勾选':''}${row.confidence!=='high'?' · 请仔细核对':''}</label><button class="link-button" type="button" data-import-remove="${index}" aria-label="移除第 ${index+1} 笔">移除</button></div><div class="finance-form-top"><label>日期<input name="date-${index}" type="date" value="${esc(row.date||day)}" required></label><input type="hidden" name="kind-${index}" value="expense"><div class="finance-income-kind"><span>类型</span><strong>支出</strong></div></div><div class="finance-money-row"><label>金额 / 算式<input name="expression-${index}" value="${esc(row.expression||'')}" inputmode="decimal" maxlength="240" placeholder="例如 8+8+8-1"><output data-import-calculation aria-live="polite"></output></label><label>用途<input name="purpose-${index}" value="${esc(row.purpose||'')}" maxlength="160" placeholder="例如 早餐、打车"></label></div><label>分类<select data-finance-compact name="category-${index}">${categoryOptions(categories,row.categoryId,'',row.kind)}</select><span class="help" data-import-category-hint>${esc(row.purpose?`自动分类：${financeCategoryLabel(row.purpose,categories,row.kind)}`:'根据用途自动分类')}</span></label><label>备注（选填）<input name="note-${index}" value="${esc(row.note||'')}" maxlength="500"></label>${row.kind!=='expense'?'<p class="help">这张截图可能是收入或退款，请从收入记账或原支出退款入口登记。</p>':''}${row.receiptIds?.length?`<p class="finance-import-receipt-note">已附 ${row.receiptIds.length} 张压缩截图 · 确认入账后可在收支明细查看</p>`:'<p class="help">截图未保存，不能确认支出。</p>'}${row.warnings?.length?`<p class="help">${row.warnings.map(esc).join('；')}</p>`:''}<p class="help" data-import-conflict hidden></p><p class="finance-import-result" data-import-result></p>`;
+    options.openModal?.(`<div class="modal-head"><div><h2>核对截图账目</h2><p>请核对日期、金额和用途，明细入账后锁定。</p></div></div>${warnings.length?`<div class="finance-import-warnings" role="status">${warnings.map(warning=>`<p>${esc(warning)}</p>`).join('')}</div>`:''}<form id="finance-import-form"><fieldset><div class="finance-import-rows">${rows.map((row,index)=>`<section class="finance-import-row" data-import-index="${index}">${rowFields(row,index)}</section>`).join('')}</div><p class="error-text" data-form-error role="status"></p><div class="modal-actions"><button class="btn" type="button" data-close>取消</button><button class="btn btn-primary" type="submit">确认选中账目入账</button></div></fieldset></form>`,'workspace-dialog finance-dialog finance-import-dialog');
     const form=container.ownerDocument.querySelector('#finance-import-form');if(!form)return;
     const editable=()=>alive()&&form.isConnected&&!pending;
     const refreshCalculation=section=>{const index=Number(section.dataset.importIndex),text=form.elements[`expression-${index}`].value.trim(),output=$('[data-import-calculation]',section);try{const amount=parseMoneyExpression(text);output.textContent=amount>0?`合计 ¥${money(amount)}`:'入账金额需要大于 0';output.classList.toggle('is-error',amount<=0)}catch{output.textContent=text?'请检查算式，只支持数字、小数、加减。':'输入金额，自动计算合计';output.classList.toggle('is-error',Boolean(text))}};
@@ -901,7 +899,7 @@ function createWorkspace(container,options,mode='month'){
     try{await write(anchor,async current=>{
       const active=()=>current()&&!owner.signal.aborted;
       try{
-        status('正在本地读取截图…');receiptModule=options.receiptClient||await import('./receipt-client.js?v=1.0.0-smart-ocr1');if(!active())return;
+        status('正在本地读取截图…');receiptModule=options.receiptClient||await import('./receipt-client.js?v=1.0.0-finance-audit1');if(!active())return;
         const task=receiptModule.processReceiptFiles(files,{request,isCurrent:active,signal:owner.signal,categories,date:day,upload:true,onProgress:progress=>{if(active())status(typeof progress==='string'?progress:progress?.message||'正在本地识别截图…')}});
         const result=await Promise.race([task,new Promise((_,reject)=>{onAbort=()=>reject(new DOMException('已取消图片处理','AbortError'));owner.signal.addEventListener('abort',onAbort,{once:true});if(owner.signal.aborted)onAbort()})]);if(!active())return;
         if(result.imageStatus!=='stored'||!result.receiptIds?.length)throw new Error('截图尚未保存，不能确认支出。请先在图片存储设置中配置并测试S3，再重新上传。');

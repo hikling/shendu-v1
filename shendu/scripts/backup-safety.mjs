@@ -1,4 +1,4 @@
-import { openSync, closeSync, writeFileSync, fsyncSync, renameSync, unlinkSync } from 'node:fs';
+import { constants, openSync, closeSync, writeFileSync, copyFileSync, chmodSync, fsyncSync, renameSync, unlinkSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { randomUUID, createDecipheriv } from 'node:crypto';
 
@@ -9,12 +9,12 @@ export function validBase64(value, bytes) {
 }
 
 // Write beside the destination so a failed/interrupted write cannot truncate its previous contents.
-export function atomicWriteFile(file, contents) {
+function replaceWithTemporaryFile(file, prepare) {
   const temporary = `${file}.${randomUUID()}.tmp`;
-  let fd;
   try {
-    fd = openSync(temporary, 'wx', 0o600);
-    writeFileSync(fd, contents); fsyncSync(fd); closeSync(fd); fd = undefined;
+    prepare(temporary);
+    const fd = openSync(temporary, 'r+');
+    try { fsyncSync(fd); } finally { closeSync(fd); }
     renameSync(temporary, file);
     // Windows does not support opening/syncing directories through this fs API.
     // The file itself was synced before rename; keep the directory sync on POSIX.
@@ -23,9 +23,19 @@ export function atomicWriteFile(file, contents) {
       try { fsyncSync(directory); } finally { closeSync(directory); }
     }
   } finally {
-    if (fd !== undefined) closeSync(fd);
     try { unlinkSync(temporary); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
+}
+
+export function atomicWriteFile(file, contents) {
+  replaceWithTemporaryFile(file, temporary => writeFileSync(temporary, contents, { flag: 'wx', mode: 0o600 }));
+}
+
+export function atomicCopyFile(source, destination) {
+  replaceWithTemporaryFile(destination, temporary => {
+    copyFileSync(source, temporary, constants.COPYFILE_EXCL);
+    chmodSync(temporary, 0o600);
+  });
 }
 
 // A syntactically valid key is not enough: authenticate every encrypted field in the snapshot.
@@ -62,18 +72,18 @@ export function validateSnapshotDatabase(db, keyHex) {
     JSON.parse(Buffer.concat([decipher.update(Buffer.from(x.data, 'base64')), decipher.final()]).toString('utf8'));
   };
   try {
-    for (const row of db.prepare('SELECT id,user_id,title,data,verification FROM records').all()) {
+    for (const row of db.prepare('SELECT id,user_id,title,data,verification FROM records').iterate()) {
       for (const field of ['title', 'data', 'verification']) if (field !== 'verification' || row[field] !== null) content(row[field], `record:${row.user_id}:${row.id}:${field}`);
     }
-    for (const row of db.prepare('SELECT user_id,key,value FROM user_settings').all()) {
+    for (const row of db.prepare('SELECT user_id,key,value FROM user_settings').iterate()) {
       if (row.key === 'backup_secret') { const wrapped = JSON.parse(row.value); if (wrapped) credential(wrapped, `backup-secret:${row.user_id}`); }
       else content(row.value, `setting:${row.user_id}:${row.key}`);
     }
     const targetCols = new Set(db.prepare('PRAGMA table_info(backup_targets)').all().map(col => col.name));
     if (targetCols.has('id') && targetCols.has('user_id')) {
-      for (const row of db.prepare('SELECT id,user_id,encrypted_config FROM backup_targets').all()) credential(row.encrypted_config, `backup-target:${row.user_id}:${row.id}`);
+      for (const row of db.prepare('SELECT id,user_id,encrypted_config FROM backup_targets').iterate()) credential(row.encrypted_config, `backup-target:${row.user_id}:${row.id}`);
     } else {
-      for (const row of db.prepare('SELECT encrypted_config FROM backup_targets').all()) credential(row.encrypted_config);
+      for (const row of db.prepare('SELECT encrypted_config FROM backup_targets').iterate()) credential(row.encrypted_config);
     }
     // Older snapshots predate finance. Authenticate every field when its table
     // exists, using the same owner/identity AAD as the live ledger and receipts.
@@ -84,7 +94,7 @@ export function validateSnapshotDatabase(db, keyHex) {
       ['finance_receipts', 'id', 'finance-receipt', ':data']
     ]) {
       if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table)) continue;
-      for (const row of db.prepare(`SELECT user_id,${identity} AS identity,data FROM ${table}`).all()) {
+      for (const row of db.prepare(`SELECT user_id,${identity} AS identity,data FROM ${table}`).iterate()) {
         content(row.data, `${scope}:${row.user_id}:${row.identity}${suffix}`);
       }
     }

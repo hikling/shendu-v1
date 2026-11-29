@@ -3,15 +3,15 @@ import {normalizeReviewMetricIds,reconcileReviewMetrics} from './review-metrics.
 import {reviewQuestions,reviewDisabledFields} from './review-schema.js?v=1.0.0-finance1';
 import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showStageCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast} from './ui/shadcn.js?v=1.0.0-finance-polish3';
 import {overviewRecordAppearances,overviewVerifiedRecords,overviewRecordExcerpt,overviewLoopMetrics,overviewRecordTitle,overviewDateParts} from './overview-reel.js?v=1.0.0-audit1';
-import {DAILY_STEPS,dailyStepIssues,dailyPrompts,dailyPromptIssues,dailyPromptNeighbor,dailyPromptOwner} from './daily-flow.js?v=1.0.0-smart-ocr1';
+import {DAILY_STEPS,dailyStepIssues,dailyPrompts,dailyPromptIssues,dailyPromptNeighbor,dailyPromptOwner} from './daily-flow.js?v=1.0.0-finance-audit1';
 import {dailyCalendarModel,dailyCalendarDateLabel} from './daily-calendar.js?v=1.0.0-art1';
 import {EXTENDED_FLOW,extendedPrompts,extendedPromptNeighbor,extendedPromptIssues,extendedReviewIssues} from './extended-flow.js?v=1.0.0-audit1';
 import {verificationMinimum} from './verification-policy.js?v=1.0.0-verification2';
-import {createBrowserNavigator} from './browser-navigation.js?v=1.0.0-routes2';
+import {createBrowserNavigator} from './browser-navigation.js?v=1.0.0-code-review1';
 import {createReviewNavigator} from './review-navigation.js?v=1.0.0-finance1';
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
 import {createReviewTransition} from './review-transition.js?v=1.0.0-transition1';
-import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.0.0-smart-ocr1';
+import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.0.0-finance-audit1';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
 import {createReviewIntroPicker,reviewIntroLines,reviewIntroLayout} from './review-intros.js?v=1.0.0-intros2';
 const $ = (s, root = document) => root.querySelector(s);
@@ -92,7 +92,7 @@ function templatesForRecord(record){
 }
 function currentTemplateSnapshot(type){return{version:1,review:clone(currentReviewTemplate(type)),action:clone(currentActionTemplate())}}
 
-const state = { user:null, stage:null, theme:null, records:[], stats:{week:0,pending:0,total:0}, route:'overview', current:null, dirty:false, saving:false, navOpen:false, reauthOpen:false, calendarMonth:null, financeMonth:null, financeYear:null, dailySection:'intro', dailyPrompt:null, extendedPrompt:null, historyFilter:{q:'',type:'all',year:'all',month:'all'} };
+const state = { user:null, stage:null, theme:null, records:[], stats:{week:0,pending:0,total:0}, route:'overview', current:null, dirty:false, saving:false, reauthOpen:false, calendarMonth:null, financeMonth:null, financeYear:null, dailySection:'intro', dailyPrompt:null, extendedPrompt:null, historyFilter:{q:'',type:'all',year:'all',month:'all'} };
 const reviewNavigation=createReviewNavigator({
   source:()=>({route:state.route,scrollY:window.scrollY}),
   guard:next=>attemptNavigate(next),
@@ -133,15 +133,12 @@ const BEIJING_TIME_ZONE='Asia/Shanghai';
 function beijingDateParts(value=new Date()){const parts=new Intl.DateTimeFormat('en-US',{timeZone:BEIJING_TIME_ZONE,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(value);const result=Object.fromEntries(parts.filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return{year:Number(result.year),month:Number(result.month),day:Number(result.day),iso:`${result.year}-${result.month}-${result.day}`}}
 function today(){return beijingDateParts().iso}
 function isoDate(value){const [year,month,day]=String(value).split('-').map(Number);return new Date(Date.UTC(year,month-1,day,12))}
-function shiftIsoDate(value,days){const d=isoDate(value);d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)}
 function weekValue(value=today()){const x=isoDate(value);const day=x.getUTCDay()||7;x.setUTCDate(x.getUTCDate()+4-day);const y=new Date(Date.UTC(x.getUTCFullYear(),0,1,12));return `${x.getUTCFullYear()}-W${String(Math.ceil((((x-y)/86400000)+1)/7)).padStart(2,'0')}`}
 function defaultPeriod(type){const current=today();if(type==='weekly')return weekValue(current);if(type==='monthly')return current.slice(0,7);if(type==='yearly')return current.slice(0,4);return current}
-function shiftMonth(value,amount){const match=/^(\d{4})-(\d{2})$/.exec(String(value)),current=beijingDateParts(),base=match?new Date(Date.UTC(Number(match[1]),Number(match[2])-1,1,12)):new Date(Date.UTC(current.year,current.month-1,1,12));base.setUTCMonth(base.getUTCMonth()+Number(amount||0));return`${base.getUTCFullYear()}-${String(base.getUTCMonth()+1).padStart(2,'0')}`}
 function formatDate(v){if(!v)return'';if(/^\d{4}-W\d{2}$/.test(v))return`${v.slice(0,4)} 年第 ${Number(v.slice(6))} 周`;if(/^\d{4}$/.test(v))return`${v} 年`;const match=/^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(v);if(!match)return String(v);const d=new Date(Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]||1),12));return new Intl.DateTimeFormat('zh-CN',{timeZone:BEIJING_TIME_ZONE,year:'numeric',month:'long',day:match[3]?'numeric':undefined,weekday:match[3]?'short':undefined}).format(d)}
 function beijingTime(value){const d=new Date(value);return Number.isNaN(d.valueOf())?'':new Intl.DateTimeFormat('zh-CN',{timeZone:BEIJING_TIME_ZONE,hour:'2-digit',minute:'2-digit',hour12:false}).format(d)}
 function beijingDateTime(value){const d=new Date(value);return Number.isNaN(d.valueOf())?'':new Intl.DateTimeFormat('zh-CN',{timeZone:BEIJING_TIME_ZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(d)}
 function quoteFor(type){return reviewIntros.current(type)}
-function recordFor(type,period){return state.records.find(r=>r.type===type&&r.period===period&&!((type==='decision')&&r.id!==state.current?.id))}
 function newRecord(type,period){const data={answers:{},action:'',ifCondition:'',ifThen:'',verifyDate:'',journal:'',metrics:[],sleep:'',energy:'',risk:'',templateSnapshot:currentTemplateSnapshot(type)};return {id:null,type,period,title:'',data,status:'draft',version:0}}
 
 function renderAuth(info={}){
@@ -320,7 +317,6 @@ function dailyAnswerPreview(value){const text=String(value).trim().replace(/\s+/
 function answerItemRow(key,label,value,index,locked){return `<div class="item-row"><textarea class="control" aria-label="${esc(label)}${index?`（补充 ${index+1}）`:''}" data-answer="${key}" data-index="${index}" maxlength="6000" ${locked?'readonly':''} placeholder="先写事实，再写判断。">${esc(value)}</textarea>${index?`<button class="remove-btn" aria-label="删除这一项" type="button" data-remove-item="${key}" data-index="${index}" ${locked?'disabled':''}>×</button>`:''}</div>`}
 function answerAddButton(key,count,locked){return count<5&&!locked?`<button class="add-item" type="button" data-add-item="${key}">＋ 再补充一项</button>`:''}
 function dailyAnswerInputs(key,label,list,locked){return `<div class="question question-embedded" data-question="${key}"><div class="item-list">${list.map((value,index)=>`<details class="daily-answer" data-daily-answer ${index===list.length-1?'open':''}><summary><span class="daily-answer-number">记录 ${String(index+1).padStart(2,'0')}</span><span class="daily-answer-preview" data-answer-preview>${esc(dailyAnswerPreview(value))}</span><span class="daily-answer-toggle"><span class="answer-open-copy">收起</span><span class="answer-closed-copy">${locked?'查看':'修改'}</span><i aria-hidden="true"></i></span></summary>${answerItemRow(key,label,value,index,locked)}</details>`).join('')}</div>${answerAddButton(key,list.length,locked)}</div>`}
-function itemInputs(key,label,required,values=[''],locked=false,accessibleLabel=''){const list=(Array.isArray(values)&&values.length?values:['']).slice(0,5),head=label?`<div class="question-label"><span>${esc(label)}</span></div>`:'';if(state.current?.type==='daily'&&['today','cause'].includes(key))return dailyAnswerInputs(key,accessibleLabel||label||key,list,locked);return `<div class="question ${label?'':'question-embedded'}" data-question="${key}">${head}<div class="item-list">${list.map((v,i)=>answerItemRow(key,accessibleLabel||label||key,v,i,locked)).join('')}</div>${answerAddButton(key,list.length,locked)}</div>`}
 function gaugePresentation(kind,value,target,max){
   // Native number can keep an invalid editing buffer ("-", "1e+") while its value is empty.
   const raw=String(value??'').trim(),hasValue=raw!==''&&Number.isFinite(Number(raw)),n=hasValue?Number(raw):0,pct=Math.min(max,Math.max(0,n))/max*100,delta=n-Number(target),unit=kind==='sleep'?'小时':'分',inputCh=hasValue?Array.from(raw).reduce((width,character)=>width+(character==='.'?.5:1),.12):4.12;
@@ -1411,14 +1407,13 @@ function bindCommon(){
 function navigate(route){
  if(TYPES[route])return enterReview(route,defaultPeriod(route),route==='decision');
  browserNavigation.commit({route});
- reviewNavigation.clear();state.route=route;state.navOpen=false;
+ reviewNavigation.clear();state.route=route;
  document.title=`${({overview:'概览',history:'历史复盘',actions:currentActionTemplate().pageTitle,finance:'财务收支','finance-annual':'年度开销',backup:'数据备份',users:'账户管理',settings:'设置',calendar:'阶段与日历','stage-settings':'阶段与内容设置',guide:'使用指南',activity:'使用日志'}[route]||'慎独')} · 慎独`;
  const render={overview:renderOverview,history:renderHistory,actions:renderActions,finance:renderFinance,'finance-annual':renderFinanceAnnual,backup:renderBackup,users:renderUsers,settings:renderSettings,calendar:renderCalendar,'stage-settings':renderStageSettings,guide:renderGuide,activity:renderActivity}[route];
  if(render){const result=render();if(['settings','calendar','stage-settings','guide','activity','finance','finance-annual'].includes(route)){const heading=$('main h1');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}window.scrollTo({top:0,behavior:'instant'})}return result}
  renderReview('daily');
 }
 
-async function refreshStats(){state.stats=await request('/api/stats')}
 async function refreshData(isCurrent=()=>true){const account=state.user,current=()=>state.user===account&&isCurrent();const [me,rec,stats]=await Promise.all([request('/api/me',{},current),request('/api/records',{},current),request('/api/stats',{},current)]);if(!current())return false;state.user=me.user;state.stage=me.stage;state.theme=me.theme;state.records=rec.records;state.stats=stats;applyTheme(state.theme);return true}
 async function boot(user){browserNavigation.suspend();const owner=Symbol('boot');state.bootOwner=owner;const current=()=>state.bootOwner===owner&&state.user?.id===user.id;cancelDailyTypewriter();setDailyImmersive(false);state.user=user;renderMarkup($('#app'),`<main class="connection-screen"><section class="connection-card" role="status"><div class="connection-brand"><span class="seal header-seal" aria-hidden="true">慎</span><span class="brand-cn header-wordmark">慎獨</span></div><div class="connection-art" aria-hidden="true"><img src="/assets/records/daily-01-morning-window.webp" alt="" width="640" height="640" draggable="false"></div><h1>正在翻开你的记录</h1><p>正在读取复盘与阶段资料。</p><div class="connection-loading" aria-hidden="true"><span></span><span></span><span></span></div></section></main>`);try{if(!await refreshData(current)||!current())return;state.dirty=false;browserNavigation.start()}catch(e){if(!current())return;if(e.status===401)return init();renderMarkup($('#app'),`<main class="connection-screen"><section class="connection-card"><div class="connection-brand"><span class="seal header-seal" aria-hidden="true">慎</span><span class="brand-cn header-wordmark">慎獨</span></div><div class="connection-art" aria-hidden="true"><img src="/assets/records/daily-28-night-lamp.webp" alt="" width="640" height="640" draggable="false"></div><h1>暂时无法打开复盘室</h1><p>${esc(e.message)}</p><button class="btn btn-primary" id="retry">重试</button></section></main>`);$('#retry').addEventListener('click',()=>boot(user))}}
 async function init(){cancelDailyTypewriter();setDailyImmersive(false);try{const info=await request('/api/auth/state');if(info.user)await boot(info.user);else renderAuth(info)}catch(e){renderMarkup($('#app'),`<main class="connection-screen"><section class="connection-card"><div class="connection-brand"><span class="seal header-seal" aria-hidden="true">慎</span><span class="brand-cn header-wordmark">慎獨</span></div><div class="connection-art" aria-hidden="true"><img src="/assets/records/daily-01-morning-window.webp" alt="" width="640" height="640" draggable="false"></div><h1>服务器连接失败</h1><p>请确认服务已经启动，然后再试一次。</p><button class="btn btn-primary" id="reconnect">重新连接</button></section></main>`);$('#reconnect').addEventListener('click',()=>location.reload())}}

@@ -216,8 +216,12 @@ export function suggestFinanceCategory(purpose,categories=DEFAULT_FINANCE_CATEGO
 
 // Preview only: an unrecognized purpose becomes a category on confirmed entry.
 export function financeCategoryLabel(purpose,categories=DEFAULT_FINANCE_CATEGORIES,kind='expense'){
-  const categoryId=suggestFinanceCategory(purpose,categories,String(purpose??'').trim()?'expense':kind);
-  return categoryId==='uncategorized'?(String(purpose??'').trim().slice(0,160)||'待填写用途'):categories.find(category=>category.id===categoryId)?.name||String(purpose??'').trim().slice(0,160);
+  const label=String(purpose??'').trim().slice(0,160).trim();
+  const categoryId=suggestFinanceCategory(label,categories,label?'expense':kind);
+  const category=categories.find(item=>item.id===categoryId);
+  if(categoryId!=='uncategorized')return category?.name||label;
+  if(categories.some(item=>item.name===label&&item.active===false))return category?.name||'待分类';
+  return label||'待填写用途';
 }
 
 const normalizeReceiptText=value=>String(value??'').slice(0,50_000).normalize('NFKC')

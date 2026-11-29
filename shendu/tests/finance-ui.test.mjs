@@ -725,6 +725,33 @@ test('daily card progress bars reflect share of the monthly total rather than ma
   assert.match($('.finance-day-card-share',c10).textContent,/占本月收入.*75\.0%/);
 });
 
+test('a mixed day shows spending category chips regardless of the entry order',async()=>{
+  const expense={id:'expense',date:'2026-11-15',kind:'expense',expression:'8',amountCents:800,purpose:'午饭',categoryId:'food',receiptIds:[],version:1};
+  const income={...expense,id:'income',kind:'income',expression:'100',amountCents:10000,purpose:'工资',categoryId:'salary'};
+  for(const initialEntries of [[income,expense],[expense,income]]){
+    const f=fixture({initialEntries});await flush();
+    const dayCard=$('[data-finance-day-card="2026-11-15"]',f.root);
+    assert.equal($('.finance-day-card-cats',dayCard).textContent,'餐饮');
+    assert.match($('.finance-day-card-sub',dayCard).textContent,/收入/);
+  }
+});
+
+test('a day split across pages labels loaded figures as a subtotal until the next page arrives',async()=>{
+  const date='2026-11-15',first={id:'first-page',date,kind:'expense',expression:'8',amountCents:800,purpose:'午饭',categoryId:'food',receiptIds:[],version:1};
+  const second={...first,id:'next-page',expression:'5',amountCents:500};
+  const full={categories:DEFAULT_FINANCE_CATEGORIES,summary:{expenseCents:1300,netExpenseCents:1300,count:2},trend:[]};
+  const f=fixture({handler:path=>path.startsWith('/api/finance?month=')?(path.includes('cursor=')?{...full,entries:[second],nextCursor:null,partialDate:null}:{...full,entries:[first],nextCursor:first.id,partialDate:date}):undefined});await flush();
+  const card=()=> $('[data-finance-day-card="2026-11-15"]',f.root);
+  assert.match($('.finance-day-card-count',card()).textContent,/已加载 1 笔/);
+  assert.match($('.finance-day-card-amount',card()).textContent,/已加载小计.*¥8\.00/);
+  card().click();
+  assert.match($('.finance-day-detail-strip',f.root).textContent,/已加载净支出.*¥8\.00/);
+  $('[data-finance-more]',f.root).click();await flush();
+  assert.equal($('.finance-day-card-count',card()).textContent,'2 笔');
+  assert.match($('.finance-day-card-amount',card()).textContent,/当日花销.*¥13\.00/);
+  assert.match($('.finance-day-detail-strip',f.root).textContent,/当日净支出.*¥13\.00/);
+});
+
 test('dedicated annual page displays yearly summary, pie, 12-month rhythm, expandable monthly ledger cards, and navigation hooks',async()=>{
   const entries2026=[
     {id:'y-1',date:'2026-11-15',kind:'expense',expression:'180',amountCents:18000,purpose:'聚餐',categoryId:'food',receiptIds:[],version:1},

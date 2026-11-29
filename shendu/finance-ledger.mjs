@@ -2,6 +2,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {DEFAULT_FINANCE_CATEGORIES,FINANCE_KINDS,parseMoneyExpression,suggestFinanceCategory} from './public/finance-domain.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const validId=value=>typeof value==='string'&&UUID.test(value);
 const MAX_AMOUNT=99_999_999_999,MAX_ENTRIES=50000,MAX_CATEGORIES=MAX_ENTRIES+DEFAULT_FINANCE_CATEGORIES.length,MAX_FINANCE_BYTES=32*1024*1024;
 const problem=(message,code='finance_invalid',status=400)=>Object.assign(new Error(message),{status,code});
 const plain=value=>Boolean(value)&&typeof value==='object'&&!Array.isArray(value);
@@ -49,9 +50,10 @@ export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,re
   const automaticCategory=(purpose,list,kind,fallbackId=randomUUID())=>{
     const suggested=suggestFinanceCategory(purpose,list,purpose?'expense':kind);
     if(suggested!=='uncategorized'||!purpose)return list.find(item=>item.id===suggested);
-    const named=list.find(item=>item.name===purpose&&item.active!==false);
-    if(named)return named;
-    return {id:fallbackId,name:purpose.trim().slice(0,160),keywords:[],active:true};
+    const name=purpose.trim();
+    const named=list.find(item=>item.name===name);
+    if(named)return named.active===false?list.find(item=>item.id==='uncategorized'):named;
+    return {id:fallbackId,name,keywords:[],active:true};
   };
   const entryData=(value,userId,{allowArchived=false,providedCategories=null,categoryMap=null,allowAutomatic=false}={})=>{
     if(!plain(value)||!validDate(value.date)||!Object.hasOwn(FINANCE_KINDS,value.kind)||typeof value.expression!=='string'||value.expression.length>200)throw problem('请填写有效日期、收支类型和金额');
@@ -170,16 +172,18 @@ export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,re
       }
       if(cursor){const anchor=matching.findIndex(item=>item.id===cursor);if(anchor<0)throw problem('账目分页已变化，请重新加载','finance_cursor_not_found',404);matching=matching.slice(anchor+1)}
       const entries=matching.slice(0,50),trendMap=new Map(),totals=new Map(),expenseTotals=new Map();
+      const nextEntry=matching[entries.length],lastEntry=entries.at(-1);
+      const partialDate=nextEntry&&nextEntry.date===lastEntry?.date?nextEntry.date:null;
       for(const item of active){
         const point=trendMap.get(item.date)||{date:item.date,expenseCents:0,incomeCents:0,spendingCents:0};
         if(item.kind==='expense'){point.expenseCents+=item.amountCents;point.spendingCents+=item.amountCents;expenseTotals.set(item.categoryId,(expenseTotals.get(item.categoryId)||0)+item.amountCents)}if(item.kind==='refund')point.expenseCents-=item.amountCents;if(item.kind==='income')point.incomeCents+=item.amountCents;
         trendMap.set(item.date,point);
         if(item.kind==='expense'||item.kind==='refund')totals.set(item.categoryId,(totals.get(item.categoryId)||0)+(item.kind==='refund'?-1:1)*item.amountCents);
       }
-      json(res,200,{entries,categories:list,summary:summaryOf(active),expenseCategoryTotals:[...expenseTotals].map(([categoryId,cents])=>({categoryId,name:categoryNames.get(categoryId)||'待分类',cents})).sort((a,b)=>b.cents-a.cents||a.categoryId.localeCompare(b.categoryId)),trend:[...trendMap.values()].sort((a,b)=>a.date.localeCompare(b.date)),categoryTotals:[...totals].map(([categoryId,cents])=>({categoryId,name:categoryNames.get(categoryId)||'待分类',cents})).sort((a,b)=>b.cents-a.cents),nextCursor:matching.length>50?entries.at(-1).id:null,...(monthSummaries?{monthSummaries}:{}),...(date?{day:dayState(user.id,date,active)}:{})});return true;
+      json(res,200,{entries,categories:list,summary:summaryOf(active),expenseCategoryTotals:[...expenseTotals].map(([categoryId,cents])=>({categoryId,name:categoryNames.get(categoryId)||'待分类',cents})).sort((a,b)=>b.cents-a.cents||a.categoryId.localeCompare(b.categoryId)),trend:[...trendMap.values()].sort((a,b)=>a.date.localeCompare(b.date)),categoryTotals:[...totals].map(([categoryId,cents])=>({categoryId,name:categoryNames.get(categoryId)||'待分类',cents})).sort((a,b)=>b.cents-a.cents),nextCursor:nextEntry?lastEntry.id:null,partialDate,...(monthSummaries?{monthSummaries}:{}),...(date?{day:dayState(user.id,date,active)}:{})});return true;
     }
     if(path==='/api/finance/entries'&&method==='POST'){
-      const body=await readJson(req);if(!UUID.test(String(body.id||'')))throw problem('账目编号无效');
+      const body=await readJson(req);if(!validId(body.id))throw problem('账目编号无效');
       const existing=find(user.id,body.id),value=entryData(body,user.id,{allowArchived:Boolean(existing),allowAutomatic:true}),hash=digest(value);
       if(existing){
         const entry=decodeEntry(existing);
@@ -206,13 +210,14 @@ export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,re
     }
     if(path==='/api/finance/categories'&&method==='POST'||/^\/api\/finance\/categories\/[^/]+$/.test(path)&&method==='PUT'){
       const body=await readJson(req),id=method==='POST'?body.id:path.split('/').at(-1),list=categories(user.id),previous=list.find(item=>item.id===id);
-      if(method==='POST'&&(!UUID.test(String(id||''))||previous))throw problem('分类编号无效或已存在');
+      if(method==='POST'&&(!validId(id)||previous))throw problem('分类编号无效或已存在');
       if(method==='PUT'&&!previous)throw problem('分类不存在','finance_category_not_found',404);
       if(previous){if(!Number.isSafeInteger(body.version)||body.version<0)throw problem('分类版本无效','finance_version_invalid');if(body.version!==previous.version)throw problem('分类已更新，请刷新后再试','version_conflict',409)}
       if(method==='POST'&&list.length>=MAX_CATEGORIES)throw problem('分类数量已达到上限','finance_category_limit',413);
       const name=text(body.name,30),keywords=Array.isArray(body.keywords)?[...new Set(body.keywords.map(value=>text(value,30)).filter(Boolean))].slice(0,30):[];
-      if(!name||list.some(item=>item.id!==id&&item.name===name))throw problem('分类名称不能为空或重复');
-      const value={name,keywords,active:body.active!==false};if(id==='uncategorized'&&!value.active)throw problem('待分类不能停用');
+      const active=body.active!==false;
+      if(!name||list.some(item=>item.id!==id&&item.name===name&&(name!==previous?.name||active&&item.active)))throw problem('分类名称不能为空或重复');
+      const value={name,keywords,active};if(id==='uncategorized'&&!value.active)throw problem('待分类不能停用');
       const time=now(),revision=(previous?.version||0)+1,encryptedCategory=encryptData(value,dataScope('finance-category',user.id,id));
       const existingCategoryBytes=db.prepare('SELECT COALESCE(length(CAST(data AS BLOB)),0) AS n FROM finance_categories WHERE user_id=? AND id=?').get(user.id,id)?.n||0;
       if(storedFinanceBytes(user.id)-existingCategoryBytes+Buffer.byteLength(encryptedCategory)>MAX_FINANCE_BYTES)throw problem('账目内容超过账户存储上限','finance_storage_limit',413);
@@ -223,7 +228,13 @@ export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,re
       const body=await readJson(req);if(!validDate(body.date)||!['zero','unrecorded'].includes(body.state))throw problem('请提供有效日期和记录状态');
       const entries=db.prepare('SELECT * FROM finance_entries WHERE user_id=? AND date=? AND deleted_at IS NULL').all(user.id,body.date).map(decodeEntry);
       if(body.state==='zero'&&entries.some(item=>['expense','refund'].includes(item.kind)))throw problem('这一天已有花销账目，不能标为零支出','finance_zero_conflict',409);
-      transact(user.id,'finance_day_updated',body.date,()=>db.prepare('INSERT INTO finance_days(user_id,date,data,version,updated_at) VALUES(?,?,?,1,?) ON CONFLICT(user_id,date) DO UPDATE SET data=excluded.data,version=finance_days.version+1,updated_at=excluded.updated_at').run(user.id,body.date,encryptData({state:body.state},dataScope('finance-day',user.id,body.date)),now()));
+      transact(user.id,'finance_day_updated',body.date,()=>{
+        const previous=db.prepare('SELECT length(CAST(data AS BLOB)) AS bytes FROM finance_days WHERE user_id=? AND date=?').get(user.id,body.date);
+        if(!previous&&db.prepare('SELECT COUNT(*) AS n FROM finance_days WHERE user_id=?').get(user.id).n>=MAX_ENTRIES)throw problem('花销日期记录已达到上限','finance_day_limit',413);
+        const data=encryptData({state:body.state},dataScope('finance-day',user.id,body.date));
+        if(storedFinanceBytes(user.id)-(previous?.bytes||0)+Buffer.byteLength(data)>MAX_FINANCE_BYTES)throw problem('账目内容超过账户存储上限','finance_storage_limit',413);
+        db.prepare('INSERT INTO finance_days(user_id,date,data,version,updated_at) VALUES(?,?,?,1,?) ON CONFLICT(user_id,date) DO UPDATE SET data=excluded.data,version=finance_days.version+1,updated_at=excluded.updated_at').run(user.id,body.date,data,now());
+      });
       json(res,200,{day:dayState(user.id,body.date,entries)});return true;
     }
     return false;
@@ -237,16 +248,19 @@ export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,re
     const categoryMap=new Map(DEFAULT_FINANCE_CATEGORIES.map(item=>[item.id,{...item,active:true}]));
     const clean={version:1,entries:[],categories:[],days:[]};
     for(const item of value.categories){
-      if(!plain(item)||(!UUID.test(String(item.id||''))&&!baseIds.has(item.id))||categoryIds.has(item.id)||!version(item.version)||!stamp(item.createdAt)||!stamp(item.updatedAt)||typeof item.name!=='string'||!item.name.trim()||item.name.length>160||!Array.isArray(item.keywords)||item.keywords.length>30||item.keywords.some(key=>typeof key!=='string'||!key.trim()||key.length>30)||typeof item.active!=='boolean')throw problem('备份中的财务分类无效','finance_backup_invalid');
+      if(!plain(item)||(!validId(item.id)&&!baseIds.has(item.id))||categoryIds.has(item.id)||!version(item.version)||!stamp(item.createdAt)||!stamp(item.updatedAt)||typeof item.name!=='string'||!item.name.trim()||item.name.length>160||!Array.isArray(item.keywords)||item.keywords.length>30||item.keywords.some(key=>typeof key!=='string'||!key.trim()||key.length>30)||typeof item.active!=='boolean')throw problem('备份中的财务分类无效','finance_backup_invalid');
       categoryIds.add(item.id);const normalized={id:item.id,name:item.name,keywords:[...new Set(item.keywords)],active:item.active,version:item.version,createdAt:stamp(item.createdAt),updatedAt:stamp(item.updatedAt)};
       if(normalized.id==='uncategorized'&&!normalized.active)throw problem('备份中的待分类无效','finance_backup_invalid');
       clean.categories.push(normalized);categoryMap.set(normalized.id,normalized);
     }
     const list=[...categoryMap.values()];
-    if(new Set(list.map(item=>item.name)).size!==list.length)throw problem('备份中存在重复财务分类','finance_backup_invalid');
+    // Earlier releases could recreate an archived category under a new ID. Keep those
+    // historic references intact while still requiring each active name to be unique.
+    const activeNames=list.filter(item=>item.active).map(item=>item.name);
+    if(new Set(activeNames).size!==activeNames.length)throw problem('备份中存在重复的启用财务分类','finance_backup_invalid');
     const entryById=new Map(),refundTotals=new Map();
     for(const item of value.entries){
-      if(!plain(item)||!UUID.test(String(item.id||''))||ids.has(item.id)||!version(item.version)||!stamp(item.createdAt)||!stamp(item.updatedAt)||(item.deletedAt!==null&&!stamp(item.deletedAt))||typeof item.createHash!=='string'||!/^[0-9a-f]{64}$/.test(item.createHash))throw problem('备份中的账目无效','finance_backup_invalid');
+      if(!plain(item)||!validId(item.id)||ids.has(item.id)||!version(item.version)||!stamp(item.createdAt)||!stamp(item.updatedAt)||(item.deletedAt!==null&&!stamp(item.deletedAt))||typeof item.createHash!=='string'||!/^[0-9a-f]{64}$/.test(item.createHash))throw problem('备份中的账目无效','finance_backup_invalid');
       const data=entryData(item,null,{allowArchived:true,providedCategories:list,categoryMap});if(item.amountCents!==data.amountCents)throw problem('备份中的账目金额不一致','finance_backup_invalid');
       const normalized={id:item.id,...data,version:item.version,createdAt:stamp(item.createdAt),updatedAt:stamp(item.updatedAt),deletedAt:item.deletedAt?stamp(item.deletedAt):null,createHash:item.createHash};
       ids.add(item.id);clean.entries.push(normalized);entryById.set(normalized.id,normalized);

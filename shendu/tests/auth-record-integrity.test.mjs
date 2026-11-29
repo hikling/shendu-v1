@@ -95,6 +95,22 @@ test('duplicate period creates return a conflict without changing drafts, submit
   const memberRecord=await create('daily',memberCookie);assert.notEqual(memberRecord.id,db.prepare("SELECT id FROM records WHERE user_id=? AND type='daily'").get(ownerId).id,'the period constraint is per account');
 });
 
+test('draft saves require an integer version and an object containing the content',async()=>{
+  const record=await create(),before=row(record.id),events=activities();
+  const invalidWrites=[
+    {body:{...record,version:String(record.version)},code:'invalid_record_version'},
+    {body:{...record,data:[]},code:'invalid_record_data'},
+    {body:{...record,data:undefined},code:'invalid_record_data'},
+  ];
+  for(const {body,code} of invalidWrites){
+    const result=await api('/api/records',{method:'PUT',body});
+    assert.equal(result.status,400,result.text);assert.equal(result.value.error,code);
+    assert.deepEqual(row(record.id),before);assert.deepEqual(activities(),events);
+  }
+  assert.equal((await api(`/api/records/${record.id}`)).status,200);
+  assert.equal((await api(`/api/records/${record.id}/unknown`)).status,404);
+});
+
 test('locked and foreign records retain their existing denial semantics without mutations',async()=>{
   const record=await create();
   for(const status of ['completed','verified']){
@@ -136,6 +152,26 @@ test('account-update atomicity preserves the established administrator boundarie
     const before=userRow(id),beforeSessions=sessions(id),result=await api(`/api/admin/users/${id}`,{method:'PATCH',auth,body:{status:'disabled',role:'member'}});
     assert.equal(result.status,403,result.text);assert.deepEqual(userRow(id),before);assert.deepEqual(sessions(id),beforeSessions);
   }
+});
+
+test('invalid account fields leave all requested fields and existing sessions unchanged',async()=>{
+  const target=await account(),before=userRow(target.id),beforeSessions=sessions(target.id);
+  for(const body of [{status:'disabled',role:'unknown'},{role:'admin',status:'unknown'},{status:'disabled',password:null}]){
+    const result=await api(`/api/admin/users/${target.id}`,{method:'PATCH',body});
+    assert.equal(result.status,400,result.text);
+    assert.deepEqual(userRow(target.id),before);assert.deepEqual(sessions(target.id),beforeSessions);
+  }
+  assert.equal((await api('/api/me',{auth:target.cookie})).status,200);
+});
+
+test('public registration changes only when given a boolean',async()=>{
+  const update=open=>api('/api/admin/registration',{method:'PUT',body:{open}});
+  const current=()=>db.prepare("SELECT value FROM schema_meta WHERE key='public_registration'").get().value;
+  assert.equal((await update(false)).status,200);assert.equal(current(),'false');
+  assert.equal((await update('false')).status,400);assert.equal(current(),'false');
+  assert.equal((await update(true)).status,200);assert.equal(current(),'true');
+  assert.equal((await update(undefined)).status,400);assert.equal(current(),'true');
+  assert.equal((await update(false)).status,200);assert.equal(current(),'false');
 });
 
 const completionData=type=>({answers:{},action:'已核对的原定行动',ifCondition:'如果遇到阻碍',ifThen:'那么调整方法',verifyDate:verificationMinimum(type,today),templateSnapshot:{review:{questions:[],financeEnabled:false},action:{}}});

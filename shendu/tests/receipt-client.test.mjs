@@ -283,11 +283,47 @@ test('cancel terminates the OCR worker, releases batch ownership, and blocks sta
   }finally{b.restore()}
 });
 
-test('canceled initialization cannot spawn a second worker and terminates its eventual stale handle',async()=>{
-  let finish,start;const started=new Promise(resolve=>{start=resolve});const b=await browser({createWorker:instance=>{start();return new Promise(resolve=>{finish=()=>resolve(instance)})}});try{
+test('a new batch can recognize after canceled initialization without overlapping workers',async()=>{
+  let finish,start,initializations=0;const started=new Promise(resolve=>{start=resolve});
+  const b=await browser({createWorker:instance=>{if(++initializations>1){assert.equal(b.workers[0].terminated,true);return instance}start();return new Promise(resolve=>{finish=()=>resolve(instance)})},recognize:async()=>({data:{text:'支付金额 ¥18.00'}})});try{
     const aborter=new AbortController(),first=b.client.processReceiptFiles([screenshot()],{signal:aborter.signal,upload:false});await started;aborter.abort();await assert.rejects(first,{name:'AbortError'});
     const secondAborter=new AbortController(),second=b.client.processReceiptFiles([screenshot()],{signal:secondAborter.signal,upload:false});while(b.canvases.length<4||b.canvases.at(-1).width!==1)await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));assert.equal(b.workers.length,1);
-    finish();const result=await second;assert.equal(b.workers[0].terminated,true);assert.match(result.warnings.join(' '),/手动补充/);assert.equal(result.candidates[0].expression,'');
+    finish();const result=await second;assert.equal(b.workers.length,2);assert.equal(b.workers[0].terminated,true);assert.equal(result.candidates[0].expression,'18.00');
+  }finally{b.restore()}
+});
+
+test('initialization errors release OCR when the library never rejects its worker promise',async()=>{
+  let attempts=0;
+  const b=await browser({createWorker:instance=>{
+    if(++attempts!==1)return instance;
+    instance.args[2].errorHandler('language data unavailable');
+    return new Promise(()=>{});
+  },recognize:async()=>({data:{text:'支付金额 ¥18.00'}})});
+  try{
+    const failed=await b.client.processReceiptFiles([screenshot()],{upload:false});
+    assert.equal(failed.candidates[0].expression,'');
+    assert.match(failed.warnings.join(' '),/手动补充/);
+    const retried=await b.client.processReceiptFiles([screenshot()],{upload:false});
+    assert.equal(retried.candidates[0].expression,'18.00');
+  }finally{b.restore()}
+});
+
+test('timed-out worker initialization releases retries and terminates any late worker',async context=>{
+  context.mock.timers.enable({apis:['setTimeout']});
+  let attempts=0,finish,start;
+  const started=new Promise(resolve=>{start=resolve});
+  const b=await browser({createWorker:instance=>{
+    if(++attempts!==1)return instance;
+    start();return new Promise(resolve=>{finish=()=>resolve(instance)});
+  },recognize:async()=>({data:{text:'支付金额 ¥18.00'}})});
+  try{
+    const first=b.client.processReceiptFiles([screenshot()],{upload:false});
+    await started;context.mock.timers.tick(90000);
+    assert.equal((await first).candidates[0].expression,'');
+    assert.equal((await b.client.processReceiptFiles([screenshot()],{upload:false})).candidates[0].expression,'18.00');
+    finish();await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(b.workers[0].terminated,true);
+    assert.notEqual(b.workers[1].terminated,true);
   }finally{b.restore()}
 });
 

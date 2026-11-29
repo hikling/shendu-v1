@@ -95,7 +95,15 @@ case "$*" in
   'compose config'*) [ "${MOCK_CONFIG_FAIL:-0}" != 1 ] ;;
   'compose build'*) [ "${MOCK_BUILD_FAIL:-0}" != 1 ] ;;
   'compose pull'*) [ "${MOCK_PULL_FAIL:-0}" != 1 ] ;;
+  'compose up -d --force-recreate --no-deps caddy') : > "$MOCK_CASE/caddy-recreated" ;;
   'compose up'*) [ "${MOCK_HEALTH_FAIL:-0}" != 1 ] ;;
+  'compose exec -T caddy cat /etc/caddy/Caddyfile')
+    if [ "${MOCK_STALE_CADDY_FILE:-0}" = 1 ] && [ ! -f "$MOCK_CASE/caddy-recreated" ]; then
+      printf 'previous config\n'
+    else
+      cat "$MOCK_FIXTURE/shendu/Caddyfile"
+    fi
+    ;;
   'compose exec'*) [ "${MOCK_SMOKE_FAIL:-0}" != 1 ] ;;
   *) exit 0 ;;
 esac
@@ -162,7 +170,20 @@ case " $* " in
   *' symbolic-ref '*) printf '%s\n' "${MOCK_BRANCH:-main}" ;;
   *' diff '*) [ "${MOCK_DIRTY:-0}" != 1 ] ;;
   *' rev-parse HEAD:shendu '*) printf '0123456789abcdef0123456789abcdef01234567\n' ;;
-  *' rev-parse '*) printf 'mock-sha\n' ;;
+  *' FETCH_HEAD^{commit} '*) printf '%s\n' "${MOCK_REMOTE_SHA:-mock-sha}" ;;
+  *' rev-parse '*)
+    if [ -f "$MOCK_CASE/git-merged" ]; then printf '%s\n' "${MOCK_REMOTE_SHA:-mock-sha}"
+    else printf 'mock-sha\n'; fi
+    ;;
+  *' merge-base --is-ancestor '*) [ "${MOCK_NOT_ANCESTOR:-0}" != 1 ] ;;
+  *' merge --ff-only '*)
+    [ "${MOCK_MERGE_FAIL:-0}" != 1 ] || exit 1
+    : > "$MOCK_CASE/git-merged"
+    ;;
+  *' reset --keep '*)
+    [ "${MOCK_RESET_FAIL:-0}" != 1 ] || exit 1
+    rm -f "$MOCK_CASE/git-merged"
+    ;;
   *) exit 0 ;;
 esac
 MOCK
@@ -193,6 +214,7 @@ new_case() {
   unset MOCK_UID MOCK_OS MOCK_OS_VERSION MOCK_APT_FAIL MOCK_COMPOSE_BAD MOCK_DAEMON_STOPPED MOCK_CONFIG_FAIL MOCK_BUILD_FAIL MOCK_PULL_FAIL MOCK_HEALTH_FAIL MOCK_SMOKE_FAIL MOCK_OPENSSL_FAIL MOCK_DOWNLOAD_FAIL MOCK_CLONE_FAIL MOCK_ORIGIN MOCK_BRANCH MOCK_DIRTY MOCK_PASSWORD_RACE MOCK_SNAPSHOT_FAIL MOCK_SNAPSHOT_EXEC_FAIL MOCK_INSTALL_PARTIAL_FAIL SHENDU_SNAPSHOT_PASSWORD SHENDU_SNAPSHOT_PASSWORD_FILE
   unset MOCK_IMAGE_CACHED MOCK_IMAGE_LOAD_FAIL MOCK_CHECKSUM_BAD MOCK_IMAGE_BYTES_BAD MOCK_IMAGE_META_BAD MOCK_PLATFORM SHENDU_BUILD_FROM_SOURCE SHENDU_UPDATE_GIT_ONLY MOCK_CONTAINER_STATE MOCK_CONTAINER_RUNNING
   unset SHENDU_BACKUP_BEFORE_UPDATE
+  unset MOCK_REMOTE_SHA MOCK_NOT_ANCESTOR MOCK_MERGE_FAIL MOCK_RESET_FAIL MOCK_STALE_CADDY_FILE
   # Redirect only system package-source paths in the copied scripts; OS detection
   # is supplied by the fake cat command. All actual installer logic stays intact.
   sed "s|/etc/apt/|$MOCK_CASE/etc/apt/|g" "$repo_dir/install.sh" > "$MOCK_CASE/install.sh"
@@ -790,6 +812,53 @@ assert_not_logged 'compose build'
 cmp "$app_dir/.env" "$MOCK_CASE/env-before" || fail 'update changed .env'
 cmp "$app_dir/data/backup-master.key" "$MOCK_CASE/key-before" || fail 'update changed key'
 pass 'full update snapshots first, loads a prebuilt image, checks health/UI and retains config/key'
+
+new_case
+mkdir -p "$MOCK_FIXTURE/.git"
+existing_env
+MOCK_NOT_ANCESTOR=1; export MOCK_NOT_ANCESTOR
+if run_full_update; then fail 'server-only commits accepted'; fi
+assert_logged 'merge-base --is-ancestor mock-sha mock-sha'
+assert_not_logged 'merge --ff-only'
+assert_not_logged 'compose up'
+pass 'update stops when the checkout has commits missing from the fetched main'
+
+new_case
+mkdir -p "$MOCK_FIXTURE/.git"
+existing_env
+MOCK_MERGE_FAIL=1; export MOCK_MERGE_FAIL
+if run_full_update; then fail 'checkout collision accepted'; fi
+assert_logged 'merge --ff-only --no-overwrite-ignore mock-sha'
+assert_not_logged 'compose up'
+pass 'update protects local ignored files when merging new paths'
+
+new_case
+mkdir -p "$MOCK_FIXTURE/.git"
+existing_env
+MOCK_STALE_CADDY_FILE=1; export MOCK_STALE_CADDY_FILE
+run_full_update || fail 'retry with stale Caddy mount failed'
+assert_logged 'compose up -d --force-recreate --no-deps caddy'
+pass 'update retries refresh a stale Caddy mount on the same Git commit'
+
+for reset_failed in 0 1; do
+  new_case
+  mkdir -p "$MOCK_FIXTURE/.git"
+  existing_env
+  MOCK_REMOTE_SHA=new-sha MOCK_PULL_FAIL=1 MOCK_RESET_FAIL="$reset_failed"
+  export MOCK_REMOTE_SHA MOCK_PULL_FAIL MOCK_RESET_FAIL
+  if run_full_update; then fail 'update proceeded despite failed preflight'; fi
+  assert_logged 'reset --keep mock-sha'
+  assert_not_logged 'reset --hard'
+  assert_not_logged 'compose up'
+  if [ "$reset_failed" = 1 ]; then
+    grep -F '未能恢复原代码版本' "$output" >/dev/null || fail 'rollback failure was hidden'
+    [ -f "$MOCK_CASE/git-merged" ] || fail 'failed rollback unexpectedly moved checkout'
+  else
+    grep -F '已恢复原代码版本' "$output" >/dev/null || fail 'rollback success missing'
+    [ ! -f "$MOCK_CASE/git-merged" ] || fail 'rollback did not move checkout'
+  fi
+done
+pass 'preflight rollback preserves local changes and reports whether it succeeded'
 
 new_case
 mkdir -p "$MOCK_FIXTURE/.git" "$app_dir/data"

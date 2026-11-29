@@ -138,8 +138,10 @@ esac
 old_full_commit="$(git_in_repo rev-parse HEAD)"
 old_commit="$(git_in_repo rev-parse --short HEAD)"
 echo "[3/7] 拉取 GitHub main 分支……"
-git_in_repo fetch --prune origin main
-git_in_repo merge --ff-only origin/main
+git_in_repo fetch --prune origin main || fail '无法拉取 GitHub main 分支。'
+remote_commit="$(git_in_repo rev-parse --verify 'FETCH_HEAD^{commit}')" || fail '无法确认 GitHub main 分支的提交。'
+git_in_repo merge-base --is-ancestor "$old_full_commit" "$remote_commit" || fail '服务器的 main 包含 GitHub main 上没有的提交，已停止更新。'
+git_in_repo merge --ff-only --no-overwrite-ignore "$remote_commit" || fail '无法安全合并新版代码，请检查服务器上的本地文件是否与新版路径冲突。'
 new_full_commit="$(git_in_repo rev-parse HEAD)"
 new_commit="$(git_in_repo rev-parse --short HEAD)"
 caddyfile_changed=0
@@ -147,10 +149,18 @@ if [ "$old_full_commit" != "$new_full_commit" ] && ! git_in_repo diff --quiet "$
   caddyfile_changed=1
 fi
 
-rollback_git_checkout() {
-  if [ "$old_full_commit" != "$new_full_commit" ]; then
-    git_in_repo reset --hard "$old_full_commit" >/dev/null 2>&1 || true
+fail_before_restart() {
+  reason="$1"
+  if [ "$old_full_commit" = "$new_full_commit" ]; then
+    fail "$reason。本次未重建容器。"
   fi
+  if [ "$(git_in_repo rev-parse HEAD)" = "$new_full_commit" ] &&
+     [ "$(git_in_repo symbolic-ref --quiet --short HEAD)" = main ] &&
+     git_in_repo diff --quiet HEAD -- &&
+     git_in_repo reset --keep "$old_full_commit" >/dev/null; then
+    fail "$reason，已恢复原代码版本。本次未重建容器。"
+  fi
+  fail "$reason，未能恢复原代码版本，请检查服务器上的 Git 状态。本次未重建容器。"
 }
 
 if [ "${SHENDU_UPDATE_GIT_ONLY:-0}" = "1" ]; then
@@ -160,20 +170,17 @@ fi
 
 echo "[4/7] 用新版代码再次校验 Compose……"
 if ! docker compose config >/dev/null; then
-  rollback_git_checkout
-  fail '新版 Compose 配置校验失败，已恢复原代码版本，原容器仍保持运行。'
+  fail_before_restart '新版 Compose 配置校验失败'
 fi
 
 echo "[5/7] 拉取新版 Caddy 镜像（当前网站继续运行）……"
 if ! docker compose pull caddy; then
-  rollback_git_checkout
-  fail 'Caddy 镜像拉取失败，已恢复原代码版本，原容器仍保持运行。'
+  fail_before_restart 'Caddy 镜像拉取失败'
 fi
 
 echo "[6/7] 准备已通过 CI 的应用镜像（当前网站继续运行）……"
 if ! sh "$app_dir/scripts/prepare-image.sh"; then
-  rollback_git_checkout
-  fail '镜像准备失败，已恢复原代码版本，原应用容器仍保持运行。'
+  fail_before_restart '镜像准备失败'
 fi
 
 echo "[7/7] 启动新版应用并等待健康检查……"
@@ -214,9 +221,16 @@ fi
 
 echo "应用健康检查通过，正在启动完整服务并清理旧容器……"
 docker compose up -d --remove-orphans
-if [ "$caddyfile_changed" = "1" ]; then
+caddy_mount_matches() {
+  mounted_config="$(docker compose exec -T caddy cat /etc/caddy/Caddyfile)" || return 1
+  host_config="$(cat "$app_dir/Caddyfile")" || return 1
+  [ "$mounted_config" = "$host_config" ]
+}
+# 更新中断后重跑时，两次 Git 提交可能相同，但旧容器仍在读取替换前的文件。
+if [ "$caddyfile_changed" = "1" ] || ! caddy_mount_matches; then
   echo "检测到 Caddyfile 已更新，正在重建 Caddy 以加载新配置……"
-  docker compose up -d --force-recreate --no-deps caddy
+  docker compose up -d --force-recreate --no-deps caddy || fail 'Caddy 重建失败，请查看容器日志。'
+  caddy_mount_matches || fail 'Caddy 未挂载当前部署的配置文件，请查看容器日志。'
 fi
 docker compose exec -T shendu node scripts/smoke-ui.mjs http://127.0.0.1:3000 || fail '应用前端资源检查失败，请查看日志。'
 docker compose ps

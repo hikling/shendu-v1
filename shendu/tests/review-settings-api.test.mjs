@@ -73,6 +73,20 @@ test('stage metric identities survive rename, reorder and backup normalization',
   assert.equal(malformed.metrics[0].id,'legacy_0');assert.equal(new Set(malformed.metrics.map(value=>value.id)).size,3);
 });
 
+test('a malformed settings section leaves both saved settings unchanged',async()=>{
+  const saved=await api('/api/settings',{method:'PUT',body:{stage:{...initialStage,focus:'保留自己的方向'},theme:{reduceMotion:true}}});
+  assert.equal(saved.status,200);
+  for(const body of [
+    {stage:[],theme:{reduceMotion:false}},
+    {stage:{...saved.value.stage,focus:'另一项改动'},theme:'invalid'},
+  ]){
+    const invalid=await api('/api/settings',{method:'PUT',body});
+    assert.equal(invalid.status,400);assert.equal(invalid.value.error,'invalid_settings');
+    const current=(await api('/api/me')).value;
+    assert.deepEqual(current.stage,saved.value.stage);assert.deepEqual(current.theme,saved.value.theme);
+  }
+});
+
 test('all six types enforce a new required question and stop requiring deleted built-in questions',async()=>{
   for(const type of Object.keys(REVIEW_QUESTIONS)){
     const reviewTemplates={...initialStage.reviewTemplates,[type]:{...initialStage.reviewTemplates[type],questions:[{id:'custom_personal',label:'自己最关心的问题',required:true}],disabledFields:['sleep','energy','risk','journal']}};
@@ -98,8 +112,8 @@ test('explicit empty questions and removed optional daily fields survive snapsho
   const snapshot={version:1,review:stage.reviewTemplates.daily,action:stage.actionTemplate};
   assert.deepEqual(snapshot.review.disabledFields,['sleep','energy','risk','journal']);
   let record=await draft('daily',{templateSnapshot:snapshot});const original=structuredClone(record.data);
-  for(const field of ['action','ifCondition','ifThen','verifyDate']){
-    const updated=await api('/api/records',{method:'PUT',body:{...record,data:{...original,[field]:''}}});assert.equal(updated.status,200);record=updated.value.record;
+  for(const [field,value] of [['action',''],['ifCondition',''],['ifThen',''],['verifyDate',''],['action',{}],['ifCondition',10],['ifThen',['内容']]]){
+    const updated=await api('/api/records',{method:'PUT',body:{...record,data:{...original,[field]:value}}});assert.equal(updated.status,200);record=updated.value.record;
     assert.equal((await complete(record)).status,400,field+' is still required');
   }
   const updated=await api('/api/records',{method:'PUT',body:{...record,data:original}});assert.equal(updated.status,200);

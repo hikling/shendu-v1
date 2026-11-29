@@ -15,6 +15,8 @@ test('classification respects custom names, archived categories and unknown purp
   assert.equal(suggestFinanceCategory('星巴克咖啡',categories),'custom');assert.equal(suggestFinanceCategory('咖啡',categories),'custom');
   assert.equal(suggestFinanceCategory('不明用途',categories),'uncategorized');assert.equal(suggestFinanceCategory('',categories,'income'),'other-income');
   assert.equal(suggestFinanceCategory('星巴克',categories.map(category=>category.id==='custom'?{...category,active:false}:category)),'food','inactive custom rules fall back to the recognized dining merchant');
+  const archived=[...categories,{id:'archived',name:'修鞋',keywords:[],active:false}];
+  assert.equal(financeCategoryLabel(' 修鞋 ',archived),'待分类','preview agrees with the archived-name fallback used on save');
 });
 
 test('automatic category labels recognize meal synonyms and retain an unknown full purpose without writing',()=>{

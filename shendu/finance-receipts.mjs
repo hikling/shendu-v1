@@ -2,6 +2,8 @@ import {createHash,createHmac,randomUUID} from 'node:crypto';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const HASH=/^[a-f0-9]{64}$/;
+const validId=value=>typeof value==='string'&&UUID.test(value);
+const validHash=value=>typeof value==='string'&&HASH.test(value);
 const TYPES=new Set(['image/webp','image/jpeg']);
 const MAX_IMAGE=2*1024*1024,MAX_THUMB=96*1024,MAX_RECEIPTS=50000;
 const configKey='finance_receipt_storage';
@@ -63,7 +65,7 @@ function variantsFrom(value){
   const result={};
   for(const name of ['image','thumb']){
     const item=value[name],maximum=name==='image'?MAX_IMAGE:MAX_THUMB;
-    if(!item||!Number.isSafeInteger(item.bytes)||item.bytes<1||item.bytes>maximum||!TYPES.has(item.type)||!HASH.test(String(item.sha256||'')))throw bad(name==='image'?'压缩图片需为2MB以内的WebP或JPEG':'缩略图需为96KB以内的WebP或JPEG');
+    if(!item||!Number.isSafeInteger(item.bytes)||item.bytes<1||item.bytes>maximum||!TYPES.has(item.type)||!validHash(item.sha256))throw bad(name==='image'?'压缩图片需为2MB以内的WebP或JPEG':'缩略图需为96KB以内的WebP或JPEG');
     result[name]={bytes:item.bytes,type:item.type,sha256:item.sha256};
   }
   return result;
@@ -131,7 +133,7 @@ export function createFinanceReceipts(deps){
     const base=`receipts/${namespace(userId)}/${receiptDay(now())}/${id}-${randomUUID()}`;
     return {keys:Object.fromEntries(['image','thumb'].map(name=>[name,`${base}-${name}${variants[name].type==='image/webp'?'.webp':'.jpg'}`])),variants,storageIdentity:receiptStorageIdentity(config)};
   };
-  const owned=(userId,id)=>{if(!UUID.test(id))throw bad('图片不存在','finance_receipt_not_found',404);const row=db.prepare('SELECT * FROM finance_receipts WHERE id=? AND user_id=?').get(id,userId);if(!row)throw bad('图片不存在','finance_receipt_not_found',404);return unpack(row)};
+  const owned=(userId,id)=>{if(!validId(id))throw bad('图片不存在','finance_receipt_not_found',404);const row=db.prepare('SELECT * FROM finance_receipts WHERE id=? AND user_id=?').get(id,userId);if(!row)throw bad('图片不存在','finance_receipt_not_found',404);return unpack(row)};
   const hasReadyReceipt=(userId,id)=>!!db.prepare('SELECT id FROM finance_receipts WHERE id=? AND user_id=? AND ready=1').get(id,userId);
   const storageOrigins=userId=>{
     if(!userId)return [];
@@ -145,13 +147,13 @@ export function createFinanceReceipts(deps){
       if(!Number.isSafeInteger(payload.storage.version)||payload.storage.version<1)throw bad('备份中的图片存储版本无效');
       if(payload.storage.config===null){
         const identity=payload.storage.storageIdentity;
-        if(identity!==null&&!HASH.test(String(identity||'')))throw bad('备份中的图片存储标识无效');
+        if(identity!==null&&!validHash(identity))throw bad('备份中的图片存储标识无效');
         stored={version:payload.storage.version,config:null,storageIdentity:identity};
       }else stored={version:payload.storage.version,config:normalizeBackupConfig('s3',payload.storage.config)};
     }
     const ids=new Set(),hashes=new Set(),receipts=[];
     for(const item of payload.receipts){
-      if(!UUID.test(item?.id)||ids.has(item.id)||!HASH.test(item.hash)||hashes.has(item.hash)||![0,1].includes(item.ready)||!Number.isSafeInteger(item.version)||item.version<1||!validTime(item.createdAt)||!validTime(item.updatedAt))throw bad('备份中的图片索引无效');
+      if(!validId(item?.id)||ids.has(item.id)||!validHash(item.hash)||hashes.has(item.hash)||![0,1].includes(item.ready)||!Number.isSafeInteger(item.version)||item.version<1||!validTime(item.createdAt)||!validTime(item.updatedAt))throw bad('备份中的图片索引无效');
       if(!storageIdentity(stored)||item.data?.storageIdentity!==storageIdentity(stored))throw bad('备份中的图片存储关联不一致');
       const variants=variantsFrom(item.data.variants),keys=item.data.keys;
       if(!keys||['image','thumb'].some(name=>!validReceiptKey(keys[name],item.id,name,variants[name])))throw bad('备份中的图片路径无效');
@@ -245,7 +247,7 @@ export function createFinanceReceipts(deps){
       }
       if(path==='/api/finance/receipts/prepare'&&req.method==='POST'){
         const body=await readJson(req);sessionCurrent(req,user);checkRate(user.id,'prepare-minute',30,60000);checkRate(user.id,'prepare-day',250,86400000);
-        if(!UUID.test(body.id)||!HASH.test(String(body.hash||'')))throw bad('图片标识不正确');
+        if(!validId(body.id)||!validHash(body.hash))throw bad('图片标识不正确');
         const variants=variantsFrom(body.variants),config=requireStorage(user.id),prior=storage(user.id);
         try{await assertPublicHttps(receiptObjectUrl(config,'').origin)}catch{sameStorage(req,user,prior);throw bad('无法验证图片存储地址，请使用可访问的公网 HTTPS 服务地址','finance_storage_invalid')}
         sameStorage(req,user,prior);
@@ -323,5 +325,5 @@ export function createFinanceReceipts(deps){
       throw bad('图片接口不存在','not_found',404);
     }catch(caught){if(caught.status){error(res,caught.status,caught.message,caught.code);return true}throw caught}
   }
-  return {handle,hasReadyReceipt,hasReadyReceipts:(userId,ids)=>ids.every(id=>hasReadyReceipt(userId,id)),storageOrigins,allowedOrigins:storageOrigins,exportUser,validateImport,importUser};
+  return {handle,hasReadyReceipt,storageOrigins,exportUser,validateImport,importUser};
 }

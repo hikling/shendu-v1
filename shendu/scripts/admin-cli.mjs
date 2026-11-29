@@ -1,15 +1,17 @@
-import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, unlinkSync, renameSync, chmodSync, realpathSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync, renameSync, realpathSync } from 'node:fs';
 import { dirname, basename, resolve, join } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { randomBytes, randomUUID, pbkdf2Sync, createCipheriv, createDecipheriv } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { atomicWriteFile, validBase64, validateSnapshotDatabase } from './backup-safety.mjs';
+import { atomicCopyFile, atomicWriteFile, validBase64, validateSnapshotDatabase } from './backup-safety.mjs';
 
 process.umask(0o077);
 const [command, output, passwordArgument, passwordFileArgument] = process.argv.slice(2);
 const dataDir = resolve(process.env.SHENDU_DATA_DIR || './data');
 const database = join(dataDir, 'shendu.db');
 const masterKeyPath = resolve(process.env.SHENDU_MASTER_KEY_PATH || join(dataDir, 'backup-master.key'));
+const databaseSidecars=['-wal','-shm','-journal'].map(suffix=>database+suffix);
+const previousDatabase=`${database}.before-restore`, previousKey=`${masterKeyPath}.before-restore`;
 // Resolve existing parent aliases as well as files: output directories can be links.
 function canonicalPath(file) {
   const absolute = resolve(file);
@@ -21,7 +23,8 @@ function canonicalPath(file) {
   const path = parent === absolute ? absolute : join(canonicalPath(parent), basename(absolute));
   return process.platform === 'win32' ? path.toLowerCase() : path;
 }
-if(canonicalPath(database)===canonicalPath(masterKeyPath))throw new Error('数据库与内部密钥不能使用同一个文件路径');
+const databaseFiles=[database,...databaseSidecars,previousDatabase];
+if(databaseFiles.some(file=>canonicalPath(file)===canonicalPath(masterKeyPath)))throw new Error('内部密钥路径与数据库、SQLite 边车文件或恢复保护副本冲突');
 
 function usage() {
   console.log('创建整站加密快照：node scripts/admin-cli.mjs snapshot ./backups/site.shendu-db --password-file ./password.txt');
@@ -56,8 +59,8 @@ function open(buffer) {
 }
 
 if (command === 'snapshot' || command === 'migration') {
-  const protectedFiles=[database,`${database}-wal`,`${database}-shm`,masterKeyPath,...(passwordArgument==='--password-file'?[resolve(passwordFileArgument)]:[])];
-  if(protectedFiles.some(file=>canonicalPath(file)===canonicalPath(output)))throw new Error('备份输出不能覆盖正在使用的数据库、SQLite 边车文件、内部密钥或密码文件');
+  const protectedFiles=[...databaseFiles,masterKeyPath,previousKey,...(passwordArgument==='--password-file'?[resolve(passwordFileArgument)]:[])],outputPath=canonicalPath(output);
+  if(protectedFiles.some(file=>canonicalPath(file)===outputPath))throw new Error('备份输出不能覆盖正在使用的数据库、SQLite 边车文件、内部密钥、恢复保护副本或密码文件');
   if (!existsSync(database)) throw new Error('找不到数据库，请先启动慎独');
   const temp=join(dataDir,`.snapshot-${randomUUID()}.db`);let snapshotDb;
   try {
@@ -83,18 +86,19 @@ if (command === 'snapshot' || command === 'migration') {
     writeFileSync(temp,incomingDatabase,{mode:0o600,flag:'wx'});
     const check=new DatabaseSync(temp);try{check.exec('PRAGMA trusted_schema = OFF;');validateSnapshotDatabase(check,payload.masterKey);check.exec('DELETE FROM sessions');check.exec('UPDATE users SET session_version=session_version+1');check.exec('PRAGMA wal_checkpoint(TRUNCATE)')}finally{check.close()}
     mkdirSync(dirname(masterKeyPath),{recursive:true});atomicWriteFile(tempKey,`${payload.masterKey}\n`);
-    if(hadDatabase){const current=new DatabaseSync(database);try{const result=current.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();if(result.busy)throw new Error('数据库仍被占用，请先停止应用再恢复')}finally{current.close()}copyFileSync(database,`${database}.before-restore`);chmodSync(`${database}.before-restore`,0o600)}
-    if(hadKey){copyFileSync(masterKeyPath,`${masterKeyPath}.before-restore`);chmodSync(`${masterKeyPath}.before-restore`,0o600)}
+    if(hadDatabase){const current=new DatabaseSync(database);try{const result=current.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();if(result.busy)throw new Error('数据库仍被占用，请先停止应用再恢复')}finally{current.close()}atomicCopyFile(database,previousDatabase)}
+    if(hadKey)atomicCopyFile(masterKeyPath,previousKey);
     for(const suffix of ['-wal','-shm'])try{unlinkSync(`${database}${suffix}`)}catch(e){if(e.code!=='ENOENT')throw e}
-    renameSync(temp,database);databaseReplaced=true;renameSync(tempKey,masterKeyPath);keyReplaced=true;chmodSync(database,0o600);chmodSync(masterKeyPath,0o600);
+    renameSync(temp,database);databaseReplaced=true;renameSync(tempKey,masterKeyPath);keyReplaced=true;
   }catch(error){
     for(const candidate of [temp,`${temp}-wal`,`${temp}-shm`,`${temp}-journal`,tempKey])try{if(existsSync(candidate))unlinkSync(candidate)}catch{}
     const rollbackErrors=[];
-    try{if(databaseReplaced){if(hadDatabase)copyFileSync(`${database}.before-restore`,database);else unlinkSync(database)}}catch(e){rollbackErrors.push(e)}
-    try{if(keyReplaced){if(hadKey)copyFileSync(`${masterKeyPath}.before-restore`,masterKeyPath);else unlinkSync(masterKeyPath)}}catch(e){rollbackErrors.push(e)}
+    try{if(databaseReplaced){if(hadDatabase)atomicCopyFile(previousDatabase,database);else unlinkSync(database)}}catch(e){rollbackErrors.push(e)}
+    try{if(keyReplaced){if(hadKey)atomicCopyFile(previousKey,masterKeyPath);else unlinkSync(masterKeyPath)}}catch(e){rollbackErrors.push(e)}
     if(rollbackErrors.length)throw new AggregateError([error,...rollbackErrors],'恢复失败且回滚未完成；请保持应用停止，使用 .before-restore 数据库和密钥恢复');
     throw error
   }
   console.log('数据库与内部备份密钥已恢复。');
-  if(hadDatabase)console.log(`旧数据库保留在：${database}.before-restore`);
+  if(hadDatabase)console.log(`旧数据库保留在：${previousDatabase}`);
+  if(hadKey)console.log(`旧密钥保留在：${previousKey}`);
 }

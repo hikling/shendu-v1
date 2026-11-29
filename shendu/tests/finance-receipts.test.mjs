@@ -177,6 +177,9 @@ test('receipt prepare is idempotent, disallows PNG/oversize and requires both va
     assert.equal((await f.prepare()).status,409);await f.configure();
     const invalid=await f.prepare(f.owner,{variants:{...variants,image:{...variants.image,type:'image/png'}}});assert.equal(invalid.status,400);
     assert.equal((await f.prepare(f.owner,{variants:{...variants,image:{...variants.image,bytes:3*1024*1024}}})).status,400);
+    for(const body of [{id:[randomUUID()]},{hash:[hash('original')]},{variants:{...variants,image:{...variants.image,sha256:[variants.image.sha256]}}}]){
+      assert.equal((await f.prepare(f.owner,body)).status,400);
+    }
     const first=await f.prepare();assert.equal(first.status,200);const id=first.value.receiptId;
     const replay=await f.prepare();assert.equal(replay.value.receiptId,id);assert.equal(f.db.prepare('SELECT COUNT(*) n FROM finance_receipts').get().n,1);
     assert.equal((await f.route('/api/finance/receipts/read',{body:{ids:[id],variant:'image'}})).status,409);
