@@ -73,6 +73,7 @@ function fixture(testContext, respond) {
   });
   return {
     $, calls, notices, closeModal, controller, document,
+    expireSession() { modal.innerHTML = '<form id="reauth-form"></form>'; },
     click: selector => $(selector).click(),
     change(selector,value,event='change') {
       $(selector).value=value;
@@ -118,6 +119,52 @@ test('农历生日可录入闰月，显示下次生日，编辑时转换到原�
   assert.match(f.$('[data-date-conversion]').textContent,/2026年7月18日/);
 });
 
+test('公历日期清空后切换农历，继续要求填写有效日期', async t => {
+  const f = fixture(t,async () => ({revision: '', entries: []}));
+  await settle();
+  f.click('[data-mark-kind="birthday"]');
+  assert.equal(f.controller.hasUnsavedDateForm(), false);
+  f.$('#date-mark-title').value = '农历生日';
+  f.change('#date-mark-date', '');
+  f.change('#date-mark-calendar', 'lunar');
+  assert.equal(f.$('#date-mark-lunar-year').value, '');
+  assert.match(f.$('[data-date-conversion]').textContent, /请选择有效的农历日期/);
+  f.submit('#date-mark-form');
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.$('#date-mark-lunar-year').getAttribute('aria-invalid'), 'true');
+  assert.equal(f.controller.hasUnsavedDateForm(), true);
+  f.change('#date-mark-calendar', 'solar');
+  assert.equal(f.$('#date-mark-date').value, '');
+});
+
+test('冲突后的重新登录继续保留尚未补齐的农历日期', async t => {
+  const lunar = {...another, date: '2025-07-29', calendar: 'lunar'};
+  const f = fixture(t, async (options, calls) => {
+    if (calls.length === 1) return {revision: 'initial', entries: [lunar]};
+    if (options.method === 'PUT') throw Object.assign(new Error('版本冲突'), {status: 409});
+    f.expireSession();
+    throw Object.assign(new Error('请重新登录'), {status: 401});
+  });
+  await settle();
+  f.click('[data-date-action="edit"]');
+  assert.equal(f.controller.hasUnsavedDateForm(), false);
+  f.$('#date-mark-note').value = '  需要保留这段编辑  ';
+  f.submit('#date-mark-form');
+  await settle();
+  f.change('#date-mark-lunar-year', '', 'input');
+  f.click('[data-date-refresh]');
+  await settle();
+  assert.equal(f.controller.hasUnsavedDateForm(), false);
+  f.closeModal(true);
+  f.click('[data-date-action="resume"]');
+  assert.equal(f.$('#date-mark-calendar').value, 'lunar');
+  assert.equal(f.$('#date-mark-lunar-year').value, '');
+  assert.equal(f.$('#date-mark-lunar-month').value, '-6');
+  assert.equal(f.$('#date-mark-lunar-day').value, '5');
+  assert.equal(f.$('#date-mark-note').value, '  需要保留这段编辑  ');
+  assert.equal(f.controller.hasUnsavedDateForm(), true);
+});
+
 test('日期读取失败可重试，创建时验证字段且只提交一次，成功后聚焦新卡片', async t => {
   let finish;
   const f = fixture(t, async (options, calls) => {
@@ -134,6 +181,7 @@ test('日期读取失败可重试，创建时验证字段且只提交一次，�
   f.click('[data-date-action="create"][data-mark-kind="anniversary"]');
   const form = f.$('#date-mark-form');
   assert.equal(form.elements.kind.value, 'anniversary');
+  assert.equal(f.controller.hasUnsavedDateForm(), false);
   f.submit('#date-mark-form');
   assert.equal(f.document.activeElement, form.elements.title);
   assert.equal(form.elements.title.getAttribute('aria-invalid'), 'true');
@@ -142,7 +190,9 @@ test('日期读取失败可重试，创建时验证字段且只提交一次，�
   form.elements.title.value = '  首次旅行  ';
   form.elements.date.value = '2000-02-29';
   form.elements.note.value = '留下一张纪念卡';
+  assert.equal(f.controller.hasUnsavedDateForm(), true);
   f.submit('#date-mark-form');
+  assert.equal(f.controller.hasUnsavedDateForm(), false);
   f.submit('#date-mark-form');
   const [write] = f.calls.filter(call => call.method === 'PUT');
   assert.equal(f.calls.filter(call => call.method === 'PUT').length, 1);
@@ -200,6 +250,7 @@ test('冲突后保留填写，手动载入并保存时合并其他日期，删�
 
   const remove = `[data-date-action="delete"][data-mark-id="${existing.id}"]`;
   f.click(remove);
+  assert.equal(f.controller.hasUnsavedDateForm(), false);
   assert.match(f.$('#modal-root h2').textContent, /删除倒计时/);
   f.click('[data-close]');
   assert.equal(writes, 2, '关闭确认框后保持已有日期');

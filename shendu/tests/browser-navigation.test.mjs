@@ -4,13 +4,13 @@ import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createBrowserNavigator,parseBrowserRoute,browserRoutePath} from '../public/browser-navigation.js';
 
-function fixture(path='/overview'){
+function fixture(path='/overview',guard){
   const listeners=new Map(),tasks=[],entries=[{path:'/outside',state:null},{path,state:null}],renders=[],prompts=[];
   let cursor=1,dirty=false,saving=false;
   const win={location:new URL('https://example.test'+path),scrollY:0,crypto:{randomUUID},requestAnimationFrame:fn=>tasks.push(fn),scrollTo:({top})=>{win.scrollY=top},addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)};
   const update=()=>{win.location=new URL('https://example.test'+entries[cursor].path)};
   win.history={get state(){return entries[cursor].state},replaceState(state,unused,path){entries[cursor]={state:structuredClone(state),path};update()},pushState(state,unused,path){entries.splice(cursor+1);entries.push({state:structuredClone(state),path});cursor++;update()},go(delta){tasks.push(()=>{const next=cursor+delta;if(next<0||next>=entries.length||next===cursor)return;cursor=next;update();listeners.get('popstate')?.({state:this.state})})}};
-  const options={window:win,guard:(yes,no)=>{if(saving){no();return}if(dirty){prompts.push({yes:()=>{dirty=false;yes()},no});return}yes()},restore:target=>{renders.push(target);return target}};
+  const options={window:win,guard:guard??((yes,no)=>{if(saving){no();return}if(dirty){prompts.push({yes:()=>{dirty=false;yes()},no});return}yes()}),restore:target=>{renders.push(target);return target}};
   let controller=createBrowserNavigator(options);
   const flush=()=>{let count=0;while(tasks.length){assert.ok(count++<100,'history recovery must settle');tasks.shift()()}};
   controller.start();flush();
@@ -94,6 +94,27 @@ test('the browser owns leaving the initial app entry and disposal removes all ev
 
 const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
 function appOwner(name){const start=app.indexOf(`function ${name}(`),end=/\n(?:async )?function |\nconst browserNavigation=/.exec(app.slice(start+1));assert.ok(start>=0&&end);return app.slice(app.slice(start-6,start)==='async '?start-6:start,start+1+end.index)}
+
+test('browser back protects an edited date form without replacing its open dialog',()=>{
+  const state={route:'date-marks'},form={title:'正在填写的生日'},messages=[];
+  const workspace={dateMarksController:{hasUnsavedDateForm:()=>Boolean(form.title)}};
+  let approved=false;
+  const guard=new Function('state','$','window','toast','openModal',`${appOwner('attemptNavigate')}\nreturn attemptNavigate;`)(
+    state,query=>{assert.equal(query,'#date-marks-workspace');return workspace},
+    {confirm:message=>{messages.push(message);return approved}},()=>{},
+    ()=>assert.fail('the existing date dialog must stay mounted')
+  );
+  const f=fixture('/overview',guard);
+  f.controller.commit({route:'date-marks'});
+  f.win.history.go(-1);f.flush();
+  assert.match(messages[0],/日期还未保存/);
+  assert.equal(f.win.location.pathname,'/date-marks');
+  assert.equal(form.title,'正在填写的生日');
+  approved=true;
+  f.win.history.go(-1);f.flush();
+  assert.equal(f.win.location.pathname,'/overview');
+  assert.equal(messages.length,2);
+});
 
 test('leaving the date workspace commits the destination before refreshing receipt policy',()=>{
   const state={route:'date-marks',reloadStorageOnLeave:true},events=[];

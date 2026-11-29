@@ -84,6 +84,20 @@ test('personal restore keeps exact file/password/mode, retries failure and refre
   fail=false;button.click();finish();await settle();assert.deepEqual(f.state.records,[{id:'restored'}]);assert.equal($('#apply-restore'),null);assert.ok($('#backup-export'));assert.equal(f.state.saving,false);
 });
 
+test('personal restore discloses date counts, replacement, and legacy preservation before confirmation',async()=>{
+  for(const [dateMarks,expected] of [
+    [3,/纪念日、生日与倒计时共 3 条.*安全合并会保留已有日期列表.*完整恢复会用备份中的日期替换当前列表/],
+    [0,/纪念日、生日与倒计时共 0 条.*完整恢复会清空当前日期列表/],
+    [null,/未包含日期记录.*保留现有日期列表/],
+  ]){
+    const f=fixture(async path=>path==='/api/data/inspect'?{...preview,dateMarks}:path==='/api/backup/status'?status:targets);
+    await f.renderBackup();choose('#backup-file',file);await settle();
+    $('#restore-password-form input').value='private-backup-password';submit('#restore-password-form');await settle();
+    assert.match($('#modal-root .lock-summary').textContent,expected);
+    f.closeModal(true);
+  }
+});
+
 test('late personal file reads and stale account exports do not open dialogs or download data',async()=>{
   let read,download;const f=fixture(path=>path==='/api/backup/export'?new Promise(resolve=>{download=resolve}):Promise.resolve(path==='/api/backup/status'?status:targets));
   await f.renderBackup();choose('#backup-file',{...file,text:()=>new Promise(resolve=>{read=resolve})});
@@ -104,6 +118,21 @@ test('site backup inspection and restore cannot duplicate or finish into another
   assert.equal(f.calls.filter(call=>call.path==='/api/admin/site-backup/restore').length,1);assert.equal(f.state.saving,true);f.closeModal();assert.ok($('#site-restore-form'));
   f.closeModal(true);f.openModal('<div class="modal-head"><h2>重新连接</h2></div><input id="new-owner-dialog">','',true);const replacement={id:'other',username:'other'};f.state.user=replacement;
   restore({});await settle();assert.equal(f.state.user,replacement);assert.ok($('#new-owner-dialog'));assert.equal(f.state.saving,false);
+});
+
+test('site restore distinguishes an explicitly empty date list from a backup without date data',async()=>{
+  for(const [dateMarks,legacyDateMarksPreserved,expected] of [
+    [3,false,/纪念日、生日与倒计时共 3 条.*用备份中的日期替换现有列表/],
+    [0,false,/纪念日、生日与倒计时共 0 条.*清空现有日期列表/],
+    [0,true,/未包含日期记录.*保留同一账户的现有日期列表/],
+  ]){
+    const sitePreview={users:1,records:0,settings:0,targets:0,dateMarks,legacyDateMarksPreserved};
+    const f=fixture(async path=>path==='/api/admin/site-backup/inspect'?sitePreview:path==='/api/backup/status'?status:targets);
+    await f.renderBackup();choose('#site-backup-file',{...file,name:'site.shendu-site'});await settle();
+    $('#site-inspect-form input').value='site-backup-password';submit('#site-inspect-form');await settle();
+    assert.match($('#modal-root .lock-summary').textContent,expected);
+    f.closeModal(true);
+  }
 });
 
 test('site export blocks duplicate submissions and a cancelled owner cannot download or close new UI',async()=>{

@@ -1154,7 +1154,7 @@ function validateSiteBackupPayload(payload) {
   }
 }
 function siteBackupPreview(payload) {
-  return {createdAt:payload.createdAt||'',schemaVersion:Number(payload.schemaVersion||0),users:payload.users.length,records:payload.records.length,settings:payload.settings.length,targets:payload.targets.length,runs:payload.runs.length,dateMarks:(payload.dateMarks||[]).reduce((sum,item)=>sum+item.entries.length,0),financeEntries:(payload.finance||[]).reduce((sum,item)=>sum+item.value.entries.length,0),financeReceipts:(payload.finance||[]).reduce((sum,item)=>sum+item.value.receipts.receipts.length,0),financeImagesExternal:true,legacyFinancePreserved:payload.finance===undefined};
+  return {createdAt:payload.createdAt||'',schemaVersion:Number(payload.schemaVersion||0),users:payload.users.length,records:payload.records.length,settings:payload.settings.length,targets:payload.targets.length,runs:payload.runs.length,dateMarks:(payload.dateMarks||[]).reduce((sum,item)=>sum+item.entries.length,0),legacyDateMarksPreserved:payload.dateMarks===undefined,financeEntries:(payload.finance||[]).reduce((sum,item)=>sum+item.value.entries.length,0),financeReceipts:(payload.finance||[]).reduce((sum,item)=>sum+item.value.receipts.receipts.length,0),financeImagesExternal:true,legacyFinancePreserved:payload.finance===undefined};
 }
 function applySiteBackup(payload) {
   requireMasterKey();

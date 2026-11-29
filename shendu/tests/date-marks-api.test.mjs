@@ -179,6 +179,11 @@ test('整站备份还原两账户的日期，并只为同身份账户保留旧�
   assert.ok(clear.settings.every(item=>item.key!=='date_marks'));
   const inspect=await api('/api/admin/site-backup/inspect',{method:'POST',body:{encryptedBackup:exported.text,backupPassword}});
   assert.equal(inspect.status,200,inspect.text);assert.equal(inspect.value.dateMarks,ownerEntries.length+memberEntries.length);
+  assert.equal(inspect.value.legacyDateMarksPreserved,false);
+  const empty=sealBackup(exported.text,{...clear,dateMarks:[]});
+  const emptyPreview=await api('/api/admin/site-backup/inspect',{method:'POST',body:{encryptedBackup:empty,backupPassword}});
+  assert.equal(emptyPreview.status,200,emptyPreview.text);assert.equal(emptyPreview.value.dateMarks,0);
+  assert.equal(emptyPreview.value.legacyDateMarksPreserved,false);
   await put([mark]);await put([],member);
 
   const restore=encryptedBackup=>api('/api/admin/site-backup/restore',{
@@ -194,7 +199,11 @@ test('整站备份还原两账户的日期，并只为同身份账户保留旧�
   delete clear.dateMarks;
   const newMemberName='date_marks_renamed';
   clear.users.find(user=>user.username===memberName).username=newMemberName;
-  const legacy=await restore(sealBackup(exported.text,clear));assert.equal(legacy.status,200,legacy.text);
+  const legacyBackup=sealBackup(exported.text,clear);
+  const legacyPreview=await api('/api/admin/site-backup/inspect',{method:'POST',body:{encryptedBackup:legacyBackup,backupPassword}});
+  assert.equal(legacyPreview.status,200,legacyPreview.text);assert.equal(legacyPreview.value.dateMarks,0);
+  assert.equal(legacyPreview.value.legacyDateMarksPreserved,true);
+  const legacy=await restore(legacyBackup);assert.equal(legacy.status,200,legacy.text);
   owner=await login(ownerName);member=await login(newMemberName);
   assert.deepEqual((await dateMarks()).value.entries,ownerEntries);
   assert.deepEqual((await dateMarks(member)).value,{revision:'',entries:[]});

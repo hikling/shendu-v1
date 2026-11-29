@@ -64,4 +64,8 @@ test('lunar recurrence uses a named leap month when available and handles shorte
   assert.equal(dateMarkLunar.format(-6,1),'闰六月初一');
   assert.equal(dateMarkLunar.toSolar(1899,12,1),'1900-01-01');
   assert.equal(dateMarkLunar.toSolar(9999,12,3),null);
+  // HKO's 2033 and 2034 tables record a repeated eleventh month before January's twelfth month.
+  assert.equal(dateMarkLunar.toSolar(2033,-11,1),'2033-12-22');
+  assert.equal(dateMarkLunar.toSolar(2033,-11,29),'2034-01-19');
+  assert.equal(dateMarkLunar.toSolar(2033,12,1),'2034-01-20');
 });

@@ -154,15 +154,25 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     (edit || create).focus({preventScroll: true});
   }
 
-  function bindOperation(form, {submitted, latest, reauth}) {
+  function bindOperation(form, {submitted, latest, reauth, hasUnsavedChanges = () => false}) {
     const task = writeTask(form);
-    dialog = {form, task};
+    let pending = false;
+    dialog = {form, task, hasUnsavedChanges: () => !pending && hasUnsavedChanges()};
     const ownsDialog = () => current() && task.current();
     const error = form.querySelector('[data-date-error]');
     const refresh = form.querySelector('[data-date-refresh]');
     const save = form.querySelector('button[type="submit"]');
     let revision = snapshot.revision;
     let conflict = false;
+    function begin() {
+      if (!task.begin()) return false;
+      pending = true;
+      return true;
+    }
+    function finish() {
+      task.finish();
+      pending = false;
+    }
     function warn(message, stale = false) {
       conflict = stale;
       error.textContent = message;
@@ -175,40 +185,40 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       }
     }
     refresh.addEventListener('click', async () => {
-      if (!ownsDialog() || !task.begin()) return;
+      if (!ownsDialog() || !begin()) return;
       try {
         const data = await request(API, {}, ownsDialog);
         if (!ownsDialog()) return;
         snapshot = data;
         revision = data.revision;
         showEntries();
-        task.finish();
+        finish();
         warn(latest(data.entries));
         (save.hidden ? form.querySelector('[data-close]') : save).focus({preventScroll: true});
       } catch (failure) {
         preserveAfterReauth(failure);
         if (!ownsDialog()) return;
-        task.finish();
+        finish();
         warn(failure.message || '暂时无法读取最新日期，请重试。', true);
       } finally {
-        task.finish();
+        finish();
       }
     });
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (!ownsDialog() || conflict) return;
       const operation = submitted();
-      if (!operation || !task.begin()) return;
+      if (!operation || !begin()) return;
       error.textContent = '';
       try {
         const data = await request(API, {method: 'PUT', body: {revision, entries: operation.entries}}, ownsDialog);
         if (!ownsDialog()) return;
-        task.finish();
+        finish();
         finishSave(data, operation.message, operation.id);
       } catch (failure) {
         preserveAfterReauth(failure);
         if (!ownsDialog()) return;
-        task.finish();
+        finish();
         if (failure.status === 409) {
           warn('日期列表已在其他页面更新。载入最新列表后，可以继续核对并提交。', true);
           refresh.focus({preventScroll: true});
@@ -216,7 +226,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
           warn(failure.message || '暂时无法保存，请重试。');
         }
       } finally {
-        task.finish();
+        finish();
       }
     });
   }
@@ -288,13 +298,16 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     const save = form.querySelector('button[type="submit"]');
     let isLunar = false;
     let availableMonths = [];
+    let monthListYear;
     function fieldError(input, message) {
       form.querySelector(`#${input.id}-error`).textContent = message;
       input.setAttribute('aria-invalid', String(Boolean(message)));
     }
-    function draftValue() {
-      return {id, kind: kind.value, title: title.value.trim(), date: isLunar ? lunarDate() : date.value,
-        note: note.value.trim(), ...(isLunar ? {calendar: 'lunar'} : {})};
+    function formValues() {
+      return {kind: kind.value, title: title.value, note: note.value, ...(isLunar ? {
+        calendar: 'lunar',
+        lunar: {year: year.value, month: Number(month.value), day: Number(day.value), monthListYear},
+      } : {date: date.value})};
     }
     function lunarDate() {
       return lunarDates?.toSolar(Number(year.value), Number(month.value), Number(day.value)) || '';
@@ -313,22 +326,23 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       day.value = limit ? String(Math.min(preferredDay || 1, limit)) : '';
       showConversion();
     }
-    function updateMonths(preferredMonth, preferredDay) {
-      availableMonths = lunarDates?.months(Number(year.value)) || [];
+    function updateMonths(preferredMonth, preferredDay, sourceYear = Number(year.value)) {
+      monthListYear = sourceYear;
+      availableMonths = lunarDates?.months(sourceYear) || [];
       month.innerHTML = availableMonths.map(value => `<option value="${value.month}">${esc(value.label)}</option>`).join('');
       const selected = availableMonths.find(value => value.month === preferredMonth) ||
         availableMonths.find(value => value.month === Math.abs(preferredMonth)) || availableMonths[0];
       month.value = selected ? String(selected.month) : '';
       updateDays(preferredDay);
     }
-    function updateMode() {
+    function updateMode(savedLunar) {
       const meta = KINDS[kind.value];
       const recurring = kind.value !== 'countdown';
       const nextLunar = recurring && calendar.value === 'lunar';
       if (nextLunar && !isLunar) {
-        const parts = lunarDates?.fromSolar(date.value) || lunarDates?.fromSolar(today);
+        const parts = savedLunar || lunarDates?.fromSolar(date.value);
         year.value = parts?.year ?? '';
-        updateMonths(parts?.month, parts?.day);
+        updateMonths(parts?.month, parts?.day, savedLunar?.monthListYear);
       } else if (!nextLunar && isLunar) {
         date.value = lunarDate();
       }
@@ -345,8 +359,8 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       form.querySelector('[data-date-lunar-legend]').textContent = `农历${meta.dateLabel}`;
       title.placeholder = meta.placeholder;
     }
-    kind.addEventListener('change', updateMode);
-    calendar.addEventListener('change', updateMode);
+    kind.addEventListener('change', () => updateMode());
+    calendar.addEventListener('change', () => updateMode());
     year.addEventListener('input', () => {
       if (year.checkValidity()) updateMonths(Number(month.value), Number(day.value));
       else showConversion();
@@ -354,10 +368,13 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     month.addEventListener('change', () => updateDays(Number(day.value)));
     day.addEventListener('change', showConversion);
     [title, date].forEach(input => input.addEventListener('input', () => fieldError(input, '')));
-    updateMode();
+    updateMode(draft.lunar);
+    const initialValues = draft.initialValues ?? JSON.stringify(formValues());
     bindOperation(form, {
+      hasUnsavedChanges: () => JSON.stringify(formValues()) !== initialValues,
       submitted() {
-        const value = draftValue();
+        const {lunar, ...fields} = formValues();
+        const value = {...fields, id, title: fields.title.trim(), note: fields.note.trim(), date: lunar ? lunarDate() : fields.date};
         fieldError(title, value.title ? '' : '请填写日期名称。');
         if (isLunar) fieldError(year, value.date ? '' : '请选择能换算为有效公历日期的农历年月日。');
         else fieldError(date, date.checkValidity() ? '' : '请选择 1900 年至 9999 年之间的有效日期。');
@@ -386,7 +403,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
           : `最新记录为「${updated.title}」，${calendarOf(updated) === 'lunar' ? '按农历重复，' : ''}${formatMarkDate(updated.date)}${updated.note ? `，备注「${updated.note}」` : ''}。保存将使用本次填写的内容。`;
       },
       reauth() {
-        const value = draftValue();
+        const value = {...formValues(), id, initialValues};
         return () => edit(entry, value);
       },
     });
@@ -446,6 +463,9 @@ export function mountDateMarksPage(container, {request, render, openModal, close
   syncToday();
   load();
   return {
+    hasUnsavedDateForm() {
+      return Boolean(current() && dialog?.task.current() && dialog.hasUnsavedChanges());
+    },
     dispose() {
       active = false;
       resume = null;

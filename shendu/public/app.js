@@ -12,7 +12,7 @@ import {createReviewNavigator} from './review-navigation.js?v=1.0.0-finance1';
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
 import {createReviewTransition} from './review-transition.js?v=1.0.0-transition1';
 import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.0.0-finance-audit1';
-import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-lunar-marks1';
+import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-lunar-marks2';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
 import {createReviewIntroPicker,reviewIntroLines,reviewIntroLayout} from './review-intros.js?v=1.0.0-intros2';
 const $ = (s, root = document) => root.querySelector(s);
@@ -962,7 +962,10 @@ function bindBackup(status,targets=[]){
           const preview=await request('/api/data/inspect',{method:'POST',body:{encryptedBackup,password}},task.current);
           if(!task.current())return;task.finish();
           const crossAccount=preview.requiresOwnerConfirmation===true;
-          openModal(`<div class="modal-head"><div><h2>恢复前确认</h2><p>备份已通过密码、完整性与账户归属校验。</p></div><button class="modal-close" data-close>×</button></div><div class="lock-summary">备份所属账户：${esc(preview.ownerUsername||'无法识别')}<br>当前登录账户：${esc(state.user.username)}<br>导出时间：${esc(beijingDateTime(preview.exportedAt)||preview.exportedAt||'未记录')}<br>总条目：${preview.count}<br>复盘记录：${preview.counts.record||0}${preview.finance?`<br>财务账目：${Number(preview.finance.entries)||0} 条 · 回收站 ${Number(preview.finance.deleted)||0} 条<br>压缩凭证：${Number(preview.finance.receipts)||0} 张（图片本体保存在外部存储）`:"<br>旧备份未含财务，恢复时保留现有账本"}</div>${crossAccount?`<div class="backup-notice">检测到备份账户与当前账户不同。为防止误恢复，请重新输入备份所属用户名和生成这份文件时使用的备份密码。</div><div class="input-grid"><div class="field"><label for="source-backup-username">备份所属用户名</label><input id="source-backup-username" maxlength="32" required autocomplete="username" placeholder="输入 ${esc(preview.ownerUsername||'原用户名')}"></div><div class="field"><label for="source-backup-password">该文件的备份密码</label><input id="source-backup-password" type="password" minlength="15" maxlength="256" required autocomplete="current-password"></div></div>`:''}<div class="field" style="margin-top:16px"><label>恢复方式</label><select id="restore-mode"><option value="merge">安全合并：保留较新的记录</option><option value="replace">完整恢复：替换当前账户复盘</option></select></div><div class="modal-actions"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-red" id="apply-restore">开始恢复</button></div>`);
+          const dateMarksSummary=Number.isSafeInteger(preview.dateMarks)
+            ? `纪念日、生日与倒计时共 ${preview.dateMarks} 条。安全合并会保留已有日期列表。完整恢复会${preview.dateMarks===0?'清空当前日期列表':'用备份中的日期替换当前列表'}。`
+            : '这份备份未包含日期记录，恢复时会保留现有日期列表。';
+          openModal(`<div class="modal-head"><div><h2>恢复前确认</h2><p>备份已通过密码、完整性与账户归属校验。</p></div><button class="modal-close" data-close>×</button></div><div class="lock-summary">备份所属账户：${esc(preview.ownerUsername||'无法识别')}<br>当前登录账户：${esc(state.user.username)}<br>导出时间：${esc(beijingDateTime(preview.exportedAt)||preview.exportedAt||'未记录')}<br>总条目：${preview.count}<br>复盘记录：${preview.counts.record||0}${preview.finance?`<br>财务账目：${Number(preview.finance.entries)||0} 条 · 回收站 ${Number(preview.finance.deleted)||0} 条<br>压缩凭证：${Number(preview.finance.receipts)||0} 张（图片本体保存在外部存储）`:"<br>旧备份未含财务，恢复时保留现有账本"}<br>${dateMarksSummary}</div>${crossAccount?`<div class="backup-notice">检测到备份账户与当前账户不同。为防止误恢复，请重新输入备份所属用户名和生成这份文件时使用的备份密码。</div><div class="input-grid"><div class="field"><label for="source-backup-username">备份所属用户名</label><input id="source-backup-username" maxlength="32" required autocomplete="username" placeholder="输入 ${esc(preview.ownerUsername||'原用户名')}"></div><div class="field"><label for="source-backup-password">该文件的备份密码</label><input id="source-backup-password" type="password" minlength="15" maxlength="256" required autocomplete="current-password"></div></div>`:''}<div class="field" style="margin-top:16px"><label>恢复方式</label><select id="restore-mode"><option value="merge">安全合并：保留较新的记录</option><option value="replace">完整恢复（替换当前账户中对应的资料）</option></select></div><div class="modal-actions"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-red" id="apply-restore">开始恢复</button></div>`);
           $('#apply-restore').addEventListener('click',async()=>{
             const button=$('#apply-restore'),mode=$('#restore-mode').value;
             if(button.disabled)return;
@@ -1020,7 +1023,10 @@ function bindSiteBackup(){
         try{
           inspectButton.disabled=true;inspectButton.textContent='正在校验…';const preview=await request('/api/admin/site-backup/inspect',{method:'POST',body:{encryptedBackup,backupPassword}},task.current);
           if(!task.current())return;task.finish();
-          openModal(`<div class="modal-head"><div><h2>确认恢复整站资料</h2><p>备份已通过密码与完整性校验。恢复完成后所有账户都会退出登录。</p></div><button class="modal-close" data-close>×</button></div><div class="lock-summary">创建时间：${esc(beijingDateTime(preview.createdAt)||preview.createdAt||'未记录')}<br>账户：${preview.users} 个<br>复盘记录：${preview.records} 条<br>设置：${preview.settings} 项<br>外部备份目标：${preview.targets} 个<br>财务账目：${Number(preview.financeEntries)||0} 条 · 压缩凭证 ${Number(preview.financeReceipts)||0} 张<br>${preview.legacyFinancePreserved?"旧备份未含财务，保留同一账户的现有账本":"账目和图片关联会恢复，外部图片本体需由原存储继续提供"}</div><div class="backup-notice">此操作会删除当前站点的全部账户与资料，再恢复备份中的完整数据。请确认你保存了当前站点所需内容。</div><form id="site-restore-form"><div class="field"><label for="site-restore-current-password">当前超级管理员登录密码</label><input id="site-restore-current-password" name="currentPassword" type="password" minlength="15" maxlength="128" required autocomplete="current-password"></div><div class="field"><label for="site-restore-confirmation">输入“恢复全部资料”确认</label><input id="site-restore-confirmation" name="confirmationText" required autocomplete="off" placeholder="恢复全部资料"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>取消</button><button class="btn btn-red" type="submit">完整恢复本站</button></div></form>`);
+          const dateMarksSummary=preview.legacyDateMarksPreserved===true||!Number.isSafeInteger(preview.dateMarks)
+            ? '这份备份未包含日期记录，恢复时会保留同一账户的现有日期列表。'
+            : `纪念日、生日与倒计时共 ${preview.dateMarks} 条。恢复时会${preview.dateMarks===0?'清空现有日期列表':'用备份中的日期替换现有列表'}。`;
+          openModal(`<div class="modal-head"><div><h2>确认恢复整站资料</h2><p>备份已通过密码与完整性校验。恢复完成后所有账户都会退出登录。</p></div><button class="modal-close" data-close>×</button></div><div class="lock-summary">创建时间：${esc(beijingDateTime(preview.createdAt)||preview.createdAt||'未记录')}<br>账户：${preview.users} 个<br>复盘记录：${preview.records} 条<br>设置：${preview.settings} 项<br>外部备份目标：${preview.targets} 个<br>财务账目：${Number(preview.financeEntries)||0} 条 · 压缩凭证 ${Number(preview.financeReceipts)||0} 张<br>${preview.legacyFinancePreserved?"旧备份未含财务，保留同一账户的现有账本":"账目和图片关联会恢复，外部图片本体需由原存储继续提供"}<br>${dateMarksSummary}</div><div class="backup-notice">此操作会删除当前站点的全部账户与资料，再恢复备份中的完整数据。请确认你保存了当前站点所需内容。</div><form id="site-restore-form"><div class="field"><label for="site-restore-current-password">当前超级管理员登录密码</label><input id="site-restore-current-password" name="currentPassword" type="password" minlength="15" maxlength="128" required autocomplete="current-password"></div><div class="field"><label for="site-restore-confirmation">输入“恢复全部资料”确认</label><input id="site-restore-confirmation" name="confirmationText" required autocomplete="off" placeholder="恢复全部资料"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>取消</button><button class="btn btn-red" type="submit">完整恢复本站</button></div></form>`);
           $('#site-restore-form').addEventListener('submit',async restoreEvent=>{
             restoreEvent.preventDefault();const restoreForm=restoreEvent.currentTarget,restoreButton=restoreForm.querySelector('button[type="submit"]'),values=Object.fromEntries(new FormData(restoreForm));
             if(String(values.confirmationText||'').trim()!=='恢复全部资料'){toast('请输入“恢复全部资料”后再继续','error');return}
@@ -1393,7 +1399,18 @@ function openModal(content,size='',persistent=false){
 
 function closeModal(force=false){const root=$('#modal-root');if(!force&&(root.dataset.persistent==='1'||$('.modal[data-review-lock-busy]',root)))return;const cancelled=root.navigationCancel;delete root.navigationCancel;dismissDialog(root);root.dataset.persistent='0';syncOverlayBackground();if(modalReturnFocus?.isConnected)modalReturnFocus.focus({preventScroll:true});modalReturnFocus=null;cancelled?.()}
 
-function attemptNavigate(next,onCancel=()=>{}){if(state.saving||state.reauthOpen){toast('请先完成当前操作，再切换页面。','info');onCancel();return}if(!state.dirty){next();return}openModal(`<div class="modal-head"><div><h2>这页还有未保存内容</h2><p>可以继续填写，或放弃刚才的修改。</p></div></div><div class="modal-actions"><button class="btn btn-primary" data-close>继续填写</button><button class="btn btn-danger" id="discard-change">放弃修改</button></div>`);const root=$('#modal-root');root.navigationCancel=onCancel;$('#discard-change').addEventListener('click',()=>{if(state.saving||state.reauthOpen)return;delete root.navigationCancel;state.dirty=false;closeModal();next()})}
+function attemptNavigate(next,onCancel=()=>{}){
+  if(state.saving||state.reauthOpen){toast('请先完成当前操作，再切换页面。','info');onCancel();return}
+  if(state.route==='date-marks'&&$('#date-marks-workspace')?.dateMarksController?.hasUnsavedDateForm()){
+    // Keep the date dialog mounted while the browser asks about leaving.
+    if(window.confirm('日期还未保存，确定离开并放弃填写吗？'))next();else onCancel();
+    return;
+  }
+  if(!state.dirty){next();return}
+  openModal(`<div class="modal-head"><div><h2>这页还有未保存内容</h2><p>可以继续填写，或放弃刚才的修改。</p></div></div><div class="modal-actions"><button class="btn btn-primary" data-close>继续填写</button><button class="btn btn-danger" id="discard-change">放弃修改</button></div>`);
+  const root=$('#modal-root');root.navigationCancel=onCancel;
+  $('#discard-change').addEventListener('click',()=>{if(state.saving||state.reauthOpen)return;delete root.navigationCancel;state.dirty=false;closeModal();next()});
+}
 
 function bindCalendar(){
  const card=$('#stage-calendar');if(!card)return;
@@ -1446,7 +1463,11 @@ function restoreBrowserRoute(target){
 
 const browserNavigation=createBrowserNavigator({window,guard:(next,cancel)=>attemptNavigate(next,cancel),restore:restoreBrowserRoute});
 
-window.addEventListener('beforeunload',e=>{if(state.dirty){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{
+  if(state.dirty||(state.route==='date-marks'&&$('#date-marks-workspace')?.dateMarksController?.hasUnsavedDateForm())){
+    e.preventDefault();e.returnValue='';
+  }
+});
 function saveShortcut(event){if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'&&state.user!==null&&!state.saving&&!state.reauthOpen&&!(typeof document!=='undefined'&&document.querySelector?.('#modal-root .modal'))&&TYPES[state.route]&&state.current?.status==='draft'&&state.current.period===defaultPeriod(state.current.type)){event.preventDefault();saveCurrent().catch(()=>{})}}
 document.addEventListener('keydown',saveShortcut);
 initializeToasts($('#toast-root'));
