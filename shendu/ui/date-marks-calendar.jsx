@@ -1,9 +1,9 @@
 import * as React from 'react';
 import {zhCN} from 'date-fns/locale';
 import {Button} from './components/ui/button';
-import {Calendar, CalendarDayButton} from './components/ui/calendar';
+import {AlmanacCalendar, CalendarAlmanacDayButton, calendarValue} from './calendar-almanac';
 import {calendarDate, calendarDateLibrary} from './calendar-date';
-import {calendarValue} from './surfaces';
+import {lunarDateLabel} from './lunar-calendar';
 import {mountComponent} from './runtime';
 import {dateMarksInMonth, formatMarkDate} from '../public/date-marks-domain.js';
 import './date-marks-calendar.css';
@@ -16,7 +16,7 @@ const weekdayName = date => `星期${weekdays[date.getDay()]}`;
 const monthName = date => `${date.getFullYear()}年${date.getMonth() + 1}月`;
 
 function DateMarkDayButton(props) {
-  return <CalendarDayButton {...props} data-day={calendarValue(props.day.date)}
+  return <CalendarAlmanacDayButton {...props}
     aria-current={props.modifiers.today ? 'date' : undefined}/>;
 }
 
@@ -35,7 +35,8 @@ function DateMarksCalendar({today, entries, lunarDates, onCreate, isCurrent}) {
     const byDay = selectedMonth === month ? markedDays : dateMarksInMonth(entries, selectedMonth, lunarDates);
     return byDay.get(selected) ?? [];
   }, [entries, lunarDates, markedDays, month, selected, selectedMonth]);
-  const lunar = lunarDates?.fromSolar(selected);
+  const lunar = React.useMemo(() => lunarDateLabel(selected), [selected]);
+  const observances = [...new Set([...lunar.festivals, lunar.solarTerm].filter(Boolean))];
 
   function returnToToday() {
     if (!isCurrent()) return;
@@ -57,7 +58,7 @@ function DateMarksCalendar({today, entries, lunarDates, onCreate, isCurrent}) {
     </header>
     <div className="date-marks-calendar-spread">
       <div className="date-marks-calendar-grid sd-calendar">
-        <Calendar mode="single" required fixedWeeks showOutsideDays={false}
+        <AlmanacCalendar mode="single" required fixedWeeks showOutsideDays={false}
           month={calendarDate(`${month}-01`)} selected={calendarDate(selected)}
           today={calendarDate(today)} dateLib={dateLib} locale={zhCN} weekStartsOn={1}
           startMonth={firstMonth} endMonth={lastMonth}
@@ -86,7 +87,8 @@ function DateMarksCalendar({today, entries, lunarDates, onCreate, isCurrent}) {
       <section className="date-marks-calendar-agenda" aria-labelledby="date-marks-calendar-selected">
         <div className="date-marks-calendar-selection" aria-live="polite" aria-atomic="true">
           <h3 id="date-marks-calendar-selected"><time dateTime={selected}>{formatMarkDate(selected)}</time></h3>
-          <p>{weekdayName(calendarDate(selected))}{lunar ? ` · 农历${lunarDates.format(lunar.month, lunar.day)}` : ''}</p>
+          <p>{weekdayName(calendarDate(selected))} · 农历{lunar.monthName}{lunar.dayName}
+            {observances.length > 0 && <span className="date-marks-calendar-observances"> · {observances.join(' · ')}</span>}</p>
           {dayEntries.length ? <ul className="date-marks-calendar-entries" role="list">
             {dayEntries.map(entry => <li key={entry.id}>
               <div className="date-marks-calendar-entry-title">

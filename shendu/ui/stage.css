@@ -46,16 +46,15 @@
 .stage-calendar.sd-calendar .stage-calendar-cell .stage-day{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:calc(100% - 6px);max-width:66px;min-width:0;height:51px;min-height:51px;margin:0 auto;padding:5px 1px 4px;border:1px solid transparent;border-radius:11px;background:transparent;box-shadow:none;color:#344d40;opacity:1;font:500 .94rem/1 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;transition:outline-color .15s,color .15s;aspect-ratio:auto}
 .stage-calendar.sd-calendar .rdp-disabled{opacity:1}
 .stage-calendar.sd-calendar .stage-calendar-cell .stage-day:disabled{opacity:1;color:#687267;background:transparent;cursor:default}
-.stage-calendar .stage-day-number{font:500 1rem/1.1 "Microsoft YaHei",sans-serif;opacity:1!important}
-.stage-calendar .stage-day-lunar{max-width:100%;font:400 .66rem/1.25 "Microsoft YaHei",sans-serif;white-space:nowrap;color:#667264;opacity:1!important;letter-spacing:.01em}
-.stage-calendar .stage-day-term .stage-day-lunar{color:#936032;font-weight:650}
+.stage-calendar{--almanac-size:.66rem;--almanac-muted:#667264}
+.stage-calendar .stage-day-number{font:500 1rem/1.1 "Microsoft YaHei",sans-serif}
 .stage-calendar .stage-day-mark{position:absolute;right:5px;top:5px;display:block;width:8px;height:8px;font:800 8px/8px "Microsoft YaHei",sans-serif;text-align:center;opacity:1!important}
 .stage-calendar.sd-calendar .stage-calendar-cell .stage-day-draft{background:#f6ebd5;color:#805c25;border-color:#e7d6b1}
 .stage-calendar.sd-calendar .stage-calendar-cell .stage-day-completed{background:#e3eee4;color:#28513c;border-color:#c5d8c8}
 .stage-calendar.sd-calendar .stage-calendar-cell .stage-day-verified{background:#175c52;color:#fff;border-color:#175c52}
-.stage-calendar .stage-day-verified .stage-day-lunar{color:#eaf3ef}
-.stage-calendar .stage-day-draft .stage-day-lunar{color:#77592d}
-.stage-calendar .stage-day-completed .stage-day-lunar{color:#3c5e49}
+.stage-calendar .stage-day-verified{--almanac-muted:#eaf3ef;--almanac-term:#ffedcb;--almanac-festival:#ffdfd1}
+.stage-calendar .stage-day-draft{--almanac-muted:#77592d}
+.stage-calendar .stage-day-completed{--almanac-muted:#3c5e49}
 .stage-calendar.sd-calendar .stage-calendar-cell .stage-day-today{outline:1.5px solid #ad513c;outline-offset:0;font-weight:750}
 .stage-calendar.sd-calendar .stage-calendar-cell .stage-day:not(:disabled):hover{background:color-mix(in srgb,#175c52 8%,transparent);outline:1px solid #4c7a6b;outline-offset:0;transform:none;box-shadow:none}
 .stage-calendar.sd-calendar .stage-calendar-cell .stage-day-verified:not(:disabled):hover{background:#124941;outline-color:#124941}
@@ -151,7 +150,7 @@
   .stage-calendar.sd-calendar .stage-calendar-cell{height:54px;padding-block:2px}
   .stage-calendar.sd-calendar .stage-calendar-cell .stage-day{width:calc(100% - 4px);min-width:0;height:48px;min-height:48px;gap:4px;border-radius:9px}
   .stage-calendar .stage-day-number{font-size:.86rem}
-  .stage-calendar .stage-day-lunar{font-size:.53rem}
+  .stage-calendar{--almanac-size:.56rem}
   .stage-calendar .stage-day-mark{right:3px;top:3px;font-size:6px}
   .workspace-calendar .stage-summary-item{padding-inline:10px;min-height:76px;gap:8px}
   .workspace-calendar .stage-summary-label{font-size:.64rem;line-height:1.6}
@@ -169,7 +168,6 @@
   .stage-calendar.sd-calendar .stage-calendar-cell .stage-day{width:calc(100% - 2px);min-width:0;height:46px;min-height:46px;gap:4px;border-radius:8px}
   .stage-calendar.sd-calendar .stage-calendar-cell{height:51px}
   .stage-calendar .stage-day-number{font-size:.8rem}
-  .stage-calendar .stage-day-lunar{font-size:.5rem}
   .stage-calendar .stage-day-mark{right:2px;top:2px;font-size:5px}
   .stage-calendar .stage-month-number{font-size:2rem}
   .workspace-calendar .stage-summary-item{padding-inline:7px}

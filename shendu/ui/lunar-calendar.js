@@ -2,6 +2,9 @@ import lunarCalendar from 'lunar-javascript';
 
 const {Solar,LunarYear,LunarUtil}=lunarCalendar;
 const pad=value=>String(value).padStart(2,'0');
+const CHINESE_SOLAR_FESTIVALS=new Set([
+  '元旦节','妇女节','植树节','劳动节','青年节','儿童节','建党节','建军节','教师节','国庆节'
+]);
 
 // Date-only values are interpreted by their explicit calendar fields. Never
 // parse them as UTC or let the browser timezone shift a Beijing calendar day.
@@ -18,14 +21,23 @@ function dateParts(value){
 
 export function lunarDateLabel(value){
   const [year,month,day]=dateParts(value);
-  const lunar=Solar.fromYmd(year,month,day).getLunar();
+  const solar=Solar.fromYmd(year,month,day);
+  const lunar=solar.getLunar();
   const monthName=`${lunar.getMonthInChinese()}月`,dayName=lunar.getDayInChinese(),solarTerm=lunar.getJieQi();
+  const festivals=[
+    ...lunar.getFestivals(),
+    ...(solarTerm==='清明'?[solarTerm]:[]),
+    ...solar.getFestivals().filter(name=>CHINESE_SOLAR_FESTIVALS.has(name)).map(name=>name==='元旦节'?'元旦':name)
+  ];
+  const annotations=new Set(festivals);
+  if(solarTerm)annotations.add(solarTerm);
   return {
     date:`${String(year).padStart(4,'0')}-${pad(month)}-${pad(day)}`,
     year:lunar.getYear(),month:lunar.getMonth(),day:lunar.getDay(),
-    monthName,dayName,solarTerm,
-    label:solarTerm||(lunar.getDay()===1?monthName:dayName),
-    fullLabel:`农历${lunar.getYearInGanZhi()}年${monthName}${dayName}${solarTerm?`，${solarTerm}`:''}`,
+    monthName,dayName,solarTerm,festivals,
+    kind:festivals.length?'festival':solarTerm?'term':'plain',
+    label:festivals[0]||solarTerm||(lunar.getDay()===1?monthName:dayName),
+    fullLabel:[`农历${lunar.getYearInGanZhi()}年${monthName}${dayName}`,...annotations].join('，'),
   };
 }
 
@@ -34,6 +46,9 @@ export function lunarMonthLabels(month){
   const end=new Date(0);end.setUTCFullYear(year,number,0);end.setUTCHours(12,0,0,0);
   const days=new Map();
   for(let day=1;day<=end.getUTCDate();day++){
+    // Keep the civil day in the picker when the lunar library has no label
+    // for one of the dates skipped in the 1582 Gregorian calendar reform.
+    if(year===1582&&number===10&&day>=5&&day<=14)continue;
     const value=`${String(year).padStart(4,'0')}-${pad(number)}-${pad(day)}`;
     days.set(value,lunarDateLabel(value));
   }

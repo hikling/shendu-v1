@@ -18,6 +18,32 @@ const surface=document.getElementById('surface'),calendar=document.getElementByI
 const notifications=document.createElement('div');notifications.id='notifications';document.body.append(notifications);ui.initializeToasts(notifications);
 const settle=()=>new Promise(resolve=>setTimeout(resolve,30));
 
+test('review, stage and date marks calendars display the same lunar days, festivals and solar terms',t=>{
+  t.after(()=>ui.disposeUi(calendar));
+  const today='2026-02-17';
+  const expectLabels=selector=>{
+    const day=number=>calendar.querySelector(selector(`2026-02-${number}`));
+    for(const [number, label, kind] of [['15','廿八','plain'],['16','除夕','festival'],['17','春节','festival'],['18','雨水','term']]){
+      const annotation=day(number).querySelector('.calendar-almanac-label');
+      assert.equal(annotation.textContent,label,`visible ${label} on ${number}`);
+      assert.equal(annotation.dataset.calendarAlmanac,kind);
+      assert.match(day(number).getAttribute('aria-label'),new RegExp(`农历.*${label}`));
+    }
+  };
+  ui.showVerificationCalendar(calendar,{value:'2026-02-18',month:'2026-02',minimum:today,locked:false,today,onSelect:()=>{}});
+  expectLabels(date=>`[data-verify-day="${date}"]`);
+  assert.equal(calendar.querySelector('[data-verify-day="2026-02-16"]').disabled,true);
+  ui.disposeUi(calendar);
+  ui.showStageCalendar(calendar,{month:'2026-02',today,records:[],statusLabels:{},onMonthChange:()=>{},onSelect:()=>{}});
+  expectLabels(date=>`[data-calendar-date="${date}"]`);
+  ui.disposeUi(calendar);
+  const entries=[{id:'festival',kind:'countdown',date:today,title:'团圆饭'}];
+  ui.showDateMarksCalendar(calendar,{today,entries,lunarDates:ui.dateMarkLunar,onCreate:()=>{}});
+  expectLabels(date=>`button[data-day="${date}"]`);
+  assert.ok(calendar.querySelector(`button[data-day="${today}"]`).closest('.date-marks-calendar-marked'));
+  assert.match(calendar.querySelector('.date-marks-calendar-agenda').textContent,/春节.*团圆饭/s);
+});
+
 test('date marks calendar displays lunar occurrences and opens an editor for the selected civil date',async t=>{
   t.after(()=>ui.disposeUi(calendar));
   const entries=[
@@ -310,7 +336,7 @@ test('verification calendar retains civil dates under inconsistent timezone APIs
         buttons.forEach((button,day)=>{
           const value=`${month}-${String(day+1).padStart(2,'0')}`;
           assert.equal(button.dataset.verifyDay,value);assert.equal(button.dataset.day,value,'day identity ignores spoofed Intl defaults');
-          assert.equal(button.textContent,String(day+1));
+          assert.equal(button.querySelector('.calendar-almanac-number').textContent,String(day+1));
           assert.equal([...button.parentElement.parentElement.children].indexOf(button.parentElement),(first+day)%7,`${value}: actual weekday cell`);
           assert.equal(rows.indexOf(button.closest('.rdp-week')),Math.floor((first+day)/7),`${value}: actual week`);
         });

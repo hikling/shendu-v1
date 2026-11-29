@@ -43,7 +43,14 @@
 .sd-calendar .rdp-disabled{opacity:1}
 .sd-calendar .rdp-disabled button{opacity:.45;cursor:default}
 .sd-calendar .rdp-selected button,.sd-calendar button[data-selected-single="true"]{background:var(--daily-accent,var(--primary));color:var(--primary-contrast);border-color:var(--daily-accent,var(--primary))}
+.calendar-almanac-day > .calendar-almanac-number{font-size:inherit;opacity:1}
+.calendar-almanac-day > .calendar-almanac-label{max-width:100%;color:var(--almanac-muted,#52635a);font:500 var(--almanac-size,.64rem)/1.2 "Microsoft YaHei",sans-serif;opacity:1;overflow-wrap:anywhere}
+.calendar-almanac-day > .calendar-almanac-label[data-calendar-almanac="term"]{color:var(--almanac-term,#82532e);font-weight:650}
+.calendar-almanac-day > .calendar-almanac-label[data-calendar-almanac="festival"]{color:var(--almanac-festival,#9b4030);font-weight:700}
+.rdp-selected .calendar-almanac-day{--almanac-muted:currentColor;--almanac-term:currentColor;--almanac-festival:currentColor}
 .sd-verification-calendar .rdp-day button{background:var(--daily-white,#fffdf8);color:var(--daily-ink,var(--ink));border-color:var(--line)}
+.sd-verification-calendar .rdp-day{height:44px}
+.sd-verification-calendar .rdp-day button.calendar-almanac-day{width:min(100%,40px);height:42px;border-radius:8px;aspect-ratio:auto}
 .sd-verification-calendar .rdp-day button[data-selected-single="true"]{background:var(--daily-accent);color:white;border-color:var(--daily-accent)}
 .sd-verification-calendar .rdp-caption_label{color:var(--daily-ink,var(--ink))}
 .sd-verification-calendar .rdp-nav{z-index:1}
@@ -52,5 +59,6 @@
 [data-sonner-toaster]{z-index:150!important}
 [data-sonner-toaster][data-y-position="top"]{top:72px!important}
 @media(max-width:620px){.sd-calendar .rdp-month_grid{border-spacing:2px 3px}.sd-calendar .rdp-day button{width:30px;height:30px}.sd-calendar .rdp-day{height:32px}}
+@media(max-width:620px){.sd-verification-calendar{--almanac-size:.58rem}.sd-verification-calendar .rdp-day{height:44px}}
 
 .sd-mobile-menu-host{display:contents}
