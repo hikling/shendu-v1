@@ -23,7 +23,7 @@
 }
 
 .date-marks-calendar .date-marks-calendar-today,
-.date-marks-calendar .date-marks-calendar-add {
+.date-marks-calendar-agenda .date-marks-calendar-add {
   min-height: 40px;
   color: var(--date-teal);
   border: 1px solid var(--date-line);
@@ -33,7 +33,7 @@
 }
 
 .date-marks-calendar .date-marks-calendar-today:hover,
-.date-marks-calendar .date-marks-calendar-add:hover {
+.date-marks-calendar-agenda .date-marks-calendar-add:hover {
   border-color: var(--date-teal);
   background: #edf6ef;
 }
@@ -117,15 +117,15 @@
   outline-offset: -4px;
 }
 
-.date-marks-calendar [data-review-status="draft"] {
+:is(.date-marks-calendar, .date-marks-calendar-agenda) [data-review-status="draft"] {
   --date-review-ink: #805c25;
 }
 
-.date-marks-calendar [data-review-status="completed"] {
+:is(.date-marks-calendar, .date-marks-calendar-agenda) [data-review-status="completed"] {
   --date-review-ink: #35664e;
 }
 
-.date-marks-calendar [data-review-status="verified"] {
+:is(.date-marks-calendar, .date-marks-calendar-agenda) [data-review-status="verified"] {
   --date-review-ink: #176b67;
 }
 
@@ -165,7 +165,7 @@
 
 .date-marks-calendar-grid.sd-calendar button:focus-visible,
 .date-marks-calendar .date-marks-calendar-today:focus-visible,
-.date-marks-calendar .date-marks-calendar-add:focus-visible {
+.date-marks-calendar-agenda .date-marks-calendar-add:focus-visible {
   outline: 2px solid var(--date-teal);
   outline-offset: 2px;
 }
@@ -194,13 +194,13 @@
 
 .date-marks-calendar-agenda {
   min-width: 0;
-  padding: clamp(16px, 2.8vw, 30px);
-  border-block-start: 1px solid var(--date-line);
-  border-radius: 0 0 18px 18px;
+  padding: var(--date-sidebar-padding);
+  border-block-end: 1px solid var(--date-line);
+  border-radius: 18px 18px 0 0;
   background: #f4f8f1;
 }
 
-.date-marks-calendar-selection > h3 {
+.date-marks-calendar-selection > h2 {
   margin: 0;
   color: var(--date-ink);
   font: 800 clamp(1.2rem, 2.4vw, 1.72rem)/1.45 var(--mobile-songti, var(--date-serif));

@@ -115,7 +115,10 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     <div class="date-marks-resume" data-date-resume></div>
     <div class="date-marks-dashboard" hidden>
       <div data-date-calendar></div>
-      <div data-date-upcoming></div>
+      <div class="date-marks-sidebar">
+        <div data-date-agenda></div>
+        <div data-date-upcoming></div>
+      </div>
     </div>
     <div data-date-contents></div>
   </section>`);
@@ -123,6 +126,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
   const contents = container.querySelector('[data-date-contents]');
   const dashboard = container.querySelector('.date-marks-dashboard');
   const calendarHost = container.querySelector('[data-date-calendar]');
+  const agendaHost = container.querySelector('[data-date-agenda]');
   const upcomingHost = container.querySelector('[data-date-upcoming]');
   const create = container.querySelector('.date-marks-create');
   const headerDate = container.querySelector('.date-marks-today time');
@@ -133,7 +137,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     const upcoming = upcomingDateMarks(snapshot.entries, today, lunarDates);
     const expanded = upcomingHost.querySelector('.date-marks-upcoming-more')?.open;
     create.disabled = false;
-    calendar = showCalendar?.(calendarHost, {today, entries: snapshot.entries, reviewRecords, lunarDates, isCurrent: current, onCreate: date => createDate('countdown', date)});
+    calendar = showCalendar?.(calendarHost, {agendaHost, today, entries: snapshot.entries, reviewRecords, lunarDates, isCurrent: current, onCreate: date => createDate('countdown', date)});
     render(upcomingHost, upcomingSection(upcoming, expanded));
     render(contents, `<div class="date-marks-columns">${Object.keys(KINDS).map(kind => markSection(kind, entries.filter(entry => entry.kind === kind), today, lunarDates)).join('')}</div>`);
     dashboard.hidden = false;

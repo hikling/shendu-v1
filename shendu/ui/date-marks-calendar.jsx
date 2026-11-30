@@ -1,4 +1,5 @@
 import * as React from 'react';
+import {createPortal} from 'react-dom';
 import {zhCN} from 'date-fns/locale';
 import {Button} from './components/ui/button';
 import {AlmanacCalendar, CalendarAlmanacDayButton, calendarValue} from './calendar-almanac';
@@ -31,7 +32,7 @@ function DateMarkDayButton(props) {
     aria-current={props.modifiers.today ? 'date' : undefined}/>;
 }
 
-function DateMarksCalendar({today, entries, reviewRecords = emptyReviews, lunarDates, onCreate, isCurrent}) {
+function DateMarksCalendar({agendaHost, today, entries, reviewRecords = emptyReviews, lunarDates, onCreate, isCurrent}) {
   // An unpinned date follows Beijing midnight. Browsed months and explicitly
   // selected days stay put when a record changes or the page regains focus.
   const [pinnedMonth, setPinnedMonth] = React.useState(null);
@@ -71,7 +72,7 @@ function DateMarksCalendar({today, entries, reviewRecords = emptyReviews, lunarD
     setPinnedMonth(value === today ? null : value.slice(0, 7));
   }
 
-  return <section className="date-marks-calendar sd-surface" aria-labelledby="date-marks-calendar-title">
+  return <><section className="date-marks-calendar sd-surface" aria-labelledby="date-marks-calendar-title">
     <header className="date-marks-calendar-head date-mark-section-head">
       <h2 id="date-marks-calendar-title">日历</h2>
       <Button type="button" variant="ghost" className="date-marks-calendar-today" onClick={returnToToday}>回到今天</Button>
@@ -111,9 +112,12 @@ function DateMarksCalendar({today, entries, reviewRecords = emptyReviews, lunarD
           </li>)}
         </ul>
       </div>
-      <section className="date-marks-calendar-agenda" aria-labelledby="date-marks-calendar-selected">
+    </div>
+  </section>
+  {createPortal(
+      <section className="date-marks-calendar-agenda sd-surface" aria-labelledby="date-marks-calendar-selected">
         <div className="date-marks-calendar-selection" aria-live="polite" aria-atomic="true">
-          <h3 id="date-marks-calendar-selected"><time dateTime={selected}>{formatMarkDate(selected)}</time></h3>
+          <h2 id="date-marks-calendar-selected"><time dateTime={selected}>{formatMarkDate(selected)}</time></h2>
           <p>{weekdayName(calendarDate(selected))} · 农历{lunar.monthName}{lunar.dayName}
             {observances.length > 0 && <span className="date-marks-calendar-observances"> · {observances.join(' · ')}</span>}</p>
           {selectedReview && <p className="date-marks-calendar-review-summary" data-review-status={selectedStatus}>
@@ -132,12 +136,11 @@ function DateMarksCalendar({today, entries, reviewRecords = emptyReviews, lunarD
         </div>
         <Button type="button" variant="outline" className="date-marks-calendar-add"
           onClick={() => {if (isCurrent()) onCreate(selected);}}>添加这一天</Button>
-      </section>
-    </div>
-  </section>;
+      </section>, agendaHost)}
+  </>;
 }
 
-export function showDateMarksCalendar(container, {isCurrent, ...options}) {
-  return mountComponent(container, <DateMarksCalendar {...options}
-    isCurrent={() => container.isConnected && (isCurrent?.() ?? true)}/>);
+export function showDateMarksCalendar(container, {agendaHost, isCurrent, ...options}) {
+  return mountComponent(container, <DateMarksCalendar {...options} agendaHost={agendaHost}
+    isCurrent={() => container.isConnected && agendaHost.isConnected && (isCurrent?.() ?? true)}/>, {owner: agendaHost});
 }

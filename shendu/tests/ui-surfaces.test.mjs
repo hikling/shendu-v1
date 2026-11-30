@@ -6,7 +6,7 @@ import {verificationMinimum} from '../public/verification-policy.js';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
-const dom=new JSDOM('<!doctype html><body><button id="origin">打开</button><div id="surface"></div><div id="calendar"></div></body>',{url:'http://localhost'});
+const dom=new JSDOM('<!doctype html><body><button id="origin">打开</button><div id="surface"></div><div id="calendar"></div><div id="agenda"></div></body>',{url:'http://localhost'});
 const win=dom.window;
 for(const name of ['window','document','HTMLElement','HTMLInputElement','HTMLTextAreaElement','HTMLSelectElement','HTMLButtonElement','HTMLFormElement','Element','DocumentFragment','Node','NodeFilter','Event','CustomEvent','KeyboardEvent','MouseEvent','MutationObserver','getComputedStyle','FormData'])globalThis[name]=win[name];
 Object.defineProperty(globalThis,'navigator',{value:win.navigator,configurable:true});
@@ -15,6 +15,7 @@ globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};
 win.HTMLElement.prototype.scrollIntoView=function(){};
 const ui=await import('../public/ui/shadcn.js');
 const surface=document.getElementById('surface'),calendar=document.getElementById('calendar');
+const agendaHost=document.getElementById('agenda');
 const notifications=document.createElement('div');notifications.id='notifications';document.body.append(notifications);ui.initializeToasts(notifications);
 const settle=()=>new Promise(resolve=>setTimeout(resolve,30));
 
@@ -35,10 +36,11 @@ test('review and date marks calendars display the same lunar days, festivals and
   assert.equal(calendar.querySelector('[data-verify-day="2026-02-16"]').disabled,true);
   ui.disposeUi(calendar);
   const entries=[{id:'festival',kind:'countdown',date:today,title:'团圆饭'}];
-  ui.showDateMarksCalendar(calendar,{today,entries,lunarDates:ui.dateMarkLunar,onCreate:()=>{}});
+  ui.showDateMarksCalendar(calendar,{agendaHost,today,entries,lunarDates:ui.dateMarkLunar,onCreate:()=>{}});
   expectLabels(date=>`button[data-day="${date}"]`);
   assert.ok(calendar.querySelector(`button[data-day="${today}"]`).closest('.date-marks-calendar-marked'));
-  assert.match(calendar.querySelector('.date-marks-calendar-agenda').textContent,/春节.*团圆饭/s);
+  assert.equal(calendar.querySelector('.date-marks-calendar-agenda'),null);
+  assert.match(agendaHost.textContent,/春节.*团圆饭/s);
 });
 
 test('date marks calendar displays lunar occurrences and opens an editor for the selected civil date',async t=>{
@@ -48,10 +50,11 @@ test('date marks calendar displays lunar occurrences and opens an editor for the
     {id:'countdown',kind:'countdown',date:'2027-02-06',title:'旅行出发',note:'早班车'},
   ];
   const created=[];
-  const options={today:'2027-02-05',entries,lunarDates:ui.dateMarkLunar,onCreate:date=>created.push(date)};
+  const options={agendaHost,today:'2027-02-05',entries,lunarDates:ui.dateMarkLunar,onCreate:date=>created.push(date)};
   const control=ui.showDateMarksCalendar(calendar,options);
   const day=date=>calendar.querySelector(`button[data-day="${date}"]`);
-  const selected=()=>calendar.querySelector('#date-marks-calendar-selected time').dateTime;
+  const selected=()=>agendaHost.querySelector('#date-marks-calendar-selected time').dateTime;
+  const add=agendaHost.querySelector('.date-marks-calendar-add');
   const root=calendar.querySelector('[data-slot="calendar"]');
   const next=calendar.querySelector('[aria-label="下个月"]');
   assert.equal(selected(),'2027-02-05');
@@ -67,9 +70,9 @@ test('date marks calendar displays lunar occurrences and opens an editor for the
   assert.equal(selected(),'2027-02-05');
   marked.click();await settle();
   assert.equal(selected(),'2027-02-06');
-  assert.match(calendar.querySelector('.date-marks-calendar-agenda').textContent,/农历正月初一/);
-  assert.deepEqual([...calendar.querySelectorAll('.date-marks-calendar-entries strong')].map(node=>node.textContent),['家人生日','旅行出发']);
-  calendar.querySelector('.date-marks-calendar-add').click();
+  assert.match(agendaHost.textContent,/农历正月初一/);
+  assert.deepEqual([...agendaHost.querySelectorAll('.date-marks-calendar-entries strong')].map(node=>node.textContent),['家人生日','旅行出发']);
+  add.click();
   assert.deepEqual(created,['2027-02-06']);
   next.focus();next.click();await settle();
   assert.equal(calendar.querySelector('[data-slot="calendar"]'),root);
@@ -79,19 +82,21 @@ test('date marks calendar displays lunar occurrences and opens an editor for the
   ui.showDateMarksCalendar(calendar,{...options,entries:[entries[0]]});
   assert.ok(day('2027-03-01'));
   assert.equal(document.activeElement,next);
-  assert.deepEqual([...calendar.querySelectorAll('.date-marks-calendar-entries strong')].map(node=>node.textContent),['家人生日']);
+  assert.deepEqual([...agendaHost.querySelectorAll('.date-marks-calendar-entries strong')].map(node=>node.textContent),['家人生日']);
+  assert.equal(agendaHost.querySelector('.date-marks-calendar-add'),add);
   calendar.querySelector('.date-marks-calendar-today').click();await settle();
   assert.equal(selected(),'2027-02-05');
   assert.ok(day('2027-02-05'));
   control.dispose();
   assert.equal(calendar.children.length,0);
+  assert.equal(agendaHost.children.length,0);
 });
 
 test('date marks calendar follows Beijing midnight until a different day is chosen',async t=>{
   t.after(()=>ui.disposeUi(calendar));
-  const options={entries:[],lunarDates:ui.dateMarkLunar,onCreate:()=>{}};
+  const options={agendaHost,entries:[],lunarDates:ui.dateMarkLunar,onCreate:()=>{}};
   const show=today=>ui.showDateMarksCalendar(calendar,{...options,today});
-  const selected=()=>calendar.querySelector('#date-marks-calendar-selected time').dateTime;
+  const selected=()=>agendaHost.querySelector('#date-marks-calendar-selected time').dateTime;
   show('2026-12-31');
   assert.equal(selected(),'2026-12-31');
   show('2027-01-01');
@@ -107,7 +112,7 @@ test('date marks calendar shows daily review status alongside personal dates and
   t.after(()=>ui.disposeUi(calendar));
   const today='2026-11-30';
   const entries=[{id:'personal',kind:'countdown',date:today,title:'旅行出发'}];
-  const options={today,entries,lunarDates:ui.dateMarkLunar,onCreate:()=>{}};
+  const options={agendaHost,today,entries,lunarDates:ui.dateMarkLunar,onCreate:()=>{}};
   ui.showDateMarksCalendar(calendar,{...options,reviewRecords:[
     {period:'2026-11-27',status:'draft'},
     {period:'2026-11-27',status:'verified'},
@@ -115,7 +120,7 @@ test('date marks calendar shows daily review status alongside personal dates and
     {period:today,status:'verified'},
   ]});
   const day=date=>calendar.querySelector(`button[data-day="${date}"]`);
-  const summary=()=>calendar.querySelector('.date-marks-calendar-review-summary');
+  const summary=()=>agendaHost.querySelector('.date-marks-calendar-review-summary');
   const draft=day('2026-11-27');
   for(const [date,status,mark,label] of [
     ['2026-11-27','draft','—','草稿'],['2026-11-28','completed','●','已完成'],[today,'verified','✓','已验证'],
@@ -128,15 +133,15 @@ test('date marks calendar shows daily review status alongside personal dates and
   assert.ok(day(today).closest('.date-marks-calendar-marked'));
   assert.equal(day(today).getAttribute('aria-current'),'date');
   assert.equal(summary().dataset.reviewStatus,'verified');
-  assert.match(calendar.querySelector('.date-marks-calendar-agenda').textContent,/每日复盘\s*已验证.*旅行出发/s);
+  assert.match(agendaHost.textContent,/每日复盘\s*已验证.*旅行出发/s);
   assert.equal(calendar.querySelectorAll('.date-marks-calendar-legend li').length,4);
 
   draft.click();await settle();
   assert.equal(summary().dataset.reviewStatus,'draft');
-  assert.equal(calendar.querySelector('.date-marks-calendar-empty'),null);
+  assert.equal(agendaHost.querySelector('.date-marks-calendar-empty'),null);
   ui.showDateMarksCalendar(calendar,{...options,reviewRecords:[{period:'2026-11-27',status:'verified'}]});
   assert.equal(day('2026-11-27'),draft);
-  assert.equal(calendar.querySelector('#date-marks-calendar-selected time').dateTime,'2026-11-27');
+  assert.equal(agendaHost.querySelector('#date-marks-calendar-selected time').dateTime,'2026-11-27');
   assert.equal(summary().dataset.reviewStatus,'verified');
   assert.equal(draft.dataset.reviewMark,'✓');
   assert.equal(day('2026-11-28').hasAttribute('data-review-mark'),false);

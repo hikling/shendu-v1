@@ -85,7 +85,7 @@ function fixture(testContext, respond, showCalendar, reviewRecords) {
   };
 }
 
-test('calendar keeps its host after save and opens the existing editor on the selected date', async t => {
+test('calendar and its adjacent agenda keep their hosts after adding the selected date', async t => {
   const renders = [];
   const reviewRecords = [{period:'2030-02-03',status:'verified'}];
   let disposed = false;
@@ -96,9 +96,13 @@ test('calendar keeps its host after save and opens the existing editor on the se
   await settle();
   const initial = renders[0];
   const dashboard = f.$('.date-marks-dashboard');
+  const sidebar = f.$('.date-marks-sidebar');
+  const agendaHost = f.$('[data-date-agenda]');
   const upcomingHost = f.$('[data-date-upcoming]');
-  assert.deepEqual([...dashboard.children], [initial.host, upcomingHost]);
+  assert.deepEqual([...dashboard.children], [initial.host, sidebar]);
+  assert.deepEqual([...sidebar.children], [agendaHost, upcomingHost]);
   assert.equal(initial.host, f.$('[data-date-calendar]'));
+  assert.equal(initial.agendaHost, agendaHost);
   assert.ok(upcomingHost.querySelector('.date-marks-upcoming'));
   assert.equal(dashboard.nextElementSibling, f.$('[data-date-contents]'));
   assert.equal(initial.today, dateMarksToday());
@@ -111,6 +115,8 @@ test('calendar keeps its host after save and opens the existing editor on the se
   await settle();
   assert.equal(f.calls[1].body.entries.at(-1).date,'2030-02-03');
   assert.equal(renders.at(-1).host, initial.host);
+  assert.equal(renders.at(-1).agendaHost, agendaHost);
+  assert.equal(f.$('[data-date-agenda]'), agendaHost);
   assert.equal(f.$('[data-date-upcoming]'), upcomingHost);
   assert.equal(renders.at(-1).reviewRecords,reviewRecords);
   assert.equal(renders.at(-1).entries.at(-1).title,'日历添加');

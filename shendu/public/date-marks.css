@@ -111,8 +111,17 @@
   min-height: 40px;
 }
 
+.date-marks-sidebar {
+  --date-sidebar-padding: clamp(16px, 2.3vw, 25px);
+  min-width: 0;
+  border: 1px solid var(--date-line);
+  border-radius: 19px;
+  background: var(--date-paper);
+}
+
 .date-marks-upcoming {
   --mark-accent: var(--date-teal);
+  padding: 12px var(--date-sidebar-padding) var(--date-sidebar-padding);
 }
 
 .date-marks-upcoming-list {
