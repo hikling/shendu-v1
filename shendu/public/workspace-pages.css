@@ -460,17 +460,15 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 .sd-dialog.modal{
   width:min(540px,calc(100vw - 24px));
   max-height:min(88dvh,920px);
-  border:1px solid #d5ded1!important;
-  border-radius:22px!important;
-  padding:26px 28px 24px!important;
-  background:
-    linear-gradient(90deg,#176b67 0%,#2b8075 56%,#b27b42 100%) top / 100% 3px no-repeat,
-    linear-gradient(180deg,#fffefb 0%,#faf9f2 100%)!important;
+  border:1px solid #d4dbd0!important;
+  border-radius:14px!important;
+  padding:26px 28px 22px!important;
+  background:#fffefb!important;
   box-shadow:
-    0 24px 64px rgba(18,32,26,.22),
-    0 4px 16px rgba(18,32,26,.08),
-    inset 0 1px 0 rgba(255,255,255,.9)!important;
-  color:#24382f;
+    0 22px 58px rgba(18,32,26,.16),
+    0 2px 8px rgba(18,32,26,.05),
+    inset 0 1px 0 rgba(255,255,255,.95)!important;
+  color:#1f332a;
 }
 .sd-dialog.modal.legacy-dialog{width:min(520px,calc(100vw - 24px))}
 .sd-dialog.modal.verification-dialog{width:min(680px,calc(100vw - 24px))}
@@ -483,10 +481,10 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
   gap:16px;
   padding:0 0 16px;
   margin:0 0 20px;
-  border-bottom:1px solid #e4ebe0;
+  border-bottom:1px solid #e2e6da;
 }
 .sd-dialog.modal .modal-head:has(> .modal-close){
-  padding-right:46px;
+  padding-right:42px;
 }
 .sd-dialog.modal .modal-head>div:first-child{
   flex:1;
@@ -494,37 +492,37 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 }
 .sd-dialog.modal .modal-head h2{
   margin:0;
-  font:800 1.42rem/1.3 "SimSun","宋体","Noto Serif SC",serif;
-  color:#21362c;
+  font:800 1.38rem/1.3 "SimSun","宋体","Noto Serif SC",serif;
+  color:#1d3027;
   letter-spacing:.02em;
 }
 .sd-dialog.modal .modal-head p{
-  margin:6px 0 0;
-  color:#5d6c61;
-  font-size:.84rem;
+  margin:5px 0 0;
+  color:#606f64;
+  font-size:.82rem;
   line-height:1.65;
 }
 
-/* Integrated Top-Right Circular Close Control */
+/* Minimal Architectural Top-Right Close Icon */
 .sd-dialog.modal .modal-close{
   position:absolute!important;
-  top:0!important;
-  right:0!important;
-  width:34px!important;
-  height:34px!important;
+  top:-2px!important;
+  right:-4px!important;
+  width:32px!important;
+  height:32px!important;
   padding:0!important;
   margin:0!important;
-  border:1px solid #d7e0d2!important;
-  border-radius:999px!important;
-  background:#f5f7f1!important;
-  color:#4c6155!important;
+  border:0!important;
+  border-radius:8px!important;
+  background:transparent!important;
+  color:#627167!important;
   display:inline-flex!important;
   align-items:center!important;
   justify-content:center!important;
   font-size:0!important;
   cursor:pointer;
-  box-shadow:inset 0 1px 0 #fff;
-  transition:background .16s,border-color .16s,color .16s,transform .14s;
+  box-shadow:none!important;
+  transition:background .15s,color .15s,transform .14s;
 }
 .sd-dialog.modal .modal-close::before,
 .sd-dialog.modal .modal-close::after{
@@ -533,8 +531,8 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
   inset:auto;
   left:50%;
   top:50%;
-  width:13px;
-  height:1.6px;
+  width:14px;
+  height:1.5px;
   border-radius:2px;
   background:currentColor;
   transform-origin:center;
@@ -542,8 +540,7 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 .sd-dialog.modal .modal-close::before{transform:translate(-50%,-50%) rotate(45deg)}
 .sd-dialog.modal .modal-close::after{transform:translate(-50%,-50%) rotate(-45deg)}
 .sd-dialog.modal .modal-close:hover:not(:disabled){
-  background:#e7efe9!important;
-  border-color:#9cb4a8!important;
+  background:#eef2ec!important;
   color:#175c52!important;
 }
 .sd-dialog.modal .modal-close:active:not(:disabled){transform:scale(.95)}
@@ -668,21 +665,21 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 .sd-dialog.modal .modal-actions .btn,
 .sd-dialog.modal .finance-form-actions .btn,
 .sd-dialog.modal .finance-storage-actions .btn{
-  min-height:40px;
+  min-height:38px;
   padding:0 18px;
-  border-radius:99px;
+  border-radius:8px;
   font-weight:600;
-  font-size:.84rem;
+  font-size:.83rem;
 }
 .sd-dialog.modal .btn-primary{
-  background:#175c52;
-  border-color:#175c52;
+  background:#1b4d44;
+  border-color:#1b4d44;
   color:#fff;
-  box-shadow:0 4px 12px rgba(23,92,82,.16);
+  box-shadow:0 2px 8px rgba(27,77,68,.14);
 }
 .sd-dialog.modal .btn-primary:hover:not(:disabled){
-  background:#124941;
-  border-color:#124941;
+  background:#143d36;
+  border-color:#143d36;
 }
 .sd-dialog.modal .btn-red,
 .sd-dialog.modal .btn-danger{

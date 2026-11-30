@@ -40,17 +40,21 @@ function markCard(entry, today, lunarDates) {
   }
   return `<li class="date-mark-item">
     <article class="card date-mark-card">
-      <div class="date-mark-content">
-        <h3>${esc(entry.title)}</h3>
-        <p class="date-mark-date">${originalDate(entry, lunarDates)}</p>
-        ${next}
-        ${entry.note ? `<p class="date-mark-note">${esc(entry.note)}</p>` : ''}
+      <div class="date-mark-top">
+        <div class="date-mark-content">
+          <h3>${esc(entry.title)}</h3>
+          <p class="date-mark-date">${originalDate(entry, lunarDates)}</p>
+          ${entry.note ? `<p class="date-mark-note">${esc(entry.note)}</p>` : ''}
+        </div>
+        ${metric ? `<div class="date-mark-metric${!recurring && days < 0 ? ' is-past' : ''}">${metric}</div>` : ''}
+      </div>
+      <div class="date-mark-footer">
+        ${next || '<span class="date-mark-next"></span>'}
         <div class="date-mark-actions">
-          <button class="btn btn-ghost" type="button" data-date-action="edit" data-mark-id="${esc(entry.id)}" aria-label="编辑「${esc(entry.title)}」">编辑</button>
-          <button class="btn btn-ghost" type="button" data-date-action="delete" data-mark-id="${esc(entry.id)}" aria-label="删除「${esc(entry.title)}」">删除</button>
+          <button class="link-button" type="button" data-date-action="edit" data-mark-id="${esc(entry.id)}" aria-label="编辑「${esc(entry.title)}」">编辑</button>
+          <button class="link-button" type="button" data-date-action="delete" data-mark-id="${esc(entry.id)}" aria-label="删除「${esc(entry.title)}」">删除</button>
         </div>
       </div>
-      ${metric ? `<div class="date-mark-metric${!recurring && days < 0 ? ' is-past' : ''}">${metric}</div>` : ''}
     </article>
   </li>`;
 }
@@ -67,14 +71,11 @@ function markSection(kind, entries, today, lunarDates) {
   return `<section class="date-mark-section is-${kind}" id="date-section-${kind}" data-kind-panel="${kind}" aria-labelledby="date-section-title-${kind}">
     <header class="date-section-head">
       <div class="date-section-heading">
-        <span class="date-section-badge" aria-hidden="true">${esc(meta.label.slice(0, 1))}</span>
-        <div>
-          <div class="date-section-title-row">
-            <h2 class="date-section-title" id="date-section-title-${kind}">${esc(meta.label)}</h2>
-            <span class="date-section-count">${entries.length} 项</span>
-          </div>
-          <p class="date-section-subtitle">${esc(subtitle)}</p>
+        <div class="date-section-title-row">
+          <h2 class="date-section-title" id="date-section-title-${kind}">${esc(meta.label)}</h2>
+          <span class="date-section-count">${entries.length} 项</span>
         </div>
+        <p class="date-section-subtitle">${esc(subtitle)}</p>
       </div>
       <button class="btn btn-ghost date-section-add" type="button" data-date-action="create" data-mark-kind="${kind}"><span aria-hidden="true">＋</span>添加${esc(meta.label)}</button>
     </header>
@@ -130,11 +131,6 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       </div>
       <div class="date-marks-hero-actions">
         <button class="btn btn-primary date-marks-create" type="button" data-date-action="create" data-mark-kind="countdown" disabled><span aria-hidden="true">＋</span>新建日期</button>
-        <nav class="date-marks-jump-nav" aria-label="分类快速定位" data-date-jump-nav>
-          <button type="button" class="date-marks-jump-pill is-anniversary" data-date-jump="anniversary">纪念日 <strong data-jump-count="anniversary">0</strong></button>
-          <button type="button" class="date-marks-jump-pill is-birthday" data-date-jump="birthday">生日 <strong data-jump-count="birthday">0</strong></button>
-          <button type="button" class="date-marks-jump-pill is-countdown" data-date-jump="countdown">倒计时 <strong data-jump-count="countdown">0</strong></button>
-        </nav>
       </div>
       <div class="history-hero-art date-marks-hero-art" aria-hidden="true">
         <span class="history-hero-orbit"></span>
@@ -169,20 +165,10 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     calendar = showCalendar?.(calendarHost, {agendaHost, today, entries: snapshot.entries, reviewRecords, lunarDates, isCurrent: current, onCreate: date => createDate('countdown', date)});
     render(upcomingHost, upcomingSection(upcoming, expanded));
     const groups = Object.keys(KINDS).map(kind => [kind, entries.filter(entry => entry.kind === kind)]);
-    for (const [kind, items] of groups) {
-      const counter = container.querySelector(`[data-jump-count="${kind}"]`);
-      if (counter) counter.textContent = String(items.length);
-    }
     render(contents, `<section class="date-marks-register" aria-labelledby="date-register-title">
       <header class="date-register-head">
-        <div>
-          <span class="date-register-kicker">全部日程一览</span>
-          <h2 id="date-register-title">光阴纪事</h2>
-        </div>
-        <div class="date-register-summary" aria-label="全部日期统计">
-          <span class="date-register-total">共 <strong>${entries.length}</strong> 项日程</span>
-          <span class="date-register-tags">纪念日 ${groups[0][1].length} · 生日 ${groups[1][1].length} · 倒计时 ${groups[2][1].length}</span>
-        </div>
+        <h2 id="date-register-title">光阴纪事</h2>
+        <p class="date-register-tags" aria-label="全部日期统计">共 ${entries.length} 项 · 纪念日 ${groups[0][1].length} · 生日 ${groups[1][1].length} · 倒计时 ${groups[2][1].length}</p>
       </header>
       <div class="date-marks-showcase-groups">
         ${groups.map(([kind, items]) => markSection(kind, items, today, lunarDates)).join('')}
@@ -527,11 +513,6 @@ export function mountDateMarksPage(container, {request, render, openModal, close
   }
 
   function onClick(event) {
-    const jump = event.target.closest('button[data-date-jump]');
-    if (jump && current()) {
-      container.querySelector(`#date-section-${jump.dataset.dateJump}`)?.scrollIntoView?.({behavior: 'smooth', block: 'start'});
-      return;
-    }
     const button = event.target.closest('button[data-date-action]');
     if (!button || button.disabled || !current()) return;
     const operation = button.dataset.dateAction;

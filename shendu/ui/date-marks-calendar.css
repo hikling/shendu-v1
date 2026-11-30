@@ -321,20 +321,24 @@
 }
 
 
-/* ShenDu Editorial Calendar & Folio Refinements */
+/* ShenDu Architectural Calendar & Folio Refinements */
 :is(.date-marks-calendar,.date-marks-calendar-agenda){
   --date-teal:#175c52;
-  --date-ink:#24382f;
-  --date-muted:#5d6c61;
-  --date-line:#e4ebe0;
+  --date-ink:#1f332a;
+  --date-muted:#606f64;
+  --date-line:#e2e6da;
   --date-serif:"SimSun","宋体","Noto Serif SC",serif;
 }
 .date-marks-calendar.sd-surface{
-  border:1px solid #d7e0d2;
-  border-radius:22px;
-  background:linear-gradient(180deg,#fffefa 0%,#f6f6ef 100%);
-  box-shadow:0 10px 26px rgba(30,52,42,.055),inset 0 1px 0 #fff;
-  padding:22px 24px 20px;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  padding:26px 30px 24px!important;
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
 }
 .date-marks-calendar-grid.sd-calendar .rdp-today button{
   background:#f8f6ec;
@@ -349,7 +353,7 @@
   border-color:#175c52!important;
   color:#fffefb!important;
   outline:none;
-  box-shadow:0 4px 12px rgba(23,92,82,.24);
+  box-shadow:0 3px 10px rgba(23,92,82,.2);
 }
 .date-marks-calendar-grid.sd-calendar .rdp-selected button:hover,
 .date-marks-calendar-grid.sd-calendar .rdp-today.rdp-selected button:hover,
@@ -362,54 +366,69 @@
 .date-marks-calendar-grid.sd-calendar button[data-selected-single="true"] .calendar-almanac-label{
   color:rgba(255,254,251,.88)!important;
 }
+.date-marks-calendar-grid.sd-calendar .date-marks-calendar-marked button::after{
+  width:4px;
+  height:4px;
+  bottom:2px;
+  left:calc(50% - 2px);
+}
+.date-marks-calendar-grid.sd-calendar .date-marks-calendar-marked.rdp-selected button::after{
+  background:rgba(255,254,251,.9);
+  bottom:2px;
+}
 .date-marks-calendar-agenda.sd-surface{
   position:relative;
-  border:1px solid #d7e0d2;
-  border-radius:20px;
-  background:linear-gradient(165deg,#fffefa 0%,#f7f7f0 100%);
-  box-shadow:0 8px 22px rgba(30,52,42,.05),inset 0 1px 0 #fff;
-  padding:20px 22px 22px;
+  border:0!important;
+  border-bottom:1px solid #e2e6da!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  padding:26px 28px 22px!important;
 }
-.date-marks-calendar-agenda.sd-surface::before{
-  content:"";
-  position:absolute;
-  top:22px;
-  left:0;
-  width:3px;
-  height:24px;
-  border-radius:0 3px 3px 0;
-  background:#175c52;
-}
+.date-marks-calendar-agenda.sd-surface::before{display:none!important}
 .date-marks-desk-art{display:none!important}
 .date-marks-almanac-head{
-  padding-bottom:14px;
-  margin-bottom:14px;
-  border-bottom:1px solid #e6ece0;
+  padding-bottom:12px;
+  margin-bottom:12px;
+  border-bottom:1px solid #e6eae0;
 }
 .date-marks-day{
-  font:800 2.3rem/1 Georgia,"Noto Serif SC",serif;
+  font:700 2.3rem/1 Georgia,"Noto Serif SC",serif;
   color:#175c52;
 }
 .date-marks-day small{
   margin-left:4px;
-  font:600 .9rem/1 "Noto Sans SC","Microsoft YaHei",sans-serif;
+  font:500 .88rem/1 "Noto Sans SC","Microsoft YaHei",sans-serif;
   color:#586a5e;
 }
+.date-marks-calendar-selection>.date-marks-calendar-empty{
+  margin:10px 0 0!important;
+  font-size:.82rem;
+  color:#6c7b70;
+}
 .date-marks-calendar-add{
-  margin-top:14px;
-  width:100%;
-  min-height:40px;
-  border-radius:99px!important;
-  border-color:#c6d5c8!important;
+  margin-top:14px!important;
+  width:auto!important;
+  min-height:34px!important;
+  padding:5px 15px!important;
+  border-radius:7px!important;
+  border:1px solid #ccd5c8!important;
   background:#fff!important;
   color:#175c52!important;
+  font-size:.79rem!important;
   font-weight:600!important;
 }
 .date-marks-calendar-add:hover{
-  background:#eef6f2!important;
+  background:#f1f6f2!important;
   border-color:#175c52!important;
 }
 .date-marks-calendar-today{
-  border-radius:99px!important;
-  font-size:.76rem!important;
+  border-radius:7px!important;
+  min-height:30px!important;
+  padding:4px 12px!important;
+  font-size:.75rem!important;
+}
+@media(max-width:600px){
+  .date-marks-calendar.sd-surface{padding:20px 16px 18px!important}
+  .date-marks-calendar-agenda.sd-surface{padding:20px 18px 18px!important}
 }

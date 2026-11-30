@@ -209,10 +209,10 @@ body.reduce-motion .finance-page *,body.reduce-motion .finance-dialog *,body.red
 .finance-income-purpose{grid-column:2;grid-row:1}
 .finance-income-amount{grid-column:1 / -1;grid-row:2}
 .finance-income-note{grid-column:1 / -1;grid-row:3}
-.finance-money-hero{margin:0;padding:14px 16px;border:1px solid #dce3d5;border-radius:14px;background:linear-gradient(180deg,#fafbf5 0%,#f4f6ee 100%)}
+.finance-money-hero{margin:0;padding:14px 16px;border:1px solid #dbe1d5;border-radius:10px;background:#f8f9f4}
 .finance-amount-composer{display:flex;align-items:center;gap:14px}
 .finance-amount-composer input{flex:1;min-width:0;font-weight:600}
-.finance-amount-composer output{flex-shrink:0;padding:7px 12px;border:1px solid #d5dfd1;border-radius:99px;background:#fff;color:#175c52;font-size:.78rem;font-weight:650;white-space:nowrap}
+.finance-amount-composer output{flex-shrink:0;padding:6px 12px;border:1px solid #d2dad0;border-radius:7px;background:#fff;color:#175c52;font-size:.78rem;font-weight:650;white-space:nowrap}
 .finance-amount-composer output.is-error{border-color:#e4bcb6;background:#fdf3f1;color:#a83b2d}
 .finance-form-top.is-two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
 .finance-dialog .finance-form-actions{margin-top:20px;padding-top:16px;border-top:1px solid #e4ebe0;display:flex;align-items:center;justify-content:flex-end;gap:10px}
