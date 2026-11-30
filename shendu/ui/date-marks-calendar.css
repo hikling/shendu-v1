@@ -1,7 +1,3 @@
-.date-marks-calendar {
-  margin-block-start: clamp(22px, 3.6vw, 39px);
-}
-
 .date-marks-calendar .date-marks-calendar-head {
   --mark-accent: var(--date-teal);
   align-items: center;
@@ -16,9 +12,6 @@
 }
 
 .date-marks-calendar-spread {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  align-items: stretch;
   border: 1px solid var(--date-line);
   border-radius: 19px;
   background: var(--date-paper);
@@ -202,8 +195,8 @@
 .date-marks-calendar-agenda {
   min-width: 0;
   padding: clamp(16px, 2.8vw, 30px);
-  border-inline-start: 1px solid var(--date-line);
-  border-radius: 0 18px 18px 0;
+  border-block-start: 1px solid var(--date-line);
+  border-radius: 0 0 18px 18px;
   background: #f4f8f1;
 }
 
@@ -278,16 +271,6 @@
 @media (max-width: 680px) {
   .date-marks-calendar-grid {
     --almanac-size: .58rem;
-  }
-
-  .date-marks-calendar-spread {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .date-marks-calendar-agenda {
-    border-block-start: 1px solid var(--date-line);
-    border-inline-start: 0;
-    border-radius: 0 0 18px 18px;
   }
 }
 

@@ -113,12 +113,17 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       <div class="date-marks-art" aria-hidden="true"><img src="/assets/date-marks/calendar.webp?v=1.0.0-date-marks1" width="760" height="570" alt="" draggable="false"></div>
     </header>
     <div class="date-marks-resume" data-date-resume></div>
-    <div data-date-calendar></div>
+    <div class="date-marks-dashboard" hidden>
+      <div data-date-calendar></div>
+      <div data-date-upcoming></div>
+    </div>
     <div data-date-contents></div>
   </section>`);
 
   const contents = container.querySelector('[data-date-contents]');
+  const dashboard = container.querySelector('.date-marks-dashboard');
   const calendarHost = container.querySelector('[data-date-calendar]');
+  const upcomingHost = container.querySelector('[data-date-upcoming]');
   const create = container.querySelector('.date-marks-create');
   const headerDate = container.querySelector('.date-marks-today time');
 
@@ -126,10 +131,12 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     if (!snapshot || !current()) return;
     const entries = sortDateMarks(snapshot.entries, today, lunarDates);
     const upcoming = upcomingDateMarks(snapshot.entries, today, lunarDates);
-    const expanded = contents.querySelector('.date-marks-upcoming-more')?.open;
+    const expanded = upcomingHost.querySelector('.date-marks-upcoming-more')?.open;
     create.disabled = false;
     calendar = showCalendar?.(calendarHost, {today, entries: snapshot.entries, reviewRecords, lunarDates, isCurrent: current, onCreate: date => createDate('countdown', date)});
-    render(contents, `${upcomingSection(upcoming, expanded)}<div class="date-marks-columns">${Object.keys(KINDS).map(kind => markSection(kind, entries.filter(entry => entry.kind === kind), today, lunarDates)).join('')}</div>`);
+    render(upcomingHost, upcomingSection(upcoming, expanded));
+    render(contents, `<div class="date-marks-columns">${Object.keys(KINDS).map(kind => markSection(kind, entries.filter(entry => entry.kind === kind), today, lunarDates)).join('')}</div>`);
+    dashboard.hidden = false;
   }
 
   function showResume(action = null) {
@@ -165,7 +172,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       const focused = doc.activeElement;
       showEntries();
       if (focused?.matches('[data-date-action]') && !focused.isConnected) {
-        const replacement = [...contents.querySelectorAll('[data-date-action]')].find(button =>
+        const replacement = [...container.querySelectorAll('[data-date-action]')].find(button =>
           ['dateAction', 'markId', 'markKind'].every(key => button.dataset[key] === focused.dataset[key]));
         (replacement || create).focus({preventScroll: true});
       }

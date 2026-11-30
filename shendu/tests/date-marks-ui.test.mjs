@@ -95,7 +95,12 @@ test('calendar keeps its host after save and opens the existing editor on the se
   }, reviewRecords);
   await settle();
   const initial = renders[0];
+  const dashboard = f.$('.date-marks-dashboard');
+  const upcomingHost = f.$('[data-date-upcoming]');
+  assert.deepEqual([...dashboard.children], [initial.host, upcomingHost]);
   assert.equal(initial.host, f.$('[data-date-calendar]'));
+  assert.ok(upcomingHost.querySelector('.date-marks-upcoming'));
+  assert.equal(dashboard.nextElementSibling, f.$('[data-date-contents]'));
   assert.equal(initial.today, dateMarksToday());
   assert.deepEqual(initial.entries,[existing]);
   assert.equal(initial.reviewRecords,reviewRecords);
@@ -106,6 +111,7 @@ test('calendar keeps its host after save and opens the existing editor on the se
   await settle();
   assert.equal(f.calls[1].body.entries.at(-1).date,'2030-02-03');
   assert.equal(renders.at(-1).host, initial.host);
+  assert.equal(f.$('[data-date-upcoming]'), upcomingHost);
   assert.equal(renders.at(-1).reviewRecords,reviewRecords);
   assert.equal(renders.at(-1).entries.at(-1).title,'日历添加');
   f.controller.dispose();
@@ -146,10 +152,14 @@ test('最近的日子跨类型按实际日期排列，删除首项后自动更�
   assert.equal(f.$('.is-nearest .date-marks-upcoming-title').textContent,'明天交付');
   assert.equal(f.$('.is-nearest time').dateTime,'2026-11-30');
   assert.equal(f.$('.date-marks-upcoming-more').open,true);
+  const summary = f.$('[data-date-upcoming] summary');
+  summary.focus();
+  assert.equal(f.document.activeElement, summary);
   t.mock.timers.setTime(Date.parse('2026-11-29T16:00:01Z'));
   f.document.dispatchEvent(new f.document.defaultView.Event('visibilitychange'));
   assert.equal(f.$('.is-nearest .date-marks-upcoming-days').textContent.trim(),'今天');
   assert.equal(f.$('.date-marks-upcoming-more').open,true);
+  assert.equal(f.document.activeElement, f.$('[data-date-upcoming] summary'));
 });
 
 test('农历生日可录入闰月，显示下次生日，编辑时转换到原公历日期', async t => {
@@ -242,11 +252,15 @@ test('日期读取失败可重试，创建时验证字段且只提交一次，�
     return {revision: '', entries: []};
   });
   assert.equal(f.$('.date-marks-create').disabled, true);
+  const dashboard = f.$('.date-marks-dashboard');
+  assert.equal(dashboard.hidden, true);
   await settle();
   assert.match(f.$('[data-date-contents]').textContent, /暂时无法读取日期/);
+  assert.equal(dashboard.hidden, true);
   f.click('[data-date-action="retry"]');
   await settle();
   assert.equal(f.$('.date-marks-create').disabled, false);
+  assert.equal(dashboard.hidden, false);
   f.click('[data-date-action="create"][data-mark-kind="anniversary"]');
   const form = f.$('#date-mark-form');
   assert.equal(form.elements.kind.value, 'anniversary');
