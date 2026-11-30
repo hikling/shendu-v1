@@ -360,22 +360,22 @@ body:has(.date-marks-page),
 .date-marks-showcase-groups {display:grid;gap:34px}
 
 .date-mark-section {
-  --mark-start:#ffba5e;
-  --mark-end:#fc847b;
+  --mark-start:#ffd48d;
+  --mark-end:#ff9586;
   --mark-ink:#783428;
   --mark-tint:#fff2e7;
   scroll-margin-top:24px;
   min-width:0;
 }
 .date-mark-section.is-birthday {
-  --mark-start:#ffb3ca;
-  --mark-end:#bc9bff;
+  --mark-start:#ffc2d8;
+  --mark-end:#c0a1ff;
   --mark-ink:#61366f;
   --mark-tint:#fcf0fa;
 }
 .date-mark-section.is-countdown {
-  --mark-start:#78e0ca;
-  --mark-end:#83b9fc;
+  --mark-start:#a1e8d7;
+  --mark-end:#92c9ff;
   --mark-ink:#175470;
   --mark-tint:#edf7ff;
 }
@@ -444,94 +444,93 @@ body:has(.date-marks-page),
 .date-mark-cover {
   position:relative;
   isolation:isolate;
-  display:flex;
-  align-items:flex-start;
-  justify-content:space-between;
-  gap:8px;
-  min-height:92px;
-  padding:14px 17px;
-  background:
-    radial-gradient(ellipse at 78% 95%,#ffffff2c,transparent 59%),
-    linear-gradient(112deg,var(--mark-start) 2%,var(--mark-end) 97%);
-  color:#25253d;
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  align-items:center;
+  gap:14px;
+  min-height:124px;
+  padding:16px;
+  background:linear-gradient(112deg,var(--mark-start),var(--mark-end));
+  color:#26243c;
 }
 .date-mark-cover::before {
   content:"";
   position:absolute;
-  inset:0;
   z-index:-1;
-  background:repeating-radial-gradient(circle at 83% -22%,transparent 0 31px,#ffffff4d 32px,transparent 33px 54px);
-  mask-image:linear-gradient(90deg,transparent 17%,#000 73%);
+  inset:0;
+  background:radial-gradient(circle at 100% 4%,#ffffff28 0 44px,#ffffff60 45px,transparent 46px);
+  pointer-events:none;
 }
-.date-mark-kind-tag {
-  display:inline-flex;
-  align-items:center;
-  min-height:24px;
-  padding:2px 10px;
-  background:#ffffffd9;
-  color:var(--mark-ink);
-  border-radius:99px;
-  font-size:.74rem;
-  font-weight:700;
-}
-.date-mark-metric {
-  display:flex;
-  flex-wrap:wrap;
-  align-items:baseline;
-  justify-content:flex-end;
-  align-self:center;
-  gap:4px;
-  font-variant-numeric:lining-nums tabular-nums;
-}
-.date-mark-period {font-size:.77rem;font-weight:650}
-.date-mark-metric strong {font:700 clamp(1.55rem,2.6vw,2.15rem)/1.12 Georgia,serif;white-space:nowrap}
-.date-mark-metric small {margin-inline-start:3px;font:650 .77rem/1 sans-serif}
-.date-mark-metric .date-mark-today-value {font-family:var(--mobile-songti,"SimSun"),"Noto Serif SC",serif}
 .date-mark-stamp {
-  position:absolute;
-  left:15px;
-  bottom:-26px;
   display:grid;
   align-content:center;
   justify-items:center;
   gap:3px;
-  width:62px;
-  height:62px;
-  border:4px solid white;
+  width:60px;
+  height:60px;
+  border:2px solid #fff;
   border-radius:50%;
   background:var(--mark-tint);
   color:var(--mark-ink);
-  box-shadow:0 3px 8px #29365324;
+  box-shadow:0 2px 8px #38244024;
 }
-.date-mark-stamp b {font:700 1.5rem/1 Georgia,serif}
-.date-mark-stamp span {font-size:.69rem;font-weight:700;line-height:1}
-.date-mark-heading {min-height:55px;padding:10px 17px 14px 88px}
+.date-mark-stamp b {font:700 1.44rem/1 Georgia,serif}
+.date-mark-stamp span {font-size:.71rem;font-weight:700;line-height:1}
+.date-mark-heading {display:grid;gap:4px}
+.date-mark-kind-tag {
+  display:inline-flex;
+  margin-bottom:4px;
+  color:var(--mark-ink);
+  font-size:.75rem;
+  font-weight:750;
+}
 .date-mark-heading h3 {
   margin:0;
-  font:700 1.2rem/1.45 var(--mobile-songti,"SimSun"),"Noto Serif SC",serif;
-  color:#242d40;
+  font:700 1.25rem/1.4 var(--mobile-songti,"SimSun"),"Noto Serif SC",serif;
   overflow-wrap:anywhere;
 }
+.date-mark-body {padding:14px 16px}
+.date-mark-summary {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
 .date-mark-details {
+  flex:1 1 125px;
+  min-width:0;
   display:grid;
-  gap:8px;
-  margin:0 17px;
-  padding:13px 0;
-  border-top:1px solid #e7eaf1;
-  font-size:.81rem;
-  line-height:1.55;
+  gap:7px;
+  margin:0;
+  line-height:1.45;
 }
-.date-mark-details > div {
-  display:grid;
-  grid-template-columns:5em minmax(0,1fr);
-  align-items:baseline;
-  gap:8px;
+.date-mark-details dt {font-size:.75rem;color:#596477}
+.date-mark-details dd {
+  margin:2px 0 0;
+  color:#293448;
+  font-size:.87rem;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
 }
-.date-mark-details dt {color:#626b7c}
-.date-mark-details dd {margin:0;color:#333e52;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.date-mark-next > span {display:block;color:var(--mark-ink)}
+.date-mark-next > span {display:block;color:var(--mark-ink);font-size:.75rem}
+.date-mark-metric {
+  flex:none;
+  max-width:100%;
+  margin-inline-start:auto;
+  padding:9px 12px;
+  border-radius:12px;
+  background:var(--mark-tint);
+  color:var(--mark-ink);
+  text-align:end;
+  font-variant-numeric:lining-nums tabular-nums;
+}
+.date-mark-period {display:block;font-size:.74rem;font-weight:650}
+.date-mark-metric strong {display:block;font:700 clamp(1.35rem,2vw,1.8rem)/1.12 Georgia,serif;overflow-wrap:anywhere}
+.date-mark-metric small {margin-inline-start:3px;font:650 .76rem/1 sans-serif}
+.date-mark-metric .date-mark-today-value {font-family:var(--mobile-songti,"SimSun"),"Noto Serif SC",serif}
 .date-mark-note {
-  margin:0 17px 12px;
+  margin:12px 0 0;
   padding-inline-start:9px;
   border-inline-start:2px solid var(--mark-end);
   font-size:.82rem;
@@ -544,14 +543,15 @@ body:has(.date-marks-page),
   display:flex;
   justify-content:flex-end;
   align-items:center;
-  gap:4px;
-  margin:auto 17px 0;
-  padding:3px 0;
+  gap:6px;
+  margin-top:auto;
+  padding:3px 12px;
   border-top:1px solid #e7eaf1;
+  background:#fafbfe;
 }
 .date-card-action {
-  min-height:38px;
-  padding:4px 10px;
+  min-height:40px;
+  padding:4px 11px;
   border:0;
   border-radius:8px;
   background:transparent;
@@ -711,6 +711,7 @@ body:has(.date-marks-page),
   .date-marks-hero-art{display:none}
 }
 @media(max-width:600px){
+  .date-mark-cover{min-height:100px}
   .date-marks-fields{grid-template-columns:minmax(0,1fr)}
   .date-marks-fields .date-mark-title-field,
   .date-marks-fields .date-mark-calendar-field,

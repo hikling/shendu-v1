@@ -2,6 +2,7 @@ import {dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate, upcoming
 
 const API = '/api/date-marks';
 const UPCOMING_PREVIEW_LIMIT = 5;
+const UPCOMING_WINDOW_DAYS = 30;
 const KINDS = {
   anniversary: {label: '纪念日', dateLabel: '起始日期', placeholder: '例如 我们的相识日', empty: '留下相识、结婚或其他重要日子。'},
   birthday: {label: '生日', dateLabel: '出生日期', placeholder: '例如 妈妈的生日', empty: '记下家人、朋友或自己的生日。'},
@@ -38,20 +39,28 @@ function markCard(entry, today, lunarDates) {
   const stampDay = stampDate.slice(8, 10);
   const isToday = recurring ? untilNext === 0 : days === 0;
   const meta = KINDS[entry.kind];
+  const showNext = recurring && nextDate && (calendarOf(entry) === 'lunar' || nextDate !== entry.date);
   const nextLabel = birthday ? '生日' : days <= 0 ? '纪念日' : '周年';
   return `<li class="date-mark-item">
     <article class="card date-mark-card${isToday ? ' is-today' : ''}">
-      <div class="date-mark-cover">
-        <span class="date-mark-kind-tag">${esc(meta.label)}</span>
-        ${metric ? `<div class="date-mark-metric">${metric}</div>` : ''}
+      <header class="date-mark-cover">
         <div class="date-mark-stamp" aria-hidden="true"><span>${stampMonth}月</span><b>${esc(stampDay)}</b></div>
+        <div class="date-mark-heading">
+          <span class="date-mark-kind-tag">${esc(meta.label)}</span>
+          <h3>${esc(entry.title)}</h3>
+        </div>
+      </header>
+      <div class="date-mark-body">
+        <div class="date-mark-summary">
+          <dl class="date-mark-details">
+            ${showNext ? `<div><dt>${untilNext === 0 ? '今日' + nextLabel : '下次' + nextLabel}</dt>
+              <dd class="date-mark-next">${dated(nextDate)}${untilNext > 0 && !birthday && days > 0 ? `<span>还有 ${number.format(untilNext)} 天</span>` : ''}</dd></div>` : ''}
+            <div><dt>${esc(meta.dateLabel)}</dt><dd class="date-mark-date">${originalDate(entry, lunarDates)}</dd></div>
+          </dl>
+          ${metric ? `<div class="date-mark-metric">${metric}</div>` : ''}
+        </div>
+        ${entry.note ? `<p class="date-mark-note">${esc(entry.note)}</p>` : ''}
       </div>
-      <div class="date-mark-heading"><h3>${esc(entry.title)}</h3></div>
-      <dl class="date-mark-details">
-        <div><dt>${esc(meta.dateLabel)}</dt><dd class="date-mark-date">${originalDate(entry, lunarDates)}</dd></div>
-        ${recurring && nextDate ? `<div><dt>${untilNext === 0 ? '今天是' : '下次'}${nextLabel}</dt><dd class="date-mark-next">${dated(nextDate)}${untilNext > 0 && !birthday ? `<span>还有 ${number.format(untilNext)} 天</span>` : ''}</dd></div>` : ''}
-      </dl>
-      ${entry.note ? `<p class="date-mark-note">${esc(entry.note)}</p>` : ''}
       <footer class="date-mark-actions">
         <button class="date-card-action" type="button" data-date-action="edit" data-mark-id="${esc(entry.id)}" aria-label="编辑「${esc(entry.title)}」">编辑</button>
         <button class="date-card-action is-delete" type="button" data-date-action="delete" data-mark-id="${esc(entry.id)}" aria-label="删除「${esc(entry.title)}」">删除</button>
@@ -87,9 +96,9 @@ function upcomingSection(entries, expanded) {
   const preview = entries.slice(0, UPCOMING_PREVIEW_LIMIT);
   const remaining = entries.slice(UPCOMING_PREVIEW_LIMIT);
   return `<section class="date-marks-upcoming" aria-labelledby="date-marks-upcoming-title">
-    <header class="date-mark-section-head"><h2 id="date-marks-upcoming-title">最近的日子</h2></header>
+    <header class="date-mark-section-head"><h2 id="date-marks-upcoming-title">接下来 ${UPCOMING_WINDOW_DAYS} 天</h2></header>
     ${preview.length ? `<ol class="date-marks-upcoming-list" role="list">${preview.map(row).join('')}</ol>` :
-      '<p class="date-marks-upcoming-empty">暂无即将到来的日期。</p>'}
+      `<p class="date-marks-upcoming-empty">${UPCOMING_WINDOW_DAYS} 天内暂无安排。</p>`}
     ${remaining.length ? `<details class="date-marks-upcoming-more"${expanded ? ' open' : ''}>
       <summary data-date-action="toggle-upcoming">查看其余 ${remaining.length} 项</summary>
       <ol class="date-marks-upcoming-list" role="list" start="${UPCOMING_PREVIEW_LIMIT + 1}">${remaining.map((item, index) => row(item, UPCOMING_PREVIEW_LIMIT + index)).join('')}</ol>
@@ -147,7 +156,8 @@ export function mountDateMarksPage(container, {request, render, openModal, close
   function showEntries() {
     if (!snapshot || !current()) return;
     const entries = sortDateMarks(snapshot.entries, today, lunarDates);
-    const upcoming = upcomingDateMarks(snapshot.entries, today, lunarDates);
+    const upcoming = upcomingDateMarks(snapshot.entries, today, lunarDates)
+      .filter(({days}) => days <= UPCOMING_WINDOW_DAYS);
     const expanded = upcomingHost.querySelector('.date-marks-upcoming-more')?.open;
     create.disabled = false;
     calendar = showCalendar?.(calendarHost, {agendaHost, today, entries: snapshot.entries, reviewRecords, lunarDates, isCurrent: current, onCreate: date => createDate('countdown', date)});

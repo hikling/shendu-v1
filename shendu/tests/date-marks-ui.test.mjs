@@ -143,29 +143,33 @@ test('纪念日、生日与倒计时全部分类直接展开陈列，保存后�
   assert.equal(f.document.activeElement.closest('[data-kind-panel]').hidden, false);
 });
 
-test('最近的日子跨类型按实际日期排列，删除首项后自动更新', async t => {
+test('上方按实际日期显示今天到第 30 天，删除和跨日后更新', async t => {
   t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-29T09:00:00Z')});
   const entries=[
     {...existing,id:'tenth',title:'旅行出发',date:'2026-12-09'},
-    {id:'lunar',kind:'birthday',calendar:'lunar',title:'农历生日',date:'2025-07-29',note:''},
+    {id:'lunar',kind:'birthday',calendar:'lunar',title:'农历生日',date:'1998-12-18',note:''},
     {...another,id:'today',title:'今天的周年',date:'2020-11-29'},
     {...existing,id:'past',title:'已过去的倒计时',date:'2026-11-28'},
     {...existing,id:'tomorrow',title:'明天交付',date:'2026-11-30'},
     {...existing,id:'third',title:'三天后开始',date:'2026-12-02'},
     {...existing,id:'fourth',title:'四天后开会',date:'2026-12-03'},
-    {...existing,id:'last',title:'之后出发',date:'2027-08-01'},
+    {...existing,id:'day31',title:'跨日后进入近期范围',date:'2026-12-30'},
+    {...existing,id:'day30',title:'第 30 天的安排',date:'2026-12-29'},
   ];
   const f=fixture(t,async options=>options.method==='PUT'
     ? {revision:'saved-1',entries:options.body.entries}
     : {revision:'test',entries});
   await settle();
   const titles=()=>[...f.document.querySelectorAll('.date-marks-upcoming-title')].map(node=>node.textContent);
-  assert.deepEqual(titles(),['今天的周年','明天交付','三天后开始','四天后开会','旅行出发','农历生日','之后出发']);
+  assert.equal(f.$('#date-marks-upcoming-title').textContent,'接下来 30 天');
+  assert.deepEqual(titles(),['今天的周年','明天交付','三天后开始','四天后开会','农历生日','旅行出发','第 30 天的安排']);
   assert.equal(f.$('.date-marks-upcoming-row.is-nearest .date-marks-upcoming-days').textContent.trim(),'今天');
   assert.equal(f.$('.date-marks-upcoming-row.is-nearest time').dateTime,'2026-11-29');
-  assert.equal(f.$('.date-marks-upcoming-more time').dateTime,'2027-07-08');
-  assert.match(f.$('.date-marks-upcoming-more li').textContent,/农历生日.*2027年7月8日/s);
-  assert.match(f.$('.date-marks-upcoming-more li').textContent,/还有\s+221\s+天/);
+  assert.match(f.$('.date-marks-upcoming-row.kind-birthday').textContent,/农历生日.*2026年12月8日/s);
+  const expanded = [...f.document.querySelectorAll('.date-marks-upcoming-more li')];
+  assert.equal(expanded.at(-1).querySelector('time').dateTime,'2026-12-29');
+  assert.match(expanded.at(-1).textContent,/还有\s+30\s+天/);
+  assert.ok(f.$('[data-mark-id="day31"]').closest('.date-mark-card'));
   assert.ok(f.$('[data-mark-id="past"]'));
 
   f.$('.date-marks-upcoming-more').open=true;
@@ -181,6 +185,7 @@ test('最近的日子跨类型按实际日期排列，删除首项后自动更�
   t.mock.timers.setTime(Date.parse('2026-11-29T16:00:01Z'));
   f.document.dispatchEvent(new f.document.defaultView.Event('visibilitychange'));
   assert.equal(f.$('.is-nearest .date-marks-upcoming-days').textContent.trim(),'今天');
+  assert.equal(titles().at(-1),'跨日后进入近期范围');
   assert.equal(f.$('.date-marks-upcoming-more').open,true);
   assert.equal(f.document.activeElement, f.$('[data-date-upcoming] summary'));
 });
@@ -312,7 +317,7 @@ test('日期读取失败可重试，创建时验证字段且只提交一次，�
   await settle();
   assert.equal(f.$('#date-mark-form'), null);
   assert.equal(f.$('.date-mark-section.is-anniversary h3').textContent, '首次旅行');
-  assert.equal(f.$('.date-mark-section.is-anniversary time').dateTime, '2000-02-29');
+  assert.equal(f.$('.date-mark-section.is-anniversary .date-mark-date time').dateTime, '2000-02-29');
   assert.equal(f.document.activeElement, f.$('[data-date-action="edit"]'));
   assert.deepEqual(f.notices, ['已添加日期']);
 });
