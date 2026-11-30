@@ -1,4 +1,4 @@
-import {showOpeningReminder} from './opening-reminder.js?v=1.0.0-opening5';
+import {showOpeningReminder} from './opening-reminder.js?v=1.0.0-opening6';
 import {backupScheduleLabel} from './backup-schedule.js?v=1.0.0-backups1';
 import {normalizeReviewMetricIds,reconcileReviewMetrics} from './review-metrics.js?v=1.0.0-custom1';
 import {reviewQuestions,reviewDisabledFields} from './review-schema.js?v=1.0.0-finance1';
@@ -13,7 +13,7 @@ import {createReviewNavigator} from './review-navigation.js?v=1.0.0-remove-stage
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
 import {createReviewTransition} from './review-transition.js?v=1.0.0-transition1';
 import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.0.0-finance-dialog2';
-import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-date-stationery1';
+import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-date-tactile2';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
 import {createReviewIntroPicker,reviewIntroLines,reviewIntroLayout} from './review-intros.js?v=1.0.0-intros2';
 const $ = (s, root = document) => root.querySelector(s);

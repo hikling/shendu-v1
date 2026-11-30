@@ -64,21 +64,22 @@
 }
 
 .date-marks-calendar-grid.sd-calendar .rdp-day {
-  height: clamp(48px, 5vw, 59px);
+  height: clamp(54px, 5.4vw, 64px);
   border-top: 1px solid #eceee3;
 }
 
 .date-marks-calendar-grid.sd-calendar .rdp-day button {
   position: relative;
-  width: min(100%, 46px);
-  height: 46px;
+  width: min(100%, 48px);
+  height: 52px;
   min-width: 0;
-  padding: 0 0 5px;
+  padding: 2px 0 11px;
+  gap: 1px;
   color: var(--date-ink);
   background: transparent;
   font-size: .88rem;
   font-variant-numeric: tabular-nums;
-  border-radius: 9px;
+  border-radius: 10px;
   aspect-ratio: auto;
 }
 
@@ -366,15 +367,18 @@
 .date-marks-calendar-grid.sd-calendar button[data-selected-single="true"] .calendar-almanac-label{
   color:rgba(255,254,251,.88)!important;
 }
+.date-marks-calendar-grid.sd-calendar .calendar-almanac-day > .calendar-almanac-label{
+  line-height:1.1;
+}
 .date-marks-calendar-grid.sd-calendar .date-marks-calendar-marked button::after{
   width:4px;
   height:4px;
-  bottom:2px;
+  bottom:3.5px;
   left:calc(50% - 2px);
 }
 .date-marks-calendar-grid.sd-calendar .date-marks-calendar-marked.rdp-selected button::after{
-  background:rgba(255,254,251,.9);
-  bottom:2px;
+  background:rgba(255,254,251,.92);
+  bottom:3.5px;
 }
 .date-marks-calendar-agenda.sd-surface{
   position:relative;

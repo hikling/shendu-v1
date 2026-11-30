@@ -22,27 +22,27 @@ export function showOpeningReminder({day, records, earliestVerification, lunarDa
   request, render, isCurrent, onDaily, onVerify, onDates}) {
   const {plan, dailyStatus, due, overdue} = openingTasks(records, day, earliestVerification);
   const dailyDone = ['completed', 'verified'].includes(dailyStatus);
-  const verifyRow = record => `<li><div><strong>${esc(record.data.action || record.title || '行动验证')}</strong>
+  const verifyRow = record => `<li><div class="opening-task-info"><strong>${esc(record.data.action || record.title || '行动验证')}</strong>
     <small>${record.data.verifyDate === day ? '行动验证 · 今天到期' : '原定 ' + esc(formatMarkDate(record.data.verifyDate))}</small></div>
-    <button type="button" class="btn btn-ghost opening-link" data-reminder-verify="${esc(record.id)}">去验证</button></li>`;
+    <button type="button" class="opening-action-btn" data-reminder-verify="${esc(record.id)}">去验证</button></li>`;
   const weekday = new Intl.DateTimeFormat('zh-CN', {weekday: 'long', timeZone: 'UTC'}).format(new Date(day + 'T00:00:00Z'));
   openModal(`<div class="opening-sheet">
     <header class="modal-head opening-heading">
-      <time class="opening-date-tile" datetime="${day}" aria-hidden="true">${String(Number(day.slice(8))).padStart(2, '0')}</time>
+      <time class="opening-date-tile" datetime="${day}" aria-hidden="true"><span>${Number(day.slice(5, 7))}月</span><b>${String(Number(day.slice(8))).padStart(2, '0')}</b></time>
       <div class="opening-heading-copy"><h2 id="opening-reminder-title">今日提醒</h2><p>${esc(formatMarkDate(day))} · ${weekday}</p></div>
       <button type="button" class="modal-close opening-close" aria-label="关闭提醒" data-close>×</button>
     </header>
     <div class="opening-content">
-      <section class="opening-section is-tasks" aria-labelledby="opening-tasks"><div class="opening-section-head"><h3 id="opening-tasks">今天要做的事</h3></div>
+      <section class="opening-card is-tasks" aria-labelledby="opening-tasks"><div class="opening-section-head"><h3 id="opening-tasks"><i aria-hidden="true"></i>今天要做的事</h3></div>
         ${plan ? `<div class="opening-plan"><small>昨天定下的行动</small><p>${esc(plan)}</p></div>` : ''}
-        <ul class="opening-list">
-          <li><div><strong>每日复盘</strong><small>${dailyDone ? '今天已完成' : dailyStatus === 'draft' ? '今天有一份未写完的草稿' : '今天还没写'}</small></div>
-          ${dailyDone ? '' : `<button type="button" class="btn btn-ghost opening-review" data-reminder-daily>${dailyStatus === 'draft' ? '继续填写' : '去复盘'}</button>`}</li>
+        <ul class="opening-list opening-tasks-list">
+          <li><div class="opening-task-info"><strong>每日复盘</strong><small>${dailyDone ? '今天已完成' : dailyStatus === 'draft' ? '今天有一份未写完的草稿' : '今天还没写'}</small></div>
+          ${dailyDone ? '<span class="opening-done-tag">已完成</span>' : `<button type="button" class="opening-action-btn opening-review" data-reminder-daily>${dailyStatus === 'draft' ? '继续填写' : '去复盘'}</button>`}</li>
           ${due.map(verifyRow).join('')}
         </ul>
-        ${overdue.length ? `<details class="opening-overdue"><summary>逾期待验证 · ${overdue.length} 项</summary><ul class="opening-list">${overdue.map(verifyRow).join('')}</ul></details>` : ''}
+        ${overdue.length ? `<details class="opening-overdue"><summary>逾期待验证 · ${overdue.length} 项</summary><ul class="opening-list opening-tasks-list">${overdue.map(verifyRow).join('')}</ul></details>` : ''}
       </section>
-      <section class="opening-section is-dates" aria-labelledby="opening-dates"><div class="opening-section-head"><h3 id="opening-dates">最近的日子</h3>
+      <section class="opening-card is-dates" aria-labelledby="opening-dates"><div class="opening-section-head"><h3 id="opening-dates"><i aria-hidden="true"></i>最近的日子</h3>
         <button type="button" class="link-button opening-link" data-reminder-dates>查看全部 →</button></div>
         <div data-opening-list aria-live="polite">正在读取日期…</div>
       </section>
@@ -69,7 +69,7 @@ export function showOpeningReminder({day, records, earliestVerification, lunarDa
       const upcoming = upcomingDateMarks(entries, day, lunarDates);
       const soon = upcoming.filter(item => item.days === 0).concat(upcoming.filter(item => item.days > 0).slice(0, 5));
       render(list, soon.length ? `<ul class="opening-list opening-dates">${soon.map(({entry, date, days}) =>
-        `<li><time datetime="${esc(date)}"><span aria-hidden="true">${Number(date.slice(5, 7))}月${Number(date.slice(8))}日</span><span class="sr-only">${esc(formatMarkDate(date))}</span></time>
+        `<li class="kind-${esc(entry.kind)}${days === 0 ? ' is-today-row' : ''}"><time datetime="${esc(date)}" class="opening-mini-stamp"><span aria-hidden="true"><em>${Number(date.slice(5, 7))}月</em><b>${date.slice(8)}</b></span><span class="sr-only">${esc(formatMarkDate(date))}</span></time>
           <div class="opening-date-main"><strong>${esc(entry.title)}</strong><small>${entry.calendar === 'lunar' ? '农历' : ''}${kindLabels[entry.kind]}${date.slice(0, 4) === day.slice(0, 4) ? '' : ' · ' + esc(date.slice(0, 4)) + '年'}</small></div>
           <span class="opening-distance${days === 0 ? ' is-today' : ''}">${days === 0 ? '今天' : '还有 <b>' + days + '</b> 天'}</span></li>`).join('')}</ul>` : '<p class="opening-muted">暂无即将到来的生日、纪念日或倒计时。</p>');
     } catch {
