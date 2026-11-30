@@ -152,10 +152,10 @@ test('direct review restoration resolves only a current-account record ID and mi
 });
 
 test('login restores its deep link only after the owned account refresh succeeds',async()=>{
-  const state={},refreshes=[],starts=[],shell={};
-  const boot=new Function('state','browserNavigation','cancelDailyTypewriter','setDailyImmersive','renderMarkup','$','refreshData','esc','init',`${appOwner('boot')}\nreturn boot;`)(state,{suspend(){},start:()=>starts.push(state.user.id)},()=>{},()=>{},()=>{},()=>shell,current=>new Promise(resolve=>refreshes.push({current,resolve})),String,()=>{});
+  const state={},refreshes=[],starts=[],notices=[],shell={};
+  const boot=new Function('state','browserNavigation','cancelDailyTypewriter','setDailyImmersive','renderMarkup','$','refreshData','esc','init','openAccountReminder',`${appOwner('boot')}\nreturn boot;`)(state,{suspend(){},start:()=>starts.push(state.user.id)},()=>{},()=>{},()=>{},()=>shell,current=>new Promise(resolve=>refreshes.push({current,resolve})),String,()=>{},current=>{assert.ok(current());notices.push(starts.at(-1));});
   const first=boot({id:'old-account'}),second=boot({id:'new-account'});
   assert.equal(refreshes[0].current(),false);refreshes[0].resolve(false);await first;assert.deepEqual(starts,[]);
   assert.equal(refreshes[1].current(),true);state.user={id:'new-account',displayName:'accepted refresh'};refreshes[1].resolve(true);await second;
-  assert.deepEqual(starts,['new-account']);assert.equal(state.dirty,false);
+  assert.deepEqual(starts,['new-account']);assert.deepEqual(notices,['new-account']);assert.equal(state.dirty,false);
 });

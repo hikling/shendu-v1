@@ -31,7 +31,7 @@ for (const path of scripts) {
   }
 }
 assert.ok(bridgeFound, 'App must import the built component runtime');
-for(const path of ['/browser-navigation.js','/finance-domain.js','/finance-ui.js','/finance-receipt-matching.js','/receipt-client.js','/daily-flow.js','/date-marks-ui.js','/date-marks-domain.js'])await resource(path,/javascript/);
+for(const path of ['/browser-navigation.js','/finance-domain.js','/finance-ui.js','/finance-receipt-matching.js','/receipt-client.js','/daily-flow.js','/date-marks-ui.js','/date-marks-domain.js','/opening-reminder.js'])await resource(path,/javascript/);
 assert.match(await resource('/date-marks',/text\/html/),/<div id="app"><\/div>/);
 const calendarArt=await fetch(new URL('/assets/date-marks/calendar.webp',base),{method:'HEAD'});
 assert.equal(calendarArt.status,200,'Date marks header art is missing');

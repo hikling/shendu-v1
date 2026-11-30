@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
+import {openingTasks, showOpeningReminder} from '../public/opening-reminder.js';
 import {mountDateMarksPage} from '../public/date-marks-ui.js';
 
 const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
@@ -28,6 +29,59 @@ const login=async(path,options)=>{logins.push({path,...options});return{ok:login
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const controls=new Function('$','$$','state','prepareDialogContainer','showDialog','dismissDialog','cancelDailyTypewriter','setDailyImmersive','reviewNavigation','renderMarkup','esc','fetch','toast',`const browserNavigation={suspend(){}};let modalReturnFocus=null;\n${names.map(owner).join('\n')}\nreturn {openModal,closeModal,renderAuth,sessionExpired};`)($,$$,state,ui.prepareDialogContainer,ui.showDialog,ui.dismissDialog,()=>{},()=>{},{clear(){}},ui.renderMarkup,escape,login,()=>{});
 const settle=()=>new Promise(resolve=>setTimeout(resolve,30));
+
+test('opening tasks use the previous civil day and only actionable, unverified due records', () => {
+  const record = (id, period, status, data) => ({id, period, status, type:'daily', data});
+  const records = [
+    record('legacy','2026-12-31','verified',{answers:{tomorrow:['散步']}}),
+    record('today','2027-01-01','draft',{}),
+    record('due','2026-12-30','completed',{verifyDate:'2027-01-01'}),
+    record('late','2026-12-28','completed',{verifyDate:'2026-12-31'}),
+    record('future','2026-12-29','completed',{verifyDate:'2027-01-03'}),
+    record('locked','2026-12-26','completed',{verifyDate:'2026-12-30'}),
+    record('done','2026-12-25','verified',{verifyDate:'2027-01-01'}),
+  ];
+  const tasks = openingTasks(records, '2027-01-01', r => r.id === 'locked' ? '2027-01-05' : '2026-12-01');
+  assert.equal(tasks.plan, '散步');
+  assert.equal(tasks.dailyStatus, 'draft');
+  assert.deepEqual(tasks.due.map(r => r.id), ['due']);
+  assert.deepEqual(tasks.overdue.map(r => r.id), ['late']);
+});
+
+test('opening reminder can close while reading; retry and lunar dates belong to the current dialog',async t=>{
+  t.after(()=>controls.closeModal(true));
+  const requests=[],visited=[];
+  const open=()=>showOpeningReminder({
+    day:'2026-02-17',records:[],earliestVerification:()=>'2026-02-17',lunarDates:ui.dateMarkLunar,esc:escape,
+    openModal:controls.openModal,closeModal:controls.closeModal,render:ui.renderMarkup,isCurrent:()=>true,
+    request:(path,opts,current)=>new Promise((resolve,reject)=>requests.push({path,current,resolve,reject})),
+    onDaily:()=>visited.push('daily'),onDates:()=>visited.push('dates'),
+  });
+  open();
+  assert.ok(app.inert);
+  assert.ok($('.opening-reminder [data-reminder-daily]'));
+  $('.opening-reminder [data-close]').click();
+  assert.equal(app.inert,false);
+  open();
+  requests[0].resolve({entries:[{kind:'countdown',title:'旧日期',date:'2026-02-17'}]});
+  requests[1].reject(new Error('offline'));
+  await settle();
+  assert.equal(requests[0].current(),false);
+  assert.doesNotMatch($('.opening-reminder').textContent,/旧日期/);
+  $('[data-reminder-retry]').click();
+  assert.equal(requests[2].path,'/api/date-marks');
+  requests[2].resolve({entries:[
+    {kind:'birthday',calendar:'lunar',title:'<生日>',date:'2025-01-29'},
+    {kind:'countdown',title:'明天出发',date:'2026-02-18'},
+    {kind:'countdown',title:'昨日',date:'2026-02-16'},
+  ]});
+  await settle();
+  assert.deepEqual($$('.opening-dates strong').map(n=>n.textContent),['<生日>','明天出发']);
+  assert.match($('.opening-dates').textContent,/农历生日.*今天/s);
+  $('[data-reminder-dates]').click();
+  assert.deepEqual(visited,['dates']);
+  assert.equal(app.inert,false);
+});
 
 test('the built date dialog switches its real radio group and selects a valid lunar birthday',async()=>{
   ui.renderMarkup(app,'<div id="date-test"></div>');
