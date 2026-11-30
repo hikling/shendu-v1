@@ -41,8 +41,8 @@ function markCard(entry, today, lunarDates) {
   return `<li class="date-mark-item">
     <article class="date-mark-card">
       <div class="date-mark-content">
-        <div class="date-mark-date">${originalDate(entry, lunarDates)}</div>
         <h3>${esc(entry.title)}</h3>
+        <div class="date-mark-date">${originalDate(entry, lunarDates)}</div>
         ${entry.note ? `<p class="date-mark-note">${esc(entry.note)}</p>` : ''}
         ${next}
       </div>
@@ -55,10 +55,9 @@ function markCard(entry, today, lunarDates) {
   </li>`;
 }
 
-function markSection(kind, entries, today, lunarDates) {
+function markSection(kind, entries, today, lunarDates, selectedKind) {
   const meta = KINDS[kind];
-  return `<section class="date-mark-section is-${kind}" aria-labelledby="date-marks-${kind}">
-    <header class="date-mark-section-head"><h2 id="date-marks-${kind}">${meta.label}</h2><span>${entries.length} 项</span></header>
+  return `<section class="date-mark-section is-${kind}" data-kind-panel="${kind}" aria-label="${meta.label}"${kind === selectedKind ? '' : ' hidden'}>
     ${entries.length ? `<ol class="date-mark-list" role="list">${entries.map(entry => markCard(entry, today, lunarDates)).join('')}</ol>` : `
       <div class="date-mark-empty">
         <p>${meta.empty}</p>
@@ -100,6 +99,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
   let midnight;
   let dialog = null;
   let calendar = null;
+  let selectedKind = null;
   const current = () => active && container.isConnected && isCurrent();
 
   render(container, `<section class="workspace-page date-marks-page" aria-labelledby="date-marks-title">
@@ -139,7 +139,21 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     create.disabled = false;
     calendar = showCalendar?.(calendarHost, {agendaHost, today, entries: snapshot.entries, reviewRecords, lunarDates, isCurrent: current, onCreate: date => createDate('countdown', date)});
     render(upcomingHost, upcomingSection(upcoming, expanded));
-    render(contents, `<div class="date-marks-columns">${Object.keys(KINDS).map(kind => markSection(kind, entries.filter(entry => entry.kind === kind), today, lunarDates)).join('')}</div>`);
+    const groups = Object.keys(KINDS).map(kind => [kind, entries.filter(entry => entry.kind === kind)]);
+    selectedKind ??= groups.find(([, items]) => items.length)?.[0] ?? 'anniversary';
+    render(contents, `<div class="date-marks-register">
+      <div class="date-marks-kind-picker"><select id="date-marks-kind" aria-label="日期分类">
+        ${groups.map(([kind, items]) => `<option value="${kind}"${kind === selectedKind ? ' selected' : ''}>${KINDS[kind].label} · ${items.length}</option>`).join('')}
+      </select></div>
+      ${groups.map(([kind, items]) => markSection(kind, items, today, lunarDates, selectedKind)).join('')}
+    </div>`);
+    const picker = contents.querySelector('#date-marks-kind');
+    picker.addEventListener('change', () => {
+      selectedKind = picker.value;
+      for (const panel of contents.querySelectorAll('[data-kind-panel]')) {
+        panel.hidden = panel.dataset.kindPanel !== selectedKind;
+      }
+    });
     dashboard.hidden = false;
   }
 
@@ -175,7 +189,9 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       headerDate.textContent = formatMarkDate(today);
       const focused = doc.activeElement;
       showEntries();
-      if (focused?.matches('[data-date-action]') && !focused.isConnected) {
+      if (focused?.closest('.date-marks-kind-picker') && !focused.isConnected) {
+        contents.querySelector('#date-marks-kind').focus({preventScroll: true});
+      } else if (focused?.matches('[data-date-action]') && !focused.isConnected) {
         const replacement = [...container.querySelectorAll('[data-date-action]')].find(button =>
           ['dateAction', 'markId', 'markKind'].every(key => button.dataset[key] === focused.dataset[key]));
         (replacement || create).focus({preventScroll: true});
@@ -187,11 +203,12 @@ export function mountDateMarksPage(container, {request, render, openModal, close
 
   function finishSave(data, message, id) {
     snapshot = data;
+    selectedKind = data.entries.find(entry => entry.id === id)?.kind ?? selectedKind;
     closeModal();
     showEntries();
     toast(message);
     const edit = [...container.querySelectorAll('[data-date-action="edit"]')].find(button => button.dataset.markId === id);
-    (edit || create).focus({preventScroll: true});
+    (edit || contents.querySelector('#date-marks-kind') || create).focus({preventScroll: true});
   }
 
   function bindOperation(form, {submitted, latest, reauth, hasUnsavedChanges = () => false}) {

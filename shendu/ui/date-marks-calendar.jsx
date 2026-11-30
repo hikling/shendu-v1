@@ -77,41 +77,39 @@ function DateMarksCalendar({agendaHost, today, entries, reviewRecords = emptyRev
       <h2 id="date-marks-calendar-title">日历</h2>
       <Button type="button" variant="ghost" className="date-marks-calendar-today" onClick={returnToToday}>回到今天</Button>
     </header>
-    <div className="date-marks-calendar-spread">
-      <div className="date-marks-calendar-grid sd-calendar">
-        <ReviewStatusByDate.Provider value={reviewByDate}>
-          <AlmanacCalendar mode="single" required fixedWeeks showOutsideDays={false}
-            month={calendarDate(`${month}-01`)} selected={calendarDate(selected)}
-            today={calendarDate(today)} dateLib={dateLib} locale={zhCN} weekStartsOn={1}
-            startMonth={firstMonth} endMonth={lastMonth}
-            onMonthChange={date => {
-              if (isCurrent()) setPinnedMonth(calendarValue(date).slice(0, 7));
-            }}
-            onSelect={selectDate}
-            modifiers={{hasEntries: date => markedDays.has(calendarValue(date))}}
-            modifiersClassNames={{hasEntries: 'date-marks-calendar-marked'}}
-            components={{DayButton: DateMarkDayButton}}
-            labels={{
-              labelNav: () => '切换月份',
-              labelNext: () => '下个月',
-              labelPrevious: () => '上个月',
-              labelGrid: monthName,
-              labelWeekday: weekdayName,
-              labelDayButton(date, modifiers) {
-                const value = calendarValue(date);
-                const count = markedDays.get(value)?.length ?? 0;
-                return `${formatMarkDate(value)} ${weekdayName(date)}${modifiers.today ? '，今天' : ''}${modifiers.selected ? '，已选择' : ''}${count ? `，${count} 项记录` : ''}`;
-              },
-            }}
-            formatters={{formatCaption: monthName, formatWeekdayName: date => weekdays[date.getDay()]}}/>
-        </ReviewStatusByDate.Provider>
-        <ul className="date-marks-calendar-legend" aria-label="日历标记" role="list">
-          <li><i aria-hidden="true"/>个人日期</li>
-          {Object.entries(reviewStatuses).map(([status, {label, mark}]) => <li key={status}>
-            <span className="date-marks-calendar-review-symbol" data-review-status={status} aria-hidden="true">{mark}</span>复盘{label}
-          </li>)}
-        </ul>
-      </div>
+    <div className="date-marks-calendar-grid sd-calendar">
+      <ReviewStatusByDate.Provider value={reviewByDate}>
+        <AlmanacCalendar mode="single" required fixedWeeks showOutsideDays={false}
+          month={calendarDate(`${month}-01`)} selected={calendarDate(selected)}
+          today={calendarDate(today)} dateLib={dateLib} locale={zhCN} weekStartsOn={1}
+          startMonth={firstMonth} endMonth={lastMonth}
+          onMonthChange={date => {
+            if (isCurrent()) setPinnedMonth(calendarValue(date).slice(0, 7));
+          }}
+          onSelect={selectDate}
+          modifiers={{hasEntries: date => markedDays.has(calendarValue(date))}}
+          modifiersClassNames={{hasEntries: 'date-marks-calendar-marked'}}
+          components={{DayButton: DateMarkDayButton}}
+          labels={{
+            labelNav: () => '切换月份',
+            labelNext: () => '下个月',
+            labelPrevious: () => '上个月',
+            labelGrid: monthName,
+            labelWeekday: weekdayName,
+            labelDayButton(date, modifiers) {
+              const value = calendarValue(date);
+              const count = markedDays.get(value)?.length ?? 0;
+              return `${formatMarkDate(value)} ${weekdayName(date)}${modifiers.today ? '，今天' : ''}${modifiers.selected ? '，已选择' : ''}${count ? `，${count} 项记录` : ''}`;
+            },
+          }}
+          formatters={{formatCaption: monthName, formatWeekdayName: date => weekdays[date.getDay()]}}/>
+      </ReviewStatusByDate.Provider>
+      <ul className="date-marks-calendar-legend" aria-label="日历标记" role="list">
+        <li><i aria-hidden="true"/>个人日期</li>
+        {Object.entries(reviewStatuses).map(([status, {label, mark}]) => <li key={status}>
+          <span className="date-marks-calendar-review-symbol" data-review-status={status} aria-hidden="true">{mark}</span>复盘{label}
+        </li>)}
+      </ul>
     </div>
   </section>
   {createPortal(

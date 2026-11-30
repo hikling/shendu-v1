@@ -126,6 +126,24 @@ test('calendar and its adjacent agenda keep their hosts after adding the selecte
   assert.equal(f.$('#date-mark-form'),null);
 });
 
+test('分类默认展示有记录的一类，切换在本地完成，保存后显示新记录所属分类', async t => {
+  const f = fixture(t, async options => ({revision:'r', entries:options.body?.entries ?? [existing]}));
+  await settle();
+  const visibleKind = () => f.$('[data-kind-panel]:not([hidden])').dataset.kindPanel;
+  assert.equal(visibleKind(), 'countdown');
+  f.change('#date-marks-kind', 'birthday');
+  assert.equal(visibleKind(), 'birthday');
+  assert.equal(f.calls.length, 1);
+  f.click('.is-birthday [data-date-action="create"]');
+  f.$('#date-mark-title').value = '春游';
+  f.change('#date-mark-kind', 'anniversary');
+  f.submit('#date-mark-form');
+  await settle();
+  assert.equal(visibleKind(), 'anniversary');
+  assert.equal(f.$('#date-marks-kind').value, 'anniversary');
+  assert.equal(f.document.activeElement.closest('[data-kind-panel]').hidden, false);
+});
+
 test('最近的日子跨类型按实际日期排列，删除首项后自动更新', async t => {
   t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-29T09:00:00Z')});
   const entries=[

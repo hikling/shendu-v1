@@ -3,23 +3,8 @@
   align-items: center;
 }
 
-.date-marks-calendar-head::after {
-  order: 1;
-}
-
-.date-marks-calendar-today {
-  order: 2;
-}
-
-.date-marks-calendar-spread {
-  border: 1px solid var(--date-line);
-  border-radius: 19px;
-  background: var(--date-paper);
-}
-
 .date-marks-calendar-grid {
   min-width: 0;
-  padding: clamp(12px, 2.4vw, 26px);
 }
 
 .date-marks-calendar .date-marks-calendar-today,
@@ -194,10 +179,6 @@
 
 .date-marks-calendar-agenda {
   min-width: 0;
-  padding: var(--date-sidebar-padding);
-  border-block-end: 1px solid var(--date-line);
-  border-radius: 18px 18px 0 0;
-  background: #f4f8f1;
 }
 
 .date-marks-calendar-selection > h2 {

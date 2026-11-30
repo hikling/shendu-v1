@@ -99,29 +99,31 @@
 }
 
 .date-marks-dashboard:not([hidden]) {
+  --calendar-inset: clamp(12px, 2.6vw, 30px);
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  align-items: start;
-  gap: clamp(22px, 3vw, 36px);
+  padding: var(--calendar-inset);
+  gap: var(--calendar-inset);
   margin-block-start: clamp(22px, 3.6vw, 39px);
+  background: var(--date-paper);
+  border: 1px solid var(--date-line);
+  border-radius: 20px;
 }
 
 .date-marks-dashboard .date-mark-section-head {
   align-items: center;
+  justify-content: space-between;
   min-height: 40px;
 }
 
 .date-marks-sidebar {
-  --date-sidebar-padding: clamp(16px, 2.3vw, 25px);
   min-width: 0;
-  border: 1px solid var(--date-line);
-  border-radius: 19px;
-  background: var(--date-paper);
+  padding-inline-start: var(--calendar-inset);
+  border-inline-start: 1px solid var(--date-line);
 }
 
 .date-marks-upcoming {
-  --mark-accent: var(--date-teal);
-  padding: 12px var(--date-sidebar-padding) var(--date-sidebar-padding);
+  margin-top: 20px;
 }
 
 .date-marks-upcoming-list {
@@ -135,18 +137,13 @@
 .date-marks-upcoming-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px clamp(10px, 2vw, 22px);
-  padding: 9px clamp(11px, 2vw, 18px);
-  border: 1px solid var(--date-line);
-  border-radius: 11px;
-  background: var(--date-paper);
+  align-items: baseline;
+  gap: 10px;
+  padding-block: 8px;
 }
 
-.date-marks-upcoming-row.is-nearest {
-  padding-block: 13px;
-  border-color: #bfd8cd;
-  background: #edf6ef;
+.date-marks-upcoming-row + .date-marks-upcoming-row {
+  border-block-start: 1px solid var(--date-line);
 }
 
 .date-marks-upcoming-copy {
@@ -212,12 +209,43 @@
   line-height: 1.6;
 }
 
-.date-marks-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: clamp(22px, 4vw, 44px);
-  margin-top: clamp(28px, 4.3vw, 47px);
+.date-marks-register {
+  margin-top: clamp(28px, 4vw, 44px);
+}
+
+.date-marks-kind-picker {
+  border-bottom: 1px solid var(--date-line);
+}
+
+.date-marks-kind-picker .sd-choice .sd-choice-group {
+  display: flex;
+  gap: clamp(4px, 2vw, 22px);
+}
+
+.date-marks-kind-picker .sd-choice .sd-choice-item {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px clamp(6px, 1.8vw, 16px);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--date-muted);
+  font: 650 clamp(.9rem, 1.6vw, 1.14rem)/1.45 var(--mobile-songti, var(--date-serif));
+}
+
+.date-marks-kind-picker .sd-choice .sd-choice-item[data-state="checked"] {
+  color: var(--date-teal);
+  border-bottom-color: currentColor;
+  background: transparent;
+  box-shadow: none;
+}
+
+.date-marks-kind-picker .sd-choice-item::before,
+.date-marks-kind-picker .sd-choice-item::after {
+  display: none;
 }
 
 .date-mark-section {
@@ -236,12 +264,7 @@
   --mark-soft: #f3eef7;
 }
 
-@media (min-width: 1040px) {
-  .date-marks-columns {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 26px;
-  }
-}
+
 
 .date-mark-section-head {
   display: flex;
@@ -256,64 +279,26 @@
   font: 800 clamp(1.45rem, 2.7vw, 1.92rem)/1.4 var(--date-serif);
 }
 
-.date-mark-section-head > span {
-  color: var(--mark-accent);
-  font-size: .8rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-
-.date-mark-section-head::after {
-  content: "";
-  flex: 1;
-  align-self: center;
-  height: 1px;
-  background: color-mix(in srgb, var(--mark-accent) 21%, transparent);
+.date-marks-upcoming .date-mark-section-head h2 {
+  font-size: clamp(1.1rem, 1.8vw, 1.35rem);
 }
 
 .date-mark-list {
-  position: relative;
-  display: grid;
-  gap: 12px;
   margin: 0;
-  padding: 0 0 0 16px;
+  padding: 0;
   list-style: none;
 }
 
-.date-mark-list::before {
-  content: "";
-  position: absolute;
-  inset: 25px auto 28px 4px;
-  width: 1px;
-  background: color-mix(in srgb, var(--mark-accent) 26%, transparent);
-}
-
 .date-mark-item {
-  position: relative;
-  min-width: 0;
-}
-
-.date-mark-item::before {
-  content: "";
-  position: absolute;
-  top: 23px;
-  left: -15px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--mark-accent);
+  border-bottom: 1px solid var(--date-line);
 }
 
 .date-mark-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  gap: 7px 12px;
-  align-items: start;
-  min-width: 0;
-  padding: 13px 15px 7px;
-  border: 1px solid var(--date-line);
-  border-radius: 15px;
-  background: var(--date-paper);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: clamp(14px, 4vw, 50px);
+  padding: 17px clamp(4px, 1.5vw, 16px);
 }
 
 .date-mark-content {
@@ -400,10 +385,8 @@
 
 .date-mark-actions {
   display: flex;
-  grid-column: 1 / -1;
   justify-content: flex-end;
   gap: 6px;
-  border-top: 1px solid #e8ebe3;
 }
 
 .date-marks-page .date-mark-actions .btn {
@@ -427,9 +410,7 @@
   gap: 13px;
   min-height: 135px;
   padding: 16px 18px;
-  border: 1px dashed color-mix(in srgb, var(--mark-accent) 30%, var(--date-line));
-  border-radius: 15px;
-  background: var(--mark-soft);
+  border-bottom: 1px solid var(--date-line);
 }
 
 .date-mark-empty p,
@@ -644,9 +625,14 @@
     min-height: 225px;
   }
 
-  .date-marks-dashboard:not([hidden]),
-  .date-marks-columns {
+  .date-marks-dashboard:not([hidden]) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .date-marks-sidebar {
+    padding: var(--calendar-inset) 0 0;
+    border-inline-start: 0;
+    border-top: 1px solid var(--date-line);
   }
 }
 
@@ -683,16 +669,14 @@
     font-size: 1.1rem;
   }
 
-  .date-mark-list {
-    padding-left: 13px;
-  }
-
-  .date-mark-item::before {
-    left: -12px;
-  }
-
   .date-mark-card {
-    padding: 10px 11px 4px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    padding: 14px 2px 6px;
+  }
+
+  .date-mark-actions {
+    grid-column: 1 / -1;
   }
 
   .date-marks-page .date-mark-actions .btn,
