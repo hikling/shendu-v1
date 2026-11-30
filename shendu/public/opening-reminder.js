@@ -23,24 +23,27 @@ export function showOpeningReminder({day, records, earliestVerification, lunarDa
   const {plan, dailyStatus, due, overdue} = openingTasks(records, day, earliestVerification);
   const dailyDone = ['completed', 'verified'].includes(dailyStatus);
   const verifyRow = record => `<li><div><strong>${esc(record.data.action || record.title || '行动验证')}</strong>
-    <small>${record.data.verifyDate === day ? '今天到期' : '原定 ' + esc(formatMarkDate(record.data.verifyDate))}</small></div>
-    <button type="button" class="btn btn-ghost" data-reminder-verify="${esc(record.id)}">去验证</button></li>`;
+    <small>${record.data.verifyDate === day ? '行动验证 · 今天到期' : '原定 ' + esc(formatMarkDate(record.data.verifyDate))}</small></div>
+    <button type="button" class="btn btn-ghost opening-link" data-reminder-verify="${esc(record.id)}">去验证</button></li>`;
+  const weekday = new Intl.DateTimeFormat('zh-CN', {weekday: 'long', timeZone: 'UTC'}).format(new Date(day + 'T00:00:00Z'));
   openModal(`<div class="opening-sheet">
-    <div class="opening-bar"><button type="button" class="btn btn-ghost" data-close>关闭提醒</button></div>
-    <header class="modal-head opening-heading"><div><p>${esc(formatMarkDate(day))}</p><h2>今日提醒</h2></div>
-      <img src="/assets/records/daily-01-morning-window.webp" width="144" height="144" alt=""></header>
-    <div class="opening-columns">
+    <header class="modal-head opening-heading">
+      <time class="opening-date-tile" datetime="${day}" aria-hidden="true"><span>${Number(day.slice(5, 7))}月</span><b>${Number(day.slice(8))}</b></time>
+      <div><h2>今日提醒</h2><p><span class="sr-only">${esc(formatMarkDate(day))} </span>${weekday}</p></div>
+      <button type="button" class="btn btn-ghost opening-close" aria-label="关闭提醒" data-close><span aria-hidden="true">×</span></button>
+    </header>
+    <div class="opening-content">
       <section aria-labelledby="opening-tasks"><h3 id="opening-tasks">今天要做的事</h3>
-        ${plan ? `<div class="opening-plan"><small>昨天为今天定下的行动</small><p>${esc(plan)}</p></div>` : ''}
+        ${plan ? `<div class="opening-plan"><small>昨天定下的行动</small><p>${esc(plan)}</p></div>` : ''}
         <ul class="opening-list">
           <li><div><strong>每日复盘</strong><small>${dailyDone ? '今天已完成' : dailyStatus === 'draft' ? '今天有一份未写完的草稿' : '今天还没写'}</small></div>
-          ${dailyDone ? '' : `<button type="button" class="btn btn-ghost" data-reminder-daily>${dailyStatus === 'draft' ? '继续填写' : '去复盘'}</button>`}</li>
+          ${dailyDone ? '' : `<button type="button" class="btn btn-ghost opening-review" data-reminder-daily>${dailyStatus === 'draft' ? '继续填写' : '去复盘'}</button>`}</li>
+          ${due.map(verifyRow).join('')}
         </ul>
-        ${due.length ? `<h4>今天要验证的行动</h4><ul class="opening-list">${due.map(verifyRow).join('')}</ul>` : '<p class="opening-muted">今天没有到期的行动验证。</p>'}
         ${overdue.length ? `<details class="opening-overdue"><summary>逾期待验证 · ${overdue.length} 项</summary><ul class="opening-list">${overdue.map(verifyRow).join('')}</ul></details>` : ''}
       </section>
       <section aria-labelledby="opening-dates"><div class="opening-section-head"><h3 id="opening-dates">最近的日子</h3>
-        <button type="button" class="btn btn-ghost" data-reminder-dates>查看日历</button></div>
+        <button type="button" class="btn btn-ghost opening-link" data-reminder-dates>查看日历</button></div>
         <div data-opening-list aria-live="polite">正在读取日期…</div>
       </section>
     </div>
@@ -65,7 +68,8 @@ export function showOpeningReminder({day, records, earliestVerification, lunarDa
       const upcoming = upcomingDateMarks(entries, day, lunarDates);
       const soon = upcoming.filter(item => item.days === 0).concat(upcoming.filter(item => item.days > 0).slice(0, 5));
       render(list, soon.length ? `<ul class="opening-list opening-dates">${soon.map(({entry, date, days}) =>
-        `<li><div><strong>${esc(entry.title)}</strong><small>${entry.calendar === 'lunar' ? '农历' : ''}${kindLabels[entry.kind]} · ${esc(formatMarkDate(date))}</small></div>
+        `<li><time datetime="${esc(date)}"><span aria-hidden="true">${Number(date.slice(5, 7))}/${date.slice(8)}</span><span class="sr-only">${esc(formatMarkDate(date))}</span></time>
+          <div><strong>${esc(entry.title)}</strong><small>${entry.calendar === 'lunar' ? '农历' : ''}${kindLabels[entry.kind]}${date.slice(0, 4) === day.slice(0, 4) ? '' : ' · ' + esc(date.slice(0, 4)) + '年'}</small></div>
           <span class="opening-distance${days === 0 ? ' is-today' : ''}">${days === 0 ? '今天' : '还有 ' + days + ' 天'}</span></li>`).join('')}</ul>` : '<p class="opening-muted">暂无即将到来的生日、纪念日或倒计时。</p>');
     } catch {
       if (current()) render(list, '<p class="opening-muted">暂时无法读取日期。</p><button type="button" class="btn btn-ghost" data-reminder-retry>重新读取</button>');

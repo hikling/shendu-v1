@@ -1,4 +1,4 @@
-import {showOpeningReminder} from './opening-reminder.js?v=1.0.0-opening1';
+import {showOpeningReminder} from './opening-reminder.js?v=1.0.0-opening2';
 import {backupScheduleLabel} from './backup-schedule.js?v=1.0.0-backups1';
 import {normalizeReviewMetricIds,reconcileReviewMetrics} from './review-metrics.js?v=1.0.0-custom1';
 import {reviewQuestions,reviewDisabledFields} from './review-schema.js?v=1.0.0-finance1';
