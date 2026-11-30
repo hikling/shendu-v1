@@ -33,83 +33,44 @@ function markCard(entry, today, lunarDates) {
   const metric = value === null ? '' : value === 0
     ? '<strong class="date-mark-today-value">今天</strong>'
     : `<span class="date-mark-period">${headline}</span><strong>${number.format(Math.abs(value))}<small>天</small></strong>`;
-  let next = '';
-  if (recurring && nextDate) {
-    const label = birthday ? '生日' : days <= 0 ? '纪念日' : '周年';
-    next = `<span class="date-mark-next">${untilNext === 0 ? '今天是' : '下次'}${label} ${dated(nextDate)}${untilNext > 0 && !birthday ? `<span>还有 ${number.format(untilNext)} 天</span>` : ''}</span>`;
-  }
   const stampDate = nextDate || entry.date;
-  const stampMonth = stampDate ? `${Number(stampDate.slice(5, 7))}月` : '';
-  const stampDay = stampDate ? stampDate.slice(8, 10) : '';
+  const stampMonth = Number(stampDate.slice(5, 7));
+  const stampDay = stampDate.slice(8, 10);
   const isToday = recurring ? untilNext === 0 : days === 0;
-  const remaining = recurring ? untilNext : days;
-  let pct = 100;
-  let pctLabel = isToday ? '今日恰逢' : '已达成';
-  if (remaining !== null && remaining > 0) {
-    pct = Math.max(4, Math.min(97, Math.round((365 - Math.min(365, remaining)) / 365 * 100)));
-    pctLabel = `${pct}%`;
-  } else if (!recurring && days !== null && days < 0) {
-    pct = 100;
-    pctLabel = '已过目标';
-  }
+  const meta = KINDS[entry.kind];
+  const nextLabel = birthday ? '生日' : days <= 0 ? '纪念日' : '周年';
   return `<li class="date-mark-item">
     <article class="card date-mark-card${isToday ? ' is-today' : ''}">
-      <div class="date-mark-head">
-        <div class="date-mark-identity">
-          ${stampDay ? `<div class="date-mark-stamp" aria-hidden="true"><span>${esc(stampMonth)}</span><b>${esc(stampDay)}</b></div>` : ''}
-          <div class="date-mark-titles">
-            <h3>${esc(entry.title)}</h3>
-            <p class="date-mark-date">${originalDate(entry, lunarDates)}</p>
-          </div>
-        </div>
-        <div class="date-mark-actions">
-          <button class="date-card-action" type="button" data-date-action="edit" data-mark-id="${esc(entry.id)}" aria-label="编辑「${esc(entry.title)}」">编辑</button>
-          <button class="date-card-action is-delete" type="button" data-date-action="delete" data-mark-id="${esc(entry.id)}" aria-label="删除「${esc(entry.title)}」">删除</button>
-        </div>
+      <div class="date-mark-cover">
+        <span class="date-mark-kind-tag">${esc(meta.label)}</span>
+        ${metric ? `<div class="date-mark-metric">${metric}</div>` : ''}
+        <div class="date-mark-stamp" aria-hidden="true"><span>${stampMonth}月</span><b>${esc(stampDay)}</b></div>
       </div>
+      <div class="date-mark-heading"><h3>${esc(entry.title)}</h3></div>
+      <dl class="date-mark-details">
+        <div><dt>${esc(meta.dateLabel)}</dt><dd class="date-mark-date">${originalDate(entry, lunarDates)}</dd></div>
+        ${recurring && nextDate ? `<div><dt>${untilNext === 0 ? '今天是' : '下次'}${nextLabel}</dt><dd class="date-mark-next">${dated(nextDate)}${untilNext > 0 && !birthday ? `<span>还有 ${number.format(untilNext)} 天</span>` : ''}</dd></div>` : ''}
+      </dl>
       ${entry.note ? `<p class="date-mark-note">${esc(entry.note)}</p>` : ''}
-      <div class="date-mark-body">
-        <div class="date-mark-metric-row">
-          ${metric ? `<div class="date-mark-metric${!recurring && days < 0 ? ' is-past' : ''}">${metric}</div>` : '<div></div>'}
-          <span class="date-mark-kind-tag"><i aria-hidden="true"></i>${esc(KINDS[entry.kind].label)}</span>
-        </div>
-        <div class="date-mark-meter" aria-hidden="true">
-          <span class="date-mark-track"><i style="width:${pct}%"></i></span>
-        </div>
-        <div class="date-mark-foot">
-          ${next || `<span class="date-mark-next-plain">目标日期 ${dated(entry.date)}</span>`}
-          <span class="date-mark-pct">${esc(pctLabel)}</span>
-        </div>
-      </div>
+      <footer class="date-mark-actions">
+        <button class="date-card-action" type="button" data-date-action="edit" data-mark-id="${esc(entry.id)}" aria-label="编辑「${esc(entry.title)}」">编辑</button>
+        <button class="date-card-action is-delete" type="button" data-date-action="delete" data-mark-id="${esc(entry.id)}" aria-label="删除「${esc(entry.title)}」">删除</button>
+      </footer>
     </article>
   </li>`;
 }
 
-const SECTION_SUBTITLES = {
-  anniversary: '每年回望的重要起点，铭记相伴与值得纪念的时刻',
-  birthday: '公历与农历生辰清晰标注，临近自动排入近期提醒',
-  countdown: '期待的约定、节点与目标日子，逐日看见接近的进度',
-};
-
 function markSection(kind, entries, today, lunarDates) {
   const meta = KINDS[kind];
-  const subtitle = SECTION_SUBTITLES[kind] || '';
   return `<section class="date-mark-section is-${kind}" id="date-section-${kind}" data-kind-panel="${kind}" aria-labelledby="date-section-title-${kind}">
     <header class="date-section-head">
-      <div class="date-section-heading">
-        <div class="date-section-title-row">
-          <h2 class="date-section-title" id="date-section-title-${kind}">${esc(meta.label)}</h2>
-          <span class="date-section-count">${entries.length} 项</span>
-        </div>
-        <p class="date-section-subtitle">${esc(subtitle)}</p>
+      <div class="date-section-title-row">
+        <h2 class="date-section-title" id="date-section-title-${kind}">${esc(meta.label)}</h2>
+        <span class="date-section-count">${entries.length} 项</span>
       </div>
       <button class="btn btn-ghost date-section-add" type="button" data-date-action="create" data-mark-kind="${kind}"><span aria-hidden="true">＋</span>添加${esc(meta.label)}</button>
     </header>
-    ${entries.length ? `<ol class="date-mark-list" role="list">${entries.map(entry => markCard(entry, today, lunarDates)).join('')}</ol>` : `
-      <div class="date-mark-empty">
-        <p>${meta.empty}</p>
-        <button class="btn btn-ghost" type="button" data-date-action="create" data-mark-kind="${kind}">添加${meta.label}</button>
-      </div>`}
+    ${entries.length ? `<ol class="date-mark-list" role="list">${entries.map(entry => markCard(entry, today, lunarDates)).join('')}</ol>` : `<p class="date-mark-empty">${meta.empty}</p>`}
   </section>`;
 }
 
