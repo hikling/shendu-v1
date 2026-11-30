@@ -39,18 +39,18 @@ function markCard(entry, today, lunarDates) {
     next = `<span class="date-mark-next">${untilNext === 0 ? '今天是' : '下次'}${label} ${dated(nextDate)}${untilNext > 0 && !birthday ? `<span>还有 ${number.format(untilNext)} 天</span>` : ''}</span>`;
   }
   return `<li class="date-mark-item">
-    <article class="date-mark-card">
-      <div class="date-mark-date">${originalDate(entry, lunarDates)}</div>
+    <article class="card date-mark-card">
       <div class="date-mark-content">
         <h3>${esc(entry.title)}</h3>
-        ${entry.note ? `<p class="date-mark-note">${esc(entry.note)}</p>` : ''}
+        <p class="date-mark-date">${originalDate(entry, lunarDates)}</p>
         ${next}
+        ${entry.note ? `<p class="date-mark-note">${esc(entry.note)}</p>` : ''}
+        <div class="date-mark-actions">
+          <button class="btn btn-ghost" type="button" data-date-action="edit" data-mark-id="${esc(entry.id)}" aria-label="编辑「${esc(entry.title)}」">编辑</button>
+          <button class="btn btn-ghost" type="button" data-date-action="delete" data-mark-id="${esc(entry.id)}" aria-label="删除「${esc(entry.title)}」">删除</button>
+        </div>
       </div>
-      <div class="date-mark-metric${value === 0 ? ' is-today' : ''}${!recurring && days < 0 ? ' is-past' : ''}"${metric ? '' : ' hidden'}>${metric}</div>
-      <div class="date-mark-actions">
-        <button class="btn btn-ghost" type="button" data-date-action="edit" data-mark-id="${esc(entry.id)}" aria-label="编辑「${esc(entry.title)}」">编辑</button>
-        <button class="btn btn-ghost" type="button" data-date-action="delete" data-mark-id="${esc(entry.id)}" aria-label="删除「${esc(entry.title)}」">删除</button>
-      </div>
+      ${metric ? `<div class="date-mark-metric${!recurring && days < 0 ? ' is-past' : ''}">${metric}</div>` : ''}
     </article>
   </li>`;
 }
