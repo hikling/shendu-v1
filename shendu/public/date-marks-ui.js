@@ -18,22 +18,26 @@ const marksMatch = (left, right) => !!left && !!right && calendarOf(left) === ca
   ['id', 'kind', 'title', 'date', 'note'].every(key => left[key] === right[key]);
 
 function originalDate(entry, lunarDates) {
-  if (entry.kind === 'countdown') return dated(entry.date);
+  if (entry.kind === 'countdown') return `<span>目标日期</span> ${dated(entry.date)}`;
   if (calendarOf(entry) === 'solar') return `<span>公历</span> ${dated(entry.date)}`;
   const {year, month, day} = lunarDates.fromSolar(entry.date);
   return `<span>农历</span> <time datetime="${esc(entry.date)}">${year}年${esc(lunarDates.format(month, day))}</time>`;
 }
 
-function markCard(entry, today, lunarDates) {
+const PALETTE_COUNT = 10;
+const EDIT_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+const DELETE_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>';
+
+function markCard(entry, today, lunarDates, cardIndex = 0) {
   const {days, nextDate, untilNext} = dateMarkDetails(entry, today, lunarDates);
   const recurring = entry.kind !== 'countdown';
   const birthday = entry.kind === 'birthday';
   const value = birthday ? untilNext : days;
   const upcoming = birthday || (recurring ? days < 0 : days > 0);
-  const headline = upcoming ? '还有' : recurring ? '已经' : '已过去';
+  const headline = value === 0 ? '日程状态' : upcoming ? '还有' : recurring ? '已经' : '已过去';
   const metric = value === null ? '' : value === 0
-    ? '<strong class="date-mark-today-value">今天</strong>'
-    : `<span class="date-mark-period">${headline}</span><strong>${number.format(Math.abs(value))}<small>天</small></strong>`;
+    ? `<span class="date-mark-period">${headline}</span><span class="date-mark-metric-pill"><strong class="date-mark-today-value">今天</strong></span>`
+    : `<span class="date-mark-period">${headline}</span><span class="date-mark-metric-pill"><strong>${number.format(Math.abs(value))}<small>天</small></strong></span>`;
   const stampDate = nextDate || entry.date;
   const stampMonth = Number(stampDate.slice(5, 7));
   const stampDay = stampDate.slice(8, 10);
@@ -41,35 +45,46 @@ function markCard(entry, today, lunarDates) {
   const meta = KINDS[entry.kind];
   const showNext = recurring && nextDate && (calendarOf(entry) === 'lunar' || nextDate !== entry.date);
   const nextLabel = birthday ? '生日' : days <= 0 ? '纪念日' : '周年';
+  const palette = ((cardIndex % PALETTE_COUNT) + PALETTE_COUNT) % PALETTE_COUNT;
+  const focusPrimary = showNext
+    ? `<span class="date-mark-next">${dated(nextDate)}</span>`
+    : `<span>${days === 0 ? '就是今天' : days > 0 ? '正在倒数中' : '已越过目标日'}</span>`;
+  const focusSub = showNext
+    ? `${untilNext === 0 ? '今日' : '下次'}${nextLabel}${untilNext > 0 && !birthday && days > 0 ? ` · 还有 ${number.format(untilNext)} 天` : ''}`
+    : days >= 0 ? '按公历按日追踪提醒' : `原定于 ${esc(formatMarkDate(entry.date))}`;
   return `<li class="date-mark-item">
-    <article class="card date-mark-card${isToday ? ' is-today' : ''}">
-      <header class="date-mark-cover">
-        <div class="date-mark-stamp" aria-hidden="true"><span>${stampMonth}月</span><b>${esc(stampDay)}</b></div>
-        <div class="date-mark-heading">
-          <span class="date-mark-kind-tag">${esc(meta.label)}</span>
+    <article class="card date-mark-card${isToday ? ' is-today' : ''}" data-palette="${palette}">
+      <header class="date-mark-hero-wrap">
+        <div class="date-mark-cover">
+          <div class="date-mark-cover-bar">
+            <span class="date-mark-pill"><i aria-hidden="true"></i>${isToday ? '今天' : esc(meta.label)}</span>
+          </div>
           <h3>${esc(entry.title)}</h3>
+        </div>
+        <div class="date-mark-subbar">
+          <div class="date-mark-stamp" aria-hidden="true"><span>${stampMonth}月</span><b>${esc(stampDay)}</b></div>
+          <p class="date-mark-date">${originalDate(entry, lunarDates)}</p>
         </div>
       </header>
       <div class="date-mark-body">
         <div class="date-mark-summary">
-          <dl class="date-mark-details">
-            ${showNext ? `<div><dt>${untilNext === 0 ? '今日' + nextLabel : '下次' + nextLabel}</dt>
-              <dd class="date-mark-next">${dated(nextDate)}${untilNext > 0 && !birthday && days > 0 ? `<span>还有 ${number.format(untilNext)} 天</span>` : ''}</dd></div>` : ''}
-            <div><dt>${esc(meta.dateLabel)}</dt><dd class="date-mark-date">${originalDate(entry, lunarDates)}</dd></div>
-          </dl>
+          <div class="date-mark-focus-col">
+            <div class="date-mark-focus"><span class="date-mark-dot" aria-hidden="true"></span>${focusPrimary}</div>
+            <p class="date-mark-subline">${focusSub}</p>
+          </div>
           ${metric ? `<div class="date-mark-metric">${metric}</div>` : ''}
         </div>
         ${entry.note ? `<p class="date-mark-note">${esc(entry.note)}</p>` : ''}
       </div>
       <footer class="date-mark-actions">
-        <button class="date-card-action" type="button" data-date-action="edit" data-mark-id="${esc(entry.id)}" aria-label="编辑「${esc(entry.title)}」">编辑</button>
-        <button class="date-card-action is-delete" type="button" data-date-action="delete" data-mark-id="${esc(entry.id)}" aria-label="删除「${esc(entry.title)}」">删除</button>
+        <button class="date-card-action is-edit" type="button" data-date-action="edit" data-mark-id="${esc(entry.id)}" aria-label="编辑「${esc(entry.title)}」">${EDIT_ICON}<span>编辑</span></button>
+        <button class="date-card-action is-delete" type="button" data-date-action="delete" data-mark-id="${esc(entry.id)}" aria-label="删除「${esc(entry.title)}」">${DELETE_ICON}<span>删除</span></button>
       </footer>
     </article>
   </li>`;
 }
 
-function markSection(kind, entries, today, lunarDates) {
+function markSection(kind, entries, today, lunarDates, offset = 0) {
   const meta = KINDS[kind];
   return `<section class="date-mark-section is-${kind}" id="date-section-${kind}" data-kind-panel="${kind}" aria-labelledby="date-section-title-${kind}">
     <header class="date-section-head">
@@ -79,7 +94,7 @@ function markSection(kind, entries, today, lunarDates) {
       </div>
       <button class="btn btn-ghost date-section-add" type="button" data-date-action="create" data-mark-kind="${kind}"><span aria-hidden="true">＋</span>添加${esc(meta.label)}</button>
     </header>
-    ${entries.length ? `<ol class="date-mark-list" role="list">${entries.map(entry => markCard(entry, today, lunarDates)).join('')}</ol>` : `<p class="date-mark-empty">${meta.empty}</p>`}
+    ${entries.length ? `<ol class="date-mark-list" role="list">${entries.map((entry, idx) => markCard(entry, today, lunarDates, offset + idx)).join('')}</ol>` : `<p class="date-mark-empty">${meta.empty}</p>`}
   </section>`;
 }
 
@@ -163,13 +178,19 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     calendar = showCalendar?.(calendarHost, {agendaHost, today, entries: snapshot.entries, reviewRecords, lunarDates, isCurrent: current, onCreate: date => createDate('countdown', date)});
     render(upcomingHost, upcomingSection(upcoming, expanded));
     const groups = Object.keys(KINDS).map(kind => [kind, entries.filter(entry => entry.kind === kind)]);
+    let cardOffset = 0;
+    const sectionsHtml = groups.map(([kind, items]) => {
+      const html = markSection(kind, items, today, lunarDates, cardOffset);
+      cardOffset += items.length;
+      return html;
+    }).join('');
     render(contents, `<section class="date-marks-register" aria-labelledby="date-register-title">
       <header class="date-register-head">
         <h2 id="date-register-title">光阴纪事</h2>
         <p class="date-register-tags" aria-label="全部日期统计">共 ${entries.length} 项 · 纪念日 ${groups[0][1].length} · 生日 ${groups[1][1].length} · 倒计时 ${groups[2][1].length}</p>
       </header>
       <div class="date-marks-showcase-groups">
-        ${groups.map(([kind, items]) => markSection(kind, items, today, lunarDates)).join('')}
+        ${sectionsHtml}
       </div>
     </section>`);
     dashboard.hidden = false;
