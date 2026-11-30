@@ -40,9 +40,9 @@ function markCard(entry, today, lunarDates) {
   }
   return `<li class="date-mark-item">
     <article class="date-mark-card">
+      <div class="date-mark-date">${originalDate(entry, lunarDates)}</div>
       <div class="date-mark-content">
         <h3>${esc(entry.title)}</h3>
-        <div class="date-mark-date">${originalDate(entry, lunarDates)}</div>
         ${entry.note ? `<p class="date-mark-note">${esc(entry.note)}</p>` : ''}
         ${next}
       </div>
@@ -103,14 +103,12 @@ export function mountDateMarksPage(container, {request, render, openModal, close
   const current = () => active && container.isConnected && isCurrent();
 
   render(container, `<section class="workspace-page date-marks-page" aria-labelledby="date-marks-title">
-    <header class="date-marks-hero">
-      <div class="date-marks-intro">
-        <div class="date-marks-today"><span>今天</span><time datetime="${esc(today)}">${esc(formatMarkDate(today))}</time></div>
+    <header class="date-marks-masthead">
+      <div>
         <h1 id="date-marks-title">纪念日</h1>
-        <p>记下重要的日子，查看下一次还有几天。</p>
-        <button class="btn btn-primary date-marks-create" type="button" data-date-action="create" data-mark-kind="countdown" disabled><span aria-hidden="true">+</span> 新建日期</button>
+        <p class="date-marks-today"><span>今天</span> <time datetime="${esc(today)}">${esc(formatMarkDate(today))}</time></p>
       </div>
-      <div class="date-marks-art" aria-hidden="true"><img src="/assets/date-marks/calendar.webp?v=1.0.0-date-marks1" width="760" height="570" alt="" draggable="false"></div>
+      <button class="btn btn-primary date-marks-create" type="button" data-date-action="create" data-mark-kind="countdown" disabled><span aria-hidden="true">＋</span>新建日期</button>
     </header>
     <div class="date-marks-resume" data-date-resume></div>
     <div class="date-marks-dashboard" hidden>
@@ -141,12 +139,13 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     render(upcomingHost, upcomingSection(upcoming, expanded));
     const groups = Object.keys(KINDS).map(kind => [kind, entries.filter(entry => entry.kind === kind)]);
     selectedKind ??= groups.find(([, items]) => items.length)?.[0] ?? 'anniversary';
-    render(contents, `<div class="date-marks-register">
+    render(contents, `<section class="date-marks-register" aria-labelledby="date-register-title">
+      <header class="date-register-head"><h2 id="date-register-title">日期簿</h2>
       <div class="date-marks-kind-picker"><select id="date-marks-kind" aria-label="日期分类">
         ${groups.map(([kind, items]) => `<option value="${kind}"${kind === selectedKind ? ' selected' : ''}>${KINDS[kind].label} · ${items.length}</option>`).join('')}
-      </select></div>
+      </select></div></header>
       ${groups.map(([kind, items]) => markSection(kind, items, today, lunarDates, selectedKind)).join('')}
-    </div>`);
+    </section>`);
     const picker = contents.querySelector('#date-marks-kind');
     picker.addEventListener('change', () => {
       selectedKind = picker.value;

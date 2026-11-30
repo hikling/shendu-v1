@@ -72,11 +72,8 @@ function DateMarksCalendar({agendaHost, today, entries, reviewRecords = emptyRev
     setPinnedMonth(value === today ? null : value.slice(0, 7));
   }
 
-  return <><section className="date-marks-calendar sd-surface" aria-labelledby="date-marks-calendar-title">
-    <header className="date-marks-calendar-head date-mark-section-head">
-      <h2 id="date-marks-calendar-title">日历</h2>
-      <Button type="button" variant="ghost" className="date-marks-calendar-today" onClick={returnToToday}>回到今天</Button>
-    </header>
+  const selectedDay = calendarDate(selected);
+  return <><section className="date-marks-calendar sd-surface" aria-label="日历">
     <div className="date-marks-calendar-grid sd-calendar">
       <ReviewStatusByDate.Provider value={reviewByDate}>
         <AlmanacCalendar mode="single" required fixedWeeks showOutsideDays={false}
@@ -104,20 +101,31 @@ function DateMarksCalendar({agendaHost, today, entries, reviewRecords = emptyRev
           }}
           formatters={{formatCaption: monthName, formatWeekdayName: date => weekdays[date.getDay()]}}/>
       </ReviewStatusByDate.Provider>
+    </div>
+    <div className="date-marks-calendar-foot">
       <ul className="date-marks-calendar-legend" aria-label="日历标记" role="list">
         <li><i aria-hidden="true"/>个人日期</li>
         {Object.entries(reviewStatuses).map(([status, {label, mark}]) => <li key={status}>
           <span className="date-marks-calendar-review-symbol" data-review-status={status} aria-hidden="true">{mark}</span>复盘{label}
         </li>)}
       </ul>
+      <Button type="button" variant="ghost" className="date-marks-calendar-today" onClick={returnToToday}>回到今天</Button>
     </div>
   </section>
   {createPortal(
       <section className="date-marks-calendar-agenda sd-surface" aria-labelledby="date-marks-calendar-selected">
         <div className="date-marks-calendar-selection" aria-live="polite" aria-atomic="true">
-          <h2 id="date-marks-calendar-selected"><time dateTime={selected}>{formatMarkDate(selected)}</time></h2>
-          <p>{weekdayName(calendarDate(selected))} · 农历{lunar.monthName}{lunar.dayName}
-            {observances.length > 0 && <span className="date-marks-calendar-observances"> · {observances.join(' · ')}</span>}</p>
+          <div className="date-marks-almanac-head">
+            <div>
+              <h2 id="date-marks-calendar-selected"><time dateTime={selected} aria-label={formatMarkDate(selected)}>
+                <span className="date-marks-month">{monthName(selectedDay)}</span>
+                <span className="date-marks-day">{selectedDay.getDate()}<small>日</small></span>
+              </time></h2>
+              <p>{weekdayName(selectedDay)} · 农历{lunar.monthName}{lunar.dayName}
+                {observances.length > 0 && <span className="date-marks-calendar-observances"> · {observances.join(' · ')}</span>}</p>
+            </div>
+            <img className="date-marks-desk-art" src="/assets/date-marks/calendar.webp?v=1.0.0-date-marks1" width="760" height="570" alt="" draggable="false"/>
+          </div>
           {selectedReview && <p className="date-marks-calendar-review-summary" data-review-status={selectedStatus}>
             <span className="date-marks-calendar-review-symbol" aria-hidden="true">{selectedReview.mark}</span>
             每日复盘 <strong>{selectedReview.label}</strong>
