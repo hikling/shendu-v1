@@ -368,13 +368,27 @@
   flex-shrink:0;
   display:flex;
   align-items:center;
-  justify-content:flex-end;
+  justify-content:space-between;
   gap:10px;
   padding:14px 24px;
   border-top:1px solid #e4e0d4;
   background:#f4f1e8;
 }
+.opening-preference{
+  min-width:0;
+  color:#47594c;
+  font-size:.8rem;
+}
+.opening-preference label{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  min-height:44px;
+  cursor:pointer;
+}
+.opening-preference small:not(:empty){display:block;color:#913e30}
 .opening-footer .btn{
+  flex-shrink:0;
   border-radius:10px;
   min-height:38px;
   padding:0 24px;

@@ -115,17 +115,13 @@ function DateMarksCalendar({agendaHost, today, entries, reviewRecords = emptyRev
   {createPortal(
       <section className="date-marks-calendar-agenda sd-surface" aria-labelledby="date-marks-calendar-selected">
         <div className="date-marks-calendar-selection" aria-live="polite" aria-atomic="true">
-          <div className="date-marks-almanac-head">
-            <div>
-              <h2 id="date-marks-calendar-selected"><time dateTime={selected} aria-label={formatMarkDate(selected)}>
-                <span className="date-marks-month">{monthName(selectedDay)}</span>
-                <span className="date-marks-day">{selectedDay.getDate()}<small>日</small></span>
-              </time></h2>
-              <p>{weekdayName(selectedDay)} · 农历{lunar.monthName}{lunar.dayName}
-                {observances.length > 0 && <span className="date-marks-calendar-observances"> · {observances.join(' · ')}</span>}</p>
-            </div>
-            <img className="date-marks-desk-art" src="/assets/date-marks/calendar.webp?v=1.0.0-date-marks1" width="760" height="570" alt="" draggable="false"/>
-          </div>
+          <h2 className="date-marks-almanac-head" id="date-marks-calendar-selected">
+            <time dateTime={selected}>
+              <span className="sr-only">{formatMarkDate(selected)} </span>
+              {weekdayName(selectedDay)} · 农历{lunar.monthName}{lunar.dayName}
+            </time>
+            {observances.length > 0 && <span className="date-marks-calendar-observances"> · {observances.join(' · ')}</span>}
+          </h2>
           {selectedReview && <p className="date-marks-calendar-review-summary" data-review-status={selectedStatus}>
             <span className="date-marks-calendar-review-symbol" aria-hidden="true">{selectedReview.mark}</span>
             每日复盘 <strong>{selectedReview.label}</strong>

@@ -18,8 +18,14 @@ export function openingTasks(records, day, earliestVerification) {
   };
 }
 
-export function showOpeningReminder({day, records, earliestVerification, lunarDates, esc, openModal, closeModal,
+export function showOpeningReminder({day, accountId, records, earliestVerification, lunarDates, esc, openModal, closeModal,
   request, render, isCurrent, onDaily, onVerify, onDates}) {
+  const muteKey = `shendu.opening-reminder.muted-day.${accountId}`;
+  try {
+    if (window.localStorage.getItem(muteKey) === day) return;
+  } catch {
+    // Browsers can deny storage access. The reminder still opens normally.
+  }
   const {plan, dailyStatus, due, overdue} = openingTasks(records, day, earliestVerification);
   const dailyDone = ['completed', 'verified'].includes(dailyStatus);
   const verifyRow = record => `<li><div class="opening-task-info"><strong>${esc(record.data.action || record.title || '行动验证')}</strong>
@@ -47,11 +53,37 @@ export function showOpeningReminder({day, records, earliestVerification, lunarDa
         <div data-opening-list aria-live="polite">正在读取日期…</div>
       </section>
     </div>
-    <footer class="opening-footer"><button type="button" class="btn btn-primary" data-close>知道了</button></footer>
+    <footer class="opening-footer">
+      <div class="opening-preference">
+        <label for="opening-mute-today"><input id="opening-mute-today" type="checkbox">今天不再提醒</label>
+        <small role="status" data-mute-status></small>
+      </div>
+      <button type="button" class="btn btn-primary" data-close>知道了</button>
+    </footer>
   </div>`, 'opening-reminder');
   const sheet = document.querySelector('#modal-root .opening-sheet');
   const list = sheet.querySelector('[data-opening-list]');
   const current = () => sheet.isConnected && isCurrent();
+  sheet.addEventListener('change', event => {
+    const checkbox = event.target;
+    if (checkbox.id !== 'opening-mute-today' || !current()) return;
+    const status = sheet.querySelector('[data-mute-status]');
+    try {
+      const storage = window.localStorage;
+      const storedDay = storage.getItem(muteKey);
+      if (checkbox.checked) {
+        // A dialog left open overnight must not overwrite a newer day's choice.
+        if (!storedDay || storedDay <= day) storage.setItem(muteKey, day);
+      } else if (storedDay === day) {
+        storage.removeItem(muteKey);
+      }
+      status.textContent = '';
+    } catch {
+      checkbox.checked = !checkbox.checked;
+      checkbox.dispatchEvent(new Event('change')); // Sync the visible checkbox only.
+      status.textContent = '浏览器未能保存此选项，请重试。';
+    }
+  });
   sheet.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button || !current()) return;

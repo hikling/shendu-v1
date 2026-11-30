@@ -1,8 +1,8 @@
-import {showOpeningReminder} from './opening-reminder.js?v=1.0.0-opening6';
+import {showOpeningReminder} from './opening-reminder.js?v=1.0.0-opening7';
 import {backupScheduleLabel} from './backup-schedule.js?v=1.0.0-backups1';
 import {normalizeReviewMetricIds,reconcileReviewMetrics} from './review-metrics.js?v=1.0.0-custom1';
 import {reviewQuestions,reviewDisabledFields} from './review-schema.js?v=1.0.0-finance1';
-import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar,showDateMarksCalendar} from './ui/shadcn.js?v=1.0.0-date-showcase2';
+import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar,showDateMarksCalendar} from './ui/shadcn.js?v=1.0.0-agenda1';
 import {overviewRecordAppearances,overviewVerifiedRecords,overviewRecordExcerpt,overviewLoopMetrics,overviewRecordTitle,overviewDateParts} from './overview-reel.js?v=1.0.0-audit1';
 import {DAILY_STEPS,dailyStepIssues,dailyPrompts,dailyPromptIssues,dailyPromptNeighbor,dailyPromptOwner} from './daily-flow.js?v=1.0.0-finance-audit1';
 import {dailyCalendarModel,dailyCalendarDateLabel} from './daily-calendar.js?v=1.0.0-art1';
@@ -1433,7 +1433,7 @@ function openAccountReminder(current) {
   if (!current() || state.reauthOpen || $('#modal-root .modal')) return;
   const day = today();
   showOpeningReminder({
-    day, records: state.records, earliestVerification: earliestActualVerification, lunarDates: dateMarkLunar,
+    day, accountId: state.user.id, records: state.records, earliestVerification: earliestActualVerification, lunarDates: dateMarkLunar,
     esc, openModal, closeModal, request, render: renderMarkup, isCurrent: current,
     onDaily: () => enterReview('daily', day),
     onVerify: id => attemptNavigate(() => { navigate('actions'); openVerification(id); }),

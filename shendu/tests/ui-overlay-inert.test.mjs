@@ -83,6 +83,66 @@ test('opening reminder can close while reading; retry and lunar dates belong to 
   assert.equal(app.inert,false);
 });
 
+function openReminderFor(accountId, day, request) {
+  showOpeningReminder({
+    accountId, day, request, records: [], earliestVerification: () => day,
+    lunarDates: ui.dateMarkLunar, esc: escape, ...controls, render: ui.renderMarkup,
+    isCurrent: () => true,
+  });
+}
+
+test('the footer checkbox immediately sets or cancels the reminder preference for this account and Beijing day', async t => {
+  let reads = 0;
+  const request = async () => { reads++; return {entries: []}; };
+  const today = '2026-12-31';
+  const open = (account = 'alice', day = today) => openReminderFor(account, day, request);
+  const toggle = () => $('.opening-footer [role="checkbox"]').click();
+  t.after(() => { controls.closeModal(true); win.localStorage.clear(); });
+
+  open();
+  toggle();
+  await settle();
+  toggle();
+  controls.closeModal(true);
+  open();
+  assert.equal(reads, 2, 'unchecking before closing restores the next opening');
+
+  toggle();
+  controls.closeModal(true); // Leaving the page does not press the acknowledgement button.
+  open();
+  assert.equal($('.opening-reminder'), null);
+  assert.equal(reads, 2, 'a muted opening never fetches private dates');
+
+  open('bob');
+  assert.ok($('.opening-reminder'), 'the next login has an independent preference');
+  controls.closeModal(true);
+  open();
+  assert.equal($('.opening-reminder'), null, 'switching accounts preserves the first account’s choice');
+
+  open('alice', '2027-01-01');
+  assert.ok($('.opening-reminder'));
+  assert.equal($('.opening-footer [role="checkbox"]').getAttribute('aria-checked'), 'false');
+});
+
+test('when browser storage is blocked the reminder remains usable and can be shown on re-entry', async t => {
+  const descriptor = Object.getOwnPropertyDescriptor(win, 'localStorage');
+  Object.defineProperty(win, 'localStorage', {
+    configurable: true,
+    get() { throw new win.DOMException('Storage blocked', 'SecurityError'); },
+  });
+  t.after(() => { Object.defineProperty(win, 'localStorage', descriptor); controls.closeModal(true); });
+  const open = () => openReminderFor('private', '2026-12-31', async () => ({entries: []}));
+  open();
+  $('.opening-footer [role="checkbox"]').click();
+  await settle();
+  assert.equal($('.opening-footer [role="checkbox"]').getAttribute('aria-checked'), 'false');
+  assert.match($('.opening-footer [role="status"]').textContent, /未能保存/);
+  $('.opening-footer [data-close]').click();
+  assert.equal(app.inert, false);
+  open();
+  assert.ok($('.opening-reminder'));
+});
+
 test('the built date dialog switches its real radio group and selects a valid lunar birthday',async()=>{
   ui.renderMarkup(app,'<div id="date-test"></div>');
   const controller=mountDateMarksPage($('#date-test'),{
