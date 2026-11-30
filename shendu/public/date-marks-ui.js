@@ -89,7 +89,7 @@ function upcomingSection(entries, expanded) {
   </section>`;
 }
 
-export function mountDateMarksPage(container, {request, render, openModal, closeModal, toast, writeTask, lunarDates, showCalendar, isCurrent = () => true}) {
+export function mountDateMarksPage(container, {request, render, openModal, closeModal, toast, writeTask, lunarDates, showCalendar, reviewRecords = [], isCurrent = () => true}) {
   const doc = container.ownerDocument;
   const win = doc.defaultView;
   let active = true;
@@ -128,7 +128,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     const upcoming = upcomingDateMarks(snapshot.entries, today, lunarDates);
     const expanded = contents.querySelector('.date-marks-upcoming-more')?.open;
     create.disabled = false;
-    calendar = showCalendar?.(calendarHost, {today, entries: snapshot.entries, lunarDates, isCurrent: current, onCreate: date => createDate('countdown', date)});
+    calendar = showCalendar?.(calendarHost, {today, entries: snapshot.entries, reviewRecords, lunarDates, isCurrent: current, onCreate: date => createDate('countdown', date)});
     render(contents, `${upcomingSection(upcoming, expanded)}<div class="date-marks-columns">${Object.keys(KINDS).map(kind => markSection(kind, entries.filter(entry => entry.kind === kind), today, lunarDates)).join('')}</div>`);
   }
 

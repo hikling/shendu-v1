@@ -10,7 +10,6 @@ import {mountComponent,enhanceUi,disposeUi} from './runtime';
 import {AlmanacCalendar,CalendarAlmanacDayButton,calendarValue} from './calendar-almanac';
 import {calendarDate,calendarDateLibrary} from './calendar-date';
 import './surfaces.css';
-import './stage.css';
 
 export {calendarDate,calendarValue};
 const monthDate=value=>calendarDate(`${value}-01`);
@@ -74,50 +73,6 @@ function DateCalendar({value,month,minimum,locked,today,onSelect,onMonthChange,c
 }
 export function showVerificationCalendar(container,options){mountComponent(container,<DateCalendar key={`${options.value}|${options.month}|${options.locked}`} {...options}/>)}
 
-// Stage-only slots keep DayPicker's state and keyboard ownership without native
-// table layout. Civil weekday placement does not depend on blank outside cells.
-function StageMonthGrid(props){return <div {...props} role="grid" aria-colcount={7}/>}
-function StageWeekdays(props){return <div className="stage-weekday-group" role="rowgroup"><div {...props} role="row"/></div>}
-function StageWeekday({scope,...props}){return <div {...props} role="columnheader"/>}
-function StageWeeks(props){return <div {...props} role="rowgroup"/>}
-function StageWeek({week,...props}){return <div {...props} role="row"/>}
-function StageDay({day,modifiers,scope,style,...props}){
-  const column=(day.date.getDay()+6)%7+1;
-  return <div {...props} role="gridcell" aria-colindex={column} style={{...style,gridColumnStart:column}}/>;
-}
-function StageCaptionLabel({children,className,...props}){
-  const match=/^(\d{4}) 年 (\d{1,2}) 月$/.exec(String(children));
-  return <span {...props} className={`${className||''} stage-month-caption`}>{match?<><span className="stage-month-number" aria-hidden>{match[2].padStart(2,'0')}<small>月</small></span><span className="sr-only">{children}</span></>:children}</span>;
-}
-const StageDaysContext=React.createContext(null);
-function StageDayButton(props){
-  const {byDate,statusLabels}=React.useContext(StageDaysContext);
-  const value=calendarValue(props.day.date),record=byDate.get(value),status=record?.status;
-  const mark={verified:'✓',completed:'●',draft:'—'}[status];
-  return <CalendarAlmanacDayButton {...props}
-    className={`stage-day${status?` stage-day-${status}`:''}${props.modifiers.today?' stage-day-today':''}`}
-    numberClassName="stage-day-number" labelClassName="stage-day-lunar"
-    data-calendar-date={value} data-calendar-record={record?.id}
-    aria-label={`${props['aria-label']}，${record?statusLabels[status]:'无记录'}`}
-    marker={mark&&<span className="stage-day-mark" aria-hidden="true">{mark}</span>}/>;
-}
-function StageCalendar({month,today,records,statusLabels,onMonthChange,onSelect}){
-  const [visible,setVisible]=React.useState(()=>calendarDate(`${month}-01`));
-  const dateLib=React.useMemo(()=>calendarDateLibrary(today),[today]);
-  const displayed=calendarValue(visible).slice(0,7);
-  const byDate=new Map();for(const record of records)if(!byDate.has(record.period))byDate.set(record.period,record);
-  const finished=records.filter(record=>record.period.startsWith(displayed)&&record.status!=='draft').length;
-  return <div className="sd-surface sd-calendar stage-calendar">
-    <header className="calendar-paper-heading"><p className="calendar-paper-note">有记录的日子，随时翻开。</p><h2 id="calendar-paper-title">每日足迹</h2><div className="stage-calendar-legend" aria-label="日历状态说明"><span><i className="stage-legend-today" aria-hidden/>今天</span><span><i className="stage-legend-draft" aria-hidden>—</i>草稿</span><span><i className="stage-legend-completed" aria-hidden>●</i>已完成</span><span><i className="stage-legend-verified" aria-hidden>✓</i>已验证</span></div></header>
-    <div className="stage-calendar-body"><p className="stage-calendar-year" aria-label={`${visible.getFullYear()}年`}><span>{visible.getFullYear()}</span><small>年</small></p>
-      <StageDaysContext.Provider value={{byDate,statusLabels}}>
-        <AlmanacCalendar mode="single" month={visible} onMonthChange={date=>{setVisible(date);onMonthChange(calendarValue(date).slice(0,7))}} onSelect={date=>{if(date)onSelect(calendarValue(date),byDate.get(calendarValue(date)))}} today={calendarDate(today)} dateLib={dateLib} locale={zhCN} weekStartsOn={1} fixedWeeks showOutsideDays={false} disabled={date=>calendarValue(date)!==today&&!byDate.has(calendarValue(date))} classNames={{day:'stage-calendar-cell group/day'}} components={{MonthGrid:StageMonthGrid,Weekdays:StageWeekdays,Weekday:StageWeekday,Weeks:StageWeeks,Week:StageWeek,Day:StageDay,DayButton:StageDayButton,CaptionLabel:StageCaptionLabel}} labels={calendarLabels} formatters={{formatCaption:date=>`${date.getFullYear()} 年 ${date.getMonth()+1} 月`,formatWeekdayName:date=>'一二三四五六日'[(date.getDay()+6)%7]}}/>
-      </StageDaysContext.Provider>
-    </div>
-    <div className="stage-calendar-foot"><p>本月已完成 <strong>{finished}</strong> 天复盘</p><Button type="button" variant="ghost" className="stage-return-month" disabled={displayed===today.slice(0,7)} onClick={()=>{const date=calendarDate(`${today.slice(0,7)}-01`);setVisible(date);onMonthChange(today.slice(0,7))}}>回到本月 <span aria-hidden="true">↺</span></Button></div>
-  </div>;
-}
-export function showStageCalendar(container,options){mountComponent(container,<StageCalendar {...options}/>)}
 export function initializeToasts(container){
   // Mount the existing live region before any Dialog hideOthers snapshot.
   if(!container.querySelector('[data-sonner-toaster]'))mountComponent(container,<div className="sd-surface"><Toaster position="top-center" containerAriaLabel="通知" closeButton duration={3200} toastOptions={{className:'sd-toast',closeButtonAriaLabel:'关闭通知'}}/></div>);

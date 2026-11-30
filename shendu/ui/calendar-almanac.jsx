@@ -19,16 +19,15 @@ export function AlmanacCalendar({month, ...props}) {
   return <AlmanacContext.Provider value={labels}><Calendar {...props} month={month}/></AlmanacContext.Provider>;
 }
 
-export function CalendarAlmanacDayButton({day, className, numberClassName = '', labelClassName = '', marker, children, ...props}) {
+export function CalendarAlmanacDayButton({day, className, children, ...props}) {
   const value = calendarValue(day.date);
   const almanac = React.useContext(AlmanacContext).get(value);
   const name = props['aria-label'];
   return <CalendarDayButton {...props} day={day} className={`calendar-almanac-day ${className || ''}`}
-    data-day={value} data-solar-term={almanac?.solarTerm || undefined}
+    data-day={value}
     aria-label={almanac ? `${name}，${almanac.fullLabel}` : name}>
-    <span className={`calendar-almanac-number ${numberClassName}`} aria-hidden="true">{children}</span>
-    {almanac && <span className={`calendar-almanac-label ${labelClassName}`} data-calendar-almanac={almanac.kind}
+    <span className="calendar-almanac-number" aria-hidden="true">{children}</span>
+    {almanac && <span className="calendar-almanac-label" data-calendar-almanac={almanac.kind}
       aria-hidden="true">{almanac.label}</span>}
-    {marker}
   </CalendarDayButton>;
 }

@@ -42,18 +42,6 @@ async function mount(page,options){await page.evaluate(options=>{
  input.value=options.value||'';window.__qaEvents=[];window.__qaMonths=[];const label=document.querySelector('#qa-picker .daily-calendar-selection');label.textContent=window.__qaDateLabel(input.value);input.oninput=()=>{window.__qaEvents.push(input.value);label.textContent=window.__qaDateLabel(input.value)};
  window.__qaUi.showVerificationCalendar(root,{today:'2026-11-06',minimum:'2024-01-01',month:'2026-11',value:'',locked:false,...options,canSelect:()=>!options.busy,onSelect:value=>{if(value!==input.value){input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}))}},onMonthChange:value=>window.__qaMonths.push(value)});
 },options)}
-async function stage(page,width){
- await page.setViewportSize({width,height:1100});await page.goto(base,{waitUntil:'networkidle'});await page.locator('#rail-toggle').click();await page.evaluate(()=>document.fonts.ready);
- const result=await page.locator('.calendar-workspace-grid').evaluate(root=>{
-  const box=e=>{const b=e.getBoundingClientRect();return{x:b.x,y:b.y,w:b.width,h:b.height,right:b.right,bottom:b.bottom}};
-  const paper=root.querySelector('.calendar-paper'),context=root.querySelector('.calendar-context'),cal=paper.querySelector('.stage-calendar');
-  return{width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth,spread:box(root),paper:box(paper),calendar:box(cal),context:box(context),grid:box(cal.querySelector('[role="grid"]')),title:box(cal.querySelector('#calendar-paper-title')),legend:box(cal.querySelector('.stage-calendar-legend'))};
- });
- assert.equal(result.overflow,false);if(width>820){assert.ok(Math.abs(result.paper.y-result.context.y)<1);assert.ok(Math.abs(result.paper.bottom-result.context.bottom)<1)}
- if(!baseline&&width>1050){assert.ok(result.paper.w<=621,'compact desktop card');assert.ok(result.calendar.w<=541,'compact calendar contents')}
- if([1440,390].includes(width))await page.locator('.calendar-workspace-grid').screenshot({path:resolve(out,`${baseline?'before':'after'}-stage-${width}.png`),style:'#site-header,#site-header *{visibility:hidden!important}'});
- return result;
-}
 (async()=>{
  await mkdir(out,{recursive:true});const results=[];
  for(const [browserName,path] of [['chrome',process.env.CHROME_EXECUTABLE_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'],['edge',process.env.EDGE_EXECUTABLE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe']]){
@@ -90,7 +78,6 @@ async function stage(page,width){
      if(browserName==='chrome'&&mode==='partial-setters')await page.locator('#qa-picker').screenshot({path:resolve(out,'after-verification-320.png')});
      await page.emulateMedia({reducedMotion:'reduce'});checks.push(validate(await inspect(page),'2026-11','reduced-motion'));
     }
-    if(browserName==='chrome'&&mode==='partial-setters')for(const width of baseline?[1920,1440,1280,390]:[1920,1660,1440,1280,1100,1050,960,821,820,390,320])checks.push({stage:await stage(page,width)});
     assert.deepEqual(errors,[]);results.push({browser:browserName,version:browser.version(),mode,checks,errors,passed:!baseline});console.log(JSON.stringify({browser:browserName,mode,checks:checks.length,baseline,passed:!baseline}));
    }finally{await context.close()}
   }}finally{await browser.close()}

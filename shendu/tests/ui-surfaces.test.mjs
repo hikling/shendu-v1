@@ -18,7 +18,7 @@ const surface=document.getElementById('surface'),calendar=document.getElementByI
 const notifications=document.createElement('div');notifications.id='notifications';document.body.append(notifications);ui.initializeToasts(notifications);
 const settle=()=>new Promise(resolve=>setTimeout(resolve,30));
 
-test('review, stage and date marks calendars display the same lunar days, festivals and solar terms',t=>{
+test('review and date marks calendars display the same lunar days, festivals and solar terms',t=>{
   t.after(()=>ui.disposeUi(calendar));
   const today='2026-02-17';
   const expectLabels=selector=>{
@@ -33,9 +33,6 @@ test('review, stage and date marks calendars display the same lunar days, festiv
   ui.showVerificationCalendar(calendar,{value:'2026-02-18',month:'2026-02',minimum:today,locked:false,today,onSelect:()=>{}});
   expectLabels(date=>`[data-verify-day="${date}"]`);
   assert.equal(calendar.querySelector('[data-verify-day="2026-02-16"]').disabled,true);
-  ui.disposeUi(calendar);
-  ui.showStageCalendar(calendar,{month:'2026-02',today,records:[],statusLabels:{},onMonthChange:()=>{},onSelect:()=>{}});
-  expectLabels(date=>`[data-calendar-date="${date}"]`);
   ui.disposeUi(calendar);
   const entries=[{id:'festival',kind:'countdown',date:today,title:'团圆饭'}];
   ui.showDateMarksCalendar(calendar,{today,entries,lunarDates:ui.dateMarkLunar,onCreate:()=>{}});
@@ -104,6 +101,45 @@ test('date marks calendar follows Beijing midnight until a different day is chos
   show('2027-01-02');
   assert.equal(selected(),'2027-01-08');
   assert.equal(calendar.querySelector('button[aria-current="date"]').dataset.day,'2027-01-02');
+});
+
+test('date marks calendar shows daily review status alongside personal dates and updates the selected agenda',async t=>{
+  t.after(()=>ui.disposeUi(calendar));
+  const today='2026-11-30';
+  const entries=[{id:'personal',kind:'countdown',date:today,title:'旅行出发'}];
+  const options={today,entries,lunarDates:ui.dateMarkLunar,onCreate:()=>{}};
+  ui.showDateMarksCalendar(calendar,{...options,reviewRecords:[
+    {period:'2026-11-27',status:'draft'},
+    {period:'2026-11-27',status:'verified'},
+    {period:'2026-11-28',status:'completed'},
+    {period:today,status:'verified'},
+  ]});
+  const day=date=>calendar.querySelector(`button[data-day="${date}"]`);
+  const summary=()=>calendar.querySelector('.date-marks-calendar-review-summary');
+  const draft=day('2026-11-27');
+  for(const [date,status,mark,label] of [
+    ['2026-11-27','draft','—','草稿'],['2026-11-28','completed','●','已完成'],[today,'verified','✓','已验证'],
+  ]){
+    assert.equal(day(date).dataset.reviewStatus,status);
+    assert.equal(day(date).dataset.reviewMark,mark);
+    assert.match(day(date).getAttribute('aria-label'),new RegExp(`每日复盘${label}`));
+  }
+  assert.equal(day('2026-11-29').hasAttribute('data-review-mark'),false);
+  assert.ok(day(today).closest('.date-marks-calendar-marked'));
+  assert.equal(day(today).getAttribute('aria-current'),'date');
+  assert.equal(summary().dataset.reviewStatus,'verified');
+  assert.match(calendar.querySelector('.date-marks-calendar-agenda').textContent,/每日复盘\s*已验证.*旅行出发/s);
+  assert.equal(calendar.querySelectorAll('.date-marks-calendar-legend li').length,4);
+
+  draft.click();await settle();
+  assert.equal(summary().dataset.reviewStatus,'draft');
+  assert.equal(calendar.querySelector('.date-marks-calendar-empty'),null);
+  ui.showDateMarksCalendar(calendar,{...options,reviewRecords:[{period:'2026-11-27',status:'verified'}]});
+  assert.equal(day('2026-11-27'),draft);
+  assert.equal(calendar.querySelector('#date-marks-calendar-selected time').dateTime,'2026-11-27');
+  assert.equal(summary().dataset.reviewStatus,'verified');
+  assert.equal(draft.dataset.reviewMark,'✓');
+  assert.equal(day('2026-11-28').hasAttribute('data-review-mark'),false);
 });
 
 test('finance month menu browses without committing, keeps controls mounted and commits once per real change',async()=>{
@@ -180,139 +216,20 @@ test('verification Calendar has six weeks, preserves date-only values and does n
   ui.disposeUi(calendar);calendar.replaceChildren();
 });
 
-test('stage Calendar preserves original record identity and only today or recorded days are actionable',async()=>{
-  const selected=[],months=[],records=[{id:'original-id',period:'2026-11-02',status:'verified'},{id:'later-duplicate',period:'2026-11-02',status:'draft'},{id:'draft-id',period:'2026-11-01',status:'draft'},{id:'completed-id',period:'2026-11-05',status:'completed'}];
-  ui.showStageCalendar(calendar,{month:'2026-11',today:'2026-11-04',records,statusLabels:{verified:'已验证',completed:'已完成',draft:'草稿'},onMonthChange:value=>months.push(value),onSelect:(date,record)=>selected.push({date,id:record?.id})});
-  await settle();assert.equal(calendar.querySelectorAll('.rdp-week').length,6);
-  assert.ok([...calendar.querySelectorAll('.rdp-week')].every(row=>row.children.length===7));
-  assert.equal(calendar.querySelectorAll('.stage-day-lunar').length,30);
-  assert.equal(calendar.querySelector('[data-calendar-date="2026-11-07"] .stage-day-lunar').textContent,'立冬');
-  assert.equal(calendar.querySelector('[data-calendar-date="2026-11-22"]').dataset.solarTerm,'小雪');
-  assert.match(calendar.querySelector('[data-calendar-date="2026-11-07"]').getAttribute('aria-label'),/农历丙午年九月廿九，立冬/);
-  assert.equal(calendar.querySelectorAll('[data-outside="true"] button').length,0,'outside-month cells stay empty, not stray dates');
-  assert.equal(calendar.querySelectorAll('.rdp-day').length,0,'stage cells do not inherit the shared native-table class');
-  assert.equal(calendar.querySelectorAll('.stage-calendar-cell[role="gridcell"]').length,42);
-  assert.equal(calendar.querySelectorAll('table,thead,tbody,tr,td,th').length,0,'stage uses explicit semantic div slots throughout');
-  assert.equal(calendar.querySelectorAll('[role="columnheader"]').length,7);
-  assert.equal(calendar.querySelectorAll('button.rdp-day_button').length,30);
-  const stageRoot=calendar.querySelector('.stage-calendar'),legend=stageRoot.querySelector('.stage-calendar-legend'),picker=stageRoot.querySelector('[data-slot="calendar"]');
-  assert.equal(stageRoot.firstElementChild.querySelector('.stage-calendar-legend'),legend,'status legend shares the calendar heading rather than a detached lower toolbar');
-  assert.equal(stageRoot.firstElementChild.querySelector('#calendar-paper-title').textContent,'每日足迹');
-  assert.ok(legend.compareDocumentPosition(picker)&Node.DOCUMENT_POSITION_FOLLOWING);
-  assert.equal(calendar.querySelector('.stage-month-number').textContent,'11月');assert.equal(calendar.querySelector('.stage-calendar-year').textContent,'2026年');
-  assert.equal(calendar.querySelector('.stage-month-caption .stage-calendar-year'),null,'year is independent of the centered month caption');
-  assert.equal(calendar.querySelector('.stage-month-caption .sr-only').textContent,'2026 年 11 月','caption retains the full date for assistive technology');
-  assert.ok(calendar.querySelector('[data-calendar-date="2026-11-01"]').classList.contains('stage-day-draft'));assert.ok(calendar.querySelector('[data-calendar-date="2026-11-05"]').classList.contains('stage-day-completed'));
-  assert.equal(calendar.querySelector('[data-calendar-date="2026-11-03"]').disabled,true);
-  calendar.querySelector('[data-calendar-date="2026-11-03"]').click();assert.equal(selected.length,0);
-  const record=calendar.querySelector('[data-calendar-date="2026-11-02"]');assert.equal(record.dataset.calendarRecord,'original-id');assert.ok(record.textContent.includes('✓'));record.click();await settle();assert.deepEqual(selected,[{date:'2026-11-02',id:'original-id'}]);
-  assert.match(record.getAttribute('aria-label'),/2026年11月2日 星期一，已验证/);
-  calendar.querySelector('[data-calendar-date="2026-11-04"]').click();await settle();assert.equal(selected.at(-1).date,'2026-11-04');assert.equal(selected.at(-1).id,undefined);
-  calendar.querySelector('[aria-label="下个月"]').click();await settle();assert.equal(months.at(-1),'2026-12');assert.equal(selected.length,2);assert.equal(calendar.querySelectorAll('.rdp-week').length,6);assert.equal(calendar.querySelector('.stage-month-number').textContent,'12月');
-  calendar.querySelector('.stage-return-month').click();await settle();assert.equal(months.at(-1),'2026-11');assert.equal(selected.length,2);assert.equal(calendar.querySelector('.stage-return-month').disabled,true);assert.equal(calendar.querySelector('[data-calendar-date="2026-11-02"]').dataset.calendarRecord,'original-id');
-  ui.disposeUi(calendar);calendar.replaceChildren();
-});
-
-test('empty stage months keep one date button per civil day across six-week and year transitions',async()=>{
+test('verification calendar month browsing preserves navigation nodes and keyboard focus',async()=>{
   const months=[],selections=[];
-  ui.showStageCalendar(calendar,{month:'2026-11',today:'2026-11-05',records:[],statusLabels:{verified:'已验证',completed:'已完成',draft:'草稿'},onMonthChange:value=>months.push(value),onSelect:value=>selections.push(value)});
-  const inspect=(month,total)=>{
-    const rows=[...calendar.querySelectorAll('.rdp-weeks .rdp-week')],cells=rows.flatMap(row=>[...row.children]),buttons=[...calendar.querySelectorAll('[data-calendar-date]')];
-    assert.equal(rows.length,6);assert.ok(rows.every(row=>row.children.length===7));
-    assert.equal(cells.length,42);assert.equal(buttons.length,total);assert.equal(new Set(buttons.map(button=>button.dataset.calendarDate)).size,total);
-    assert.ok(buttons.every(button=>button.dataset.calendarDate.startsWith(month)&&button.classList.contains('rdp-day_button')&&!button.classList.contains('rdp-day')));
-    assert.ok(cells.filter(cell=>cell.dataset.hidden==='true').every(cell=>cell.textContent===''&&!cell.querySelector('button')),'all outside-month cells are structurally empty');
-    assert.equal(buttons.filter(button=>button.querySelector('.stage-day-number').textContent==='1').length,1,'day one exists only once even without an opaque record background');
-    assert.equal(calendar.querySelector('.stage-calendar-year').textContent,`${month.slice(0,4)}年`,'separate year follows year-boundary navigation');
-  };
-  await settle();inspect('2026-11',30);
-  const next=calendar.querySelector('[aria-label="下个月"]');next.focus();
-  next.click();await settle();inspect('2026-12',31);assert.equal(document.activeElement,next);
-  next.click();await settle();inspect('2027-01',31);assert.equal(document.activeElement,next);
-  calendar.querySelector('[aria-label="上个月"]').click();await settle();inspect('2026-12',31);
-  calendar.querySelector('.stage-return-month').click();await settle();inspect('2026-11',30);
-  assert.deepEqual(months,['2026-12','2027-01','2026-12','2026-11']);assert.deepEqual(selections,[]);
-});
-
-test('stage cells explicitly retain their civil weekday column for all month starts and leap-year transitions',async()=>{
-  const cases=[['2026-06',30,1],['2026-09',30,2],['2026-04',30,3],['2026-01',31,4],['2026-05',31,5],['2026-08',31,6],['2026-11',30,7],['2026-12',31,2],['2027-01',31,5],['2027-02',28,1],['2028-02',29,2]];
-  for(const [month,total,firstColumn] of cases){
-    ui.showStageCalendar(calendar,{month,today:'2026-11-05',records:[],statusLabels:{verified:'已验证',completed:'已完成',draft:'草稿'},onMonthChange:()=>{},onSelect:()=>assert.fail('layout does not select dates')});
-    await settle();
-    const grid=calendar.querySelector('[role="grid"]'),groups=[...grid.children],rows=[...grid.querySelectorAll('.rdp-week')],cells=rows.flatMap(row=>[...row.children]),buttons=[...grid.querySelectorAll('[data-calendar-date]')];
-    assert.equal(grid.tagName,'DIV');assert.equal(grid.getAttribute('aria-colcount'),'7');assert.equal(grid.getAttribute('aria-label'),`${month.slice(0,4)}年${Number(month.slice(5))}月`);
-    assert.equal(groups.length,2);assert.ok(groups.every(group=>group.getAttribute('role')==='rowgroup'));
-    assert.equal(grid.querySelectorAll('[role="columnheader"]').length,7);assert.equal(rows.length,6);assert.equal(cells.length,42);assert.equal(buttons.length,total);
-    assert.ok(rows.every(row=>row.getAttribute('role')==='row'&&row.children.length===7));
-    assert.ok(cells.every(cell=>cell.tagName==='DIV'&&cell.getAttribute('role')==='gridcell'&&cell.classList.contains('stage-calendar-cell')));
-    assert.equal(grid.querySelectorAll('table,thead,tbody,tr,td,th,[scope],[modifiers],[week]').length,0,'private slot props never leak invalid table/business attributes');
-    buttons.forEach((button,index)=>{
-      assert.equal(button.dataset.calendarDate,`${month}-${String(index+1).padStart(2,'0')}`);
-      assert.equal(button.parentElement.style.gridColumnStart,String((firstColumn+index-1)%7+1),`${button.dataset.calendarDate} occupies its actual weekday independently of empty cells`);
-      assert.equal(button.parentElement.getAttribute('aria-colindex'),String((firstColumn+index-1)%7+1),`${button.dataset.calendarDate} exposes its real weekday column even with leading hidden cells`);
-    });
-    assert.ok(cells.filter(cell=>cell.dataset.hidden==='true').every(cell=>cell.textContent===''&&!cell.querySelector('button')),'outside-month cells reserve semantics without content');
-    ui.disposeUi(calendar);calendar.replaceChildren();
-  }
-});
-
-test('controlled calendar month browsing preserves navigation nodes and keyboard focus',async()=>{
-  for(const type of ['stage','verification']){
-    const months=[],selections=[];
-    if(type==='stage')ui.showStageCalendar(calendar,{month:'2026-11',today:'2026-11-04',records:[],statusLabels:{verified:'已验证',completed:'已完成',draft:'草稿'},onMonthChange:value=>months.push(value),onSelect:value=>selections.push(value)});
-    else ui.showVerificationCalendar(calendar,{value:'2026-11-14',month:'2026-11',minimum:'2026-11-11',locked:false,today:'2026-11-04',onMonthChange:value=>months.push(value),onSelect:value=>selections.push(value)});
-    await settle();
-    const root=calendar.querySelector('[data-slot="calendar"]'),next=calendar.querySelector('[aria-label="下个月"]'),previous=calendar.querySelector('[aria-label="上个月"]');
-    next.focus();next.click();await settle();
-    assert.equal(months.at(-1),'2026-12',`${type} advances one month`);
-    assert.ok(calendar.querySelector('[data-slot="calendar"]')===root,`${type} keeps the DayPicker root`);
-    assert.ok(calendar.querySelector('[aria-label="下个月"]')===next,`${type} keeps its next button`);
-    assert.ok(calendar.querySelector('[aria-label="上个月"]')===previous,`${type} keeps its previous button`);
-    assert.ok(document.activeElement===next,`${type} retains focus on the activated button`);
-    next.click();await settle();assert.equal(months.at(-1),'2027-01');assert.equal(document.activeElement,next);
-    previous.focus();previous.click();await settle();assert.equal(months.at(-1),'2026-12');assert.equal(document.activeElement,previous);
-    assert.deepEqual(selections,[],`${type} month browsing never selects a date`);
-    ui.disposeUi(calendar);calendar.replaceChildren();
-  }
-});
-
-test('stage calendar survives inconsistent timezone getters and setters through autumn and year boundaries',async()=>{
-  const originalZone=process.env.TZ;process.env.TZ='Asia/Shanghai';
-  try{for(const mode of ['partial-setters','local-getters']){
-    const restore=installCalendarTimezoneSpoof({mode,targetZone:'America/New_York'}),months=[],selections=[];
-    try{
-      const record={id:'autumn-original',period:'2025-11-02',status:'verified'};
-      ui.showStageCalendar(calendar,{month:'2025-09',today:'2025-11-06',records:[record],statusLabels:{verified:'已验证'},onMonthChange:value=>months.push(value),onSelect:(date,record)=>selections.push({date,id:record?.id})});
-      await settle();
-      const root=calendar.querySelector('[data-slot="calendar"]'),next=calendar.querySelector('[aria-label="下个月"]');
-      for(let index=0;index<29;index++){
-        const y=2025+Math.floor((8+index)/12),m=(8+index)%12+1,month=`${y}-${String(m).padStart(2,'0')}`;
-        const total=new Date(Date.UTC(y,m,0)).getUTCDate(),rows=[...calendar.querySelectorAll('.rdp-week')],buttons=[...calendar.querySelectorAll('[data-calendar-date]')];
-        assert.equal(rows.length,6,`${mode} ${month}: exactly six weeks`);
-        assert.ok(rows.every(row=>row.children.length===7),`${mode} ${month}: no duplicate/retained cells`);
-        assert.equal(buttons.length,total,`${mode} ${month}: one button per civil day`);
-        buttons.forEach((button,day)=>{
-          assert.equal(button.dataset.calendarDate,`${month}-${String(day+1).padStart(2,'0')}`);
-          assert.equal(button.querySelector('.stage-day-number').textContent,String(day+1));
-          assert.ok(button.querySelector('.stage-day-lunar').textContent);
-          const column=(new Date(Date.UTC(y,m-1,day+1)).getUTCDay()+6)%7+1;
-          assert.equal(button.parentElement.style.gridColumnStart,String(column));
-          assert.equal(rows.indexOf(button.closest('.rdp-week')),Math.floor(((new Date(Date.UTC(y,m-1,1)).getUTCDay()+6)%7+day)/7));
-        });
-        if(month==='2025-11'){
-          const button=calendar.querySelector('[data-calendar-date="2025-11-02"]');
-          assert.equal(button.dataset.calendarRecord,record.id);assert.match(button.getAttribute('aria-label'),/星期日，已验证/);
-          button.click();await settle();assert.deepEqual(selections,[{date:record.period,id:record.id}]);
-        }
-        next.focus();next.click();await settle();
-        assert.equal(document.activeElement,next);assert.equal(calendar.querySelector('[data-slot="calendar"]'),root);
-        assert.ok(buttons.every(button=>!button.isConnected),'old dates are removed on month change');
-      }
-      assert.equal(months.length,29);assert.equal(selections.length,1,'browsing never selects');
-      calendar.querySelector('.stage-return-month').click();await settle();
-      assert.equal(months.at(-1),'2025-11');assert.equal(calendar.querySelector('[data-calendar-date="2025-11-02"]').dataset.calendarRecord,record.id);
-    }finally{ui.disposeUi(calendar);calendar.replaceChildren();restore()}
-  }}finally{if(originalZone===undefined)delete process.env.TZ;else process.env.TZ=originalZone}
+  ui.showVerificationCalendar(calendar,{value:'2026-11-14',month:'2026-11',minimum:'2026-11-11',locked:false,today:'2026-11-04',onMonthChange:value=>months.push(value),onSelect:value=>selections.push(value)});
+  await settle();
+  const root=calendar.querySelector('[data-slot="calendar"]'),next=calendar.querySelector('[aria-label="下个月"]'),previous=calendar.querySelector('[aria-label="上个月"]');
+  next.focus();next.click();await settle();
+  assert.equal(months.at(-1),'2026-12');
+  assert.equal(calendar.querySelector('[data-slot="calendar"]'),root);
+  assert.equal(calendar.querySelector('[aria-label="下个月"]'),next);
+  assert.equal(calendar.querySelector('[aria-label="上个月"]'),previous);
+  assert.equal(document.activeElement,next);
+  next.click();await settle();assert.equal(months.at(-1),'2027-01');assert.equal(document.activeElement,next);
+  previous.focus();previous.click();await settle();assert.equal(months.at(-1),'2026-12');assert.equal(document.activeElement,previous);
+  assert.deepEqual(selections,[],'month browsing never selects a date');
 });
 
 test('verification calendar retains civil dates under inconsistent timezone APIs',async()=>{
@@ -442,7 +359,7 @@ test('real mobile header binding retains single guarded navigation and safely re
   const modal=document.createElement('div');modal.id='modal-root';document.body.append(modal);
   const header=`<div class="header-account-menu" data-ui-native><button data-menu-trigger aria-label="账户菜单">账户</button><div id="account-menu"><button class="account-fixture-item" data-nav="settings">设置</button></div></div><button id="menu-toggle" class="header-mobile-trigger" data-ui-native><span></span><span></span><span></span></button><nav id="mobile-nav" data-ui-native><button class="header-link active" data-nav="history" aria-current="page">历史复盘</button><button data-nav="settings">设置</button></nav>`;
   const context={document,state,showMenu:ui.showMenu,disposeUi:ui.disposeUi,$:(selector,root=document)=>root?.querySelector(selector),$$:(selector,root=document)=>[...root.querySelectorAll(selector)],navigate:route=>routes.push(route),openSettings:()=>assert.fail('settings should use its normal route'),toast:message=>notices.push(message),openModal:html=>{modal.innerHTML=html},closeModal:()=>modal.replaceChildren()};
-  const bind=runInNewContext(source.slice(source.indexOf('function attemptNavigate('),source.indexOf('function bindCalendar('))+source.slice(source.indexOf('let headerMenuControls=[];'),source.indexOf('function bindCommon('))+';bindHeaderMenus',context);
+  const bind=runInNewContext(source.slice(source.indexOf('function attemptNavigate('),source.indexOf('function bindCommon('))+';bindHeaderMenus',context);
   try{
     for(let visit=0;visit<2;visit++){
       ui.renderMarkup(surface,header);bind();const trigger=surface.querySelector('#menu-toggle');assert.ok(trigger.hasAttribute('data-slot'));

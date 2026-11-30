@@ -1,18 +1,18 @@
 import {backupScheduleLabel} from './backup-schedule.js?v=1.0.0-backups1';
 import {normalizeReviewMetricIds,reconcileReviewMetrics} from './review-metrics.js?v=1.0.0-custom1';
 import {reviewQuestions,reviewDisabledFields} from './review-schema.js?v=1.0.0-finance1';
-import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showStageCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar,showDateMarksCalendar} from './ui/shadcn.js?v=1.0.0-shared-almanac1';
+import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar,showDateMarksCalendar} from './ui/shadcn.js?v=1.0.0-remove-stage-calendar1';
 import {overviewRecordAppearances,overviewVerifiedRecords,overviewRecordExcerpt,overviewLoopMetrics,overviewRecordTitle,overviewDateParts} from './overview-reel.js?v=1.0.0-audit1';
 import {DAILY_STEPS,dailyStepIssues,dailyPrompts,dailyPromptIssues,dailyPromptNeighbor,dailyPromptOwner} from './daily-flow.js?v=1.0.0-finance-audit1';
 import {dailyCalendarModel,dailyCalendarDateLabel} from './daily-calendar.js?v=1.0.0-art1';
 import {EXTENDED_FLOW,extendedPrompts,extendedPromptNeighbor,extendedPromptIssues,extendedReviewIssues} from './extended-flow.js?v=1.0.0-audit1';
 import {verificationMinimum} from './verification-policy.js?v=1.0.0-verification2';
-import {createBrowserNavigator} from './browser-navigation.js?v=1.0.0-date-marks1';
-import {createReviewNavigator} from './review-navigation.js?v=1.0.0-finance1';
+import {createBrowserNavigator} from './browser-navigation.js?v=1.0.0-remove-stage-calendar1';
+import {createReviewNavigator} from './review-navigation.js?v=1.0.0-remove-stage-calendar1';
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
 import {createReviewTransition} from './review-transition.js?v=1.0.0-transition1';
 import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.0.0-finance-audit1';
-import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-date-calendar1';
+import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-remove-stage-calendar1';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
 import {createReviewIntroPicker,reviewIntroLines,reviewIntroLayout} from './review-intros.js?v=1.0.0-intros2';
 const $ = (s, root = document) => root.querySelector(s);
@@ -93,7 +93,7 @@ function templatesForRecord(record){
 }
 function currentTemplateSnapshot(type){return{version:1,review:clone(currentReviewTemplate(type)),action:clone(currentActionTemplate())}}
 
-const state = { user:null, stage:null, theme:null, records:[], stats:{week:0,pending:0,total:0}, route:'overview', current:null, dirty:false, saving:false, reauthOpen:false, calendarMonth:null, financeMonth:null, financeYear:null, dailySection:'intro', dailyPrompt:null, extendedPrompt:null, historyFilter:{q:'',type:'all',year:'all',month:'all'} };
+const state = { user:null, stage:null, theme:null, records:[], stats:{week:0,pending:0,total:0}, route:'overview', current:null, dirty:false, saving:false, reauthOpen:false, financeMonth:null, financeYear:null, dailySection:'intro', dailyPrompt:null, extendedPrompt:null, historyFilter:{q:'',type:'all',year:'all',month:'all'} };
 const reviewNavigation=createReviewNavigator({
   source:()=>({route:state.route,scrollY:window.scrollY}),
   guard:next=>attemptNavigate(next),
@@ -110,7 +110,7 @@ const reviewNavigation=createReviewNavigator({
     navigate(context.route);
     requestAnimationFrame(()=>{
       if(state.route!==context.route)return;
-      const trigger=context.recordId?$$('[data-open-record],[data-calendar-record]').find(button=>(button.dataset.openRecord||button.dataset.calendarRecord)===context.recordId):null;
+      const trigger=context.recordId?$$('[data-open-record]').find(button=>button.dataset.openRecord===context.recordId):null;
       trigger?.focus({preventScroll:true});
       window.scrollTo({top:context.scrollY,behavior:'instant'});
     });
@@ -149,10 +149,10 @@ function renderAuth(info={}){
   $('#date-marks-workspace')?.dateMarksController?.dispose();
   $('.daily-flow')?.reviewTransition?.cancel();
   cancelDailyTypewriter();setDailyImmersive(false);
-  dismissDialog($('#rail-root'));closeModal(true);
+  closeModal(true);
   reviewNavigation.clear();state.historyFilter={q:'',type:'all',year:'all',month:'all'};
   const registering=info.mode==='register'||info.firstRun;
-  state.user=null;state.stage=null;state.theme=null;state.records=[];state.stats={week:0,pending:0,total:0};state.route='overview';state.current=null;state.dirty=false;state.saving=false;state.calendarMonth=null;state.financeMonth=null;state.financeYear=null;state.settingsReturn=null;state.reauthOpen=false;if(typeof document!=='undefined')document.body?.classList?.remove('reduce-motion');renderMarkup($('#app'),`<main class="auth-shell auth-paper-shell"><div class="auth-book">
+  state.user=null;state.stage=null;state.theme=null;state.records=[];state.stats={week:0,pending:0,total:0};state.route='overview';state.current=null;state.dirty=false;state.saving=false;state.financeMonth=null;state.financeYear=null;state.reauthOpen=false;if(typeof document!=='undefined')document.body?.classList?.remove('reduce-motion');renderMarkup($('#app'),`<main class="auth-shell auth-paper-shell"><div class="auth-book">
     <section class="auth-art"><div class="brand-lockup"><div class="brand-row"><span class="seal header-seal" aria-hidden="true">慎</span><span class="brand-cn header-wordmark">慎獨</span></div><span class="auth-brand-note">个人成长复盘</span></div>
       <div class="auth-story"><div class="auth-quote"><span>言寡尤，行寡悔</span><span>慎独存诚</span></div><p class="auth-story-note">把经历写下，<br>把清醒留给下一步。</p></div>
       <div class="auth-scene" aria-hidden="true"><span class="auth-scene-paper"></span><img src="/assets/records/daily-01-morning-window.webp" alt="" width="640" height="640" draggable="false"></div>
@@ -188,7 +188,6 @@ function topbar(){
         ${headerLink('date-marks','纪念日')}
       </nav>
       <div class="header-actions">
-        <button class="header-rail-button ${state.route==='calendar'?'active':''}" type="button" id="rail-toggle" data-nav="calendar" aria-label="阶段与日历" ${state.route==='calendar'?'aria-current="page"':''}>阶段与日历</button>
         <div class="header-menu header-account-menu" data-ui-native>
           <button class="header-account-trigger" type="button" data-menu-trigger aria-expanded="false" aria-controls="account-menu" aria-label="账户菜单：${esc(accountName)}"><span class="header-avatar" aria-hidden="true">${esc(Array.from(String(accountName||''))[0]||'')}</span><span class="header-account-name">${esc(accountName)}</span><span class="header-chevron" aria-hidden="true"></span></button>
           <div class="header-menu-panel account-menu" id="account-menu" hidden>
@@ -301,22 +300,10 @@ function renderOverview(){
   bindOverviewArc();
 }
 
-const WORKSPACE_SCENES={backup:'daily-04-desk-focus',users:'daily-29-share-help',account:'decision-04-decision-risk',settings:'monthly-08-month-workspace',calendar:'daily-07-small-checklist',stage:'quarterly-04-quarter-winter',guide:'daily-05-reading-corner',activity:'daily-14-journal-page'};
+const WORKSPACE_SCENES={backup:'daily-04-desk-focus',users:'daily-29-share-help',account:'decision-04-decision-risk',settings:'monthly-08-month-workspace',stage:'quarterly-04-quarter-winter',guide:'daily-05-reading-corner',activity:'daily-14-journal-page'};
 function workspaceArt(key,className=''){return `<span class="workspace-art ${esc(className)}" aria-hidden="true"><span class="workspace-art-paper"></span><img src="/assets/records/${esc(WORKSPACE_SCENES[key])}.webp?v=1.0.0-records1" alt="" width="640" height="640" draggable="false"></span>`}
 function spacePageHead(route,{title,description,action=''}){return `<header class="workspace-hero"><div class="workspace-hero-copy"><h1 id="workspace-${esc(route)}-title">${esc(title)}</h1><p class="workspace-description">${esc(description)}</p>${action?`<div class="workspace-hero-action">${action}</div>`:''}</div>${workspaceArt(route,'workspace-hero-art')}</header>`}
 
-function stageProgress(){const start=isoDate(state.stage.startDate),current=isoDate(today()),day=Math.max(1,Math.floor((current-start)/86400000)+1),days=Number(state.stage.days||90);return{day:Math.min(day,days),days,pct:Math.min(100,Math.max(0,day/days*100))}}
-function renderCalendar(){
-  const p=stageProgress(),pending=state.records.filter(record=>record.status==='completed').sort((a,b)=>String(a.data.verifyDate).localeCompare(String(b.data.verifyDate))).slice(0,2),t=currentActionTemplate();
-  shell(`<section class="workspace-page workspace-calendar" aria-labelledby="workspace-calendar-title">${spacePageHead('calendar',{title:'阶段与日历',description:'把每天留下的足迹，放回正在走的这一段路。'})}${statsHtml()}<div class="calendar-workspace-grid"><section class="workspace-panel calendar-paper" aria-labelledby="calendar-paper-title"><div id="stage-calendar"></div></section><div class="calendar-context"><section class="workspace-panel stage-panel stage-panel-current" aria-labelledby="calendar-current-title"><div class="stage-current-top"><span class="stage-panel-eyebrow">当前阶段</span><span class="stage-current-day">第 <strong>${p.day}</strong> / ${p.days} 天</span></div><h2 id="calendar-current-title">${esc(state.stage.name)}</h2><p class="stage-current-focus">${esc(state.stage.focus)}</p><div class="progress stage-current-progress" aria-label="当前阶段进度"><i style="width:${p.pct}%"></i></div><div class="stage-current-bottom"><span>${esc(formatDate(state.stage.startDate))} 起 · 共 ${p.days} 天</span><button type="button" class="stage-text-action" id="calendar-edit-stage">编辑阶段设置 <span class="mobile-action-arrow" aria-hidden="true">↗</span></button></div></section><section class="workspace-panel stage-panel stage-panel-pending" aria-labelledby="calendar-pending-title"><header class="stage-pending-header"><h2 id="calendar-pending-title">最近待验证</h2><span>${state.stats.pending} ${esc(t.countUnit)}</span></header>${pending.length?pending.map(record=>`<button type="button" class="stage-pending-item" data-open-action="${esc(record.id)}"><span class="stage-pending-meta"><span>${esc(TYPES[record.type].label)}</span><time>${esc(record.data.verifyDate||'未定日期')}</time></span><span class="stage-pending-copy">${esc(record.data.action||'未填写行动')}</span><span class="mobile-action-arrow stage-pending-open" aria-hidden="true">↗</span></button>`).join(''):`<div class="stage-empty"><h3>暂时没有待验证行动</h3><p>完成复盘后，约定的行动会在这里等待回看。</p></div>`}<button type="button" class="stage-text-action stage-view-actions" data-nav="actions">查看全部行动 <span aria-hidden="true">→</span></button></section></div></div></section>`);
-  $('#calendar-edit-stage').addEventListener('click',()=>openStage('calendar'));bindCalendar();
-}
-
-function statsHtml(){const t=currentActionTemplate();return `<section class="stage-summary rail-stats" aria-label="复盘概览">
-  <button type="button" class="stage-summary-item stage-summary-first" data-nav="daily"><span class="stage-summary-label">本周每日复盘 <span class="mobile-action-arrow" aria-hidden="true">↗</span></span><strong>${state.stats.week}<small> / 7 天</small></strong></button>
-  <button type="button" class="stage-summary-item" data-nav="actions"><span class="stage-summary-label">${esc(t.pendingTitle)} <span class="mobile-action-arrow" aria-hidden="true">↗</span></span><strong>${state.stats.pending}<small> ${esc(t.countUnit)}</small></strong></button>
-  <button type="button" class="stage-summary-item" data-nav="history"><span class="stage-summary-label">累计完成复盘 <span class="mobile-action-arrow" aria-hidden="true">↗</span></span><strong>${state.stats.total}<small> 篇</small></strong></button>
-</section>`}
 function dailyAnswerPreview(value){const text=String(value).trim().replace(/\s+/g,' '),characters=Array.from(text);return characters.length>72?`${characters.slice(0,72).join('')}…`:text||'尚未填写'}
 function answerItemRow(key,label,value,index,locked){return `<div class="item-row"><textarea class="control" aria-label="${esc(label)}${index?`（补充 ${index+1}）`:''}" data-answer="${key}" data-index="${index}" maxlength="6000" ${locked?'readonly':''} placeholder="先写事实，再写判断。">${esc(value)}</textarea>${index?`<button class="remove-btn" aria-label="删除这一项" type="button" data-remove-item="${key}" data-index="${index}" ${locked?'disabled':''}>×</button>`:''}</div>`}
 function answerAddButton(key,count,locked){return count<5&&!locked?`<button class="add-item" type="button" data-add-item="${key}">＋ 再补充一项</button>`:''}
@@ -891,7 +878,7 @@ function openVerification(id){
   openModal(`<div class="modal-head verification-dialog-head"><div><p class="verification-category">${esc(TYPES[r.type].label)} · ${esc(overviewDateParts(r.period)?.full||formatDate(r.period))}</p><h2>${esc(r.type==='decision'?t.decisionModalTitle:t.modalTitle)}</h2><p>${esc(t.modalIntro)}</p></div><div class="verification-dialog-art" aria-hidden="true"><img src="${esc(art.src)}" alt="" width="1254" height="1254" draggable="false"></div><button type="button" class="modal-close" data-close>×</button></div>
   <section class="verification-original"><p class="verification-original-label">${esc(t.originalActionLabel)}</p><blockquote>${esc(r.data.action||t.missingActionText)}</blockquote><dl><div><dt>${esc(t.expectedDateLabel)}</dt><dd>${esc(r.data.verifyDate?dailyCalendarDateLabel(r.data.verifyDate):t.expectedMissingText)}</dd></div><div><dt>${esc(t.actualDateLabel)}</dt><dd>${esc(t.actualAutoText)}</dd></div></dl></section>
   <form id="verify-form"><div class="field"><label for="verify-result">${esc(t.resultPrompt)}</label><textarea id="verify-result" name="result" required maxlength="6000"></textarea></div>${r.type==='decision'?`<div class="input-grid"><div class="field"><label for="verify-outcome">${esc(t.outcomePrompt)}</label><select id="verify-outcome" name="outcome" required><option value="">请选择</option><option>好</option><option>差</option></select></div><div class="field"><label for="verify-process">${esc(t.processPrompt)}</label><select id="verify-process" name="process" required><option value="">请选择</option><option>好</option><option>差</option></select></div></div><div class="subsection hidden" id="decision-advice" role="status"></div>`:''}<div class="field"><label for="verify-adjustment">${esc(t.adjustmentPrompt)}</label><textarea id="verify-adjustment" name="adjustment" required maxlength="6000"></textarea></div><div class="modal-actions"><button class="btn btn-ghost" type="button" data-close>${esc(t.cancelButton)}</button><button class="btn btn-red" type="submit">${esc(t.submitButton)}</button></div></form>`,`verification-dialog type-${esc(r.type)}`);
-  if(r.type==='decision'){$('[name=outcome]').addEventListener('change',showAdvice);$('[name=process]').addEventListener('change',showAdvice);function showAdvice(){const advice=decisionAdvice($('[name=outcome]').value,$('[name=process]').value),el=$('#decision-advice');el.textContent=advice;el.classList.toggle('hidden',!advice)}}$('#verify-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,body=Object.fromEntries(new FormData(form)),task=dialogWriteTask(form);if(!task.begin())return;try{const {record}=await request(`/api/records/${id}/verify`,{method:'POST',body},task.current);if(!task.current())return;const i=state.records.findIndex(x=>x.id===id);if(i>=0)state.records[i]=record;else state.records.push(record);const stats=await request('/api/stats',{},task.current).catch(()=>null);if(!task.current())return;if(stats)state.stats=stats;task.finish();closeModal();toast('验证结果与实际时间已锁定');if(state.route==='calendar'&&typeof renderCalendar==='function')renderCalendar();else renderActions()}catch(err){if(task.current())toast(err.message,'error')}finally{task.finish()}})}
+  if(r.type==='decision'){$('[name=outcome]').addEventListener('change',showAdvice);$('[name=process]').addEventListener('change',showAdvice);function showAdvice(){const advice=decisionAdvice($('[name=outcome]').value,$('[name=process]').value),el=$('#decision-advice');el.textContent=advice;el.classList.toggle('hidden',!advice)}}$('#verify-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,body=Object.fromEntries(new FormData(form)),task=dialogWriteTask(form);if(!task.begin())return;try{const {record}=await request(`/api/records/${id}/verify`,{method:'POST',body},task.current);if(!task.current())return;const i=state.records.findIndex(x=>x.id===id);if(i>=0)state.records[i]=record;else state.records.push(record);const stats=await request('/api/stats',{},task.current).catch(()=>null);if(!task.current())return;if(stats)state.stats=stats;task.finish();closeModal();toast('验证结果与实际时间已锁定');renderActions()}catch(err){if(task.current())toast(err.message,'error')}finally{task.finish()}})}
 
 
 function siteBackupSection(){return state.user.role==='superadmin'?`<section class="card workspace-panel site-backup-card"><div class="workspace-panel-head"><div><h2>整站迁移备份</h2></div><span class="badge verified">仅超级管理员</span></div><p class="workspace-panel-description">加密打包全部账户、复盘、设置、账户密码摘要与外部备份配置。</p><div class="backup-notice">整站恢复会完整替换当前站点资料并注销所有会话。适合在新服务器搭建完成后直接迁移，无需进入服务器执行命令。</div><div class="button-row workspace-panel-actions"><button class="btn btn-primary" id="site-backup-export">导出整站备份</button><label class="btn btn-ghost">恢复整站备份<input class="hidden" id="site-backup-file" type="file" accept=".shendu-site"></label></div><p class="help">整站文件使用独立密码进行 PBKDF2 + AES-256-GCM 整包加密；不会明文暴露用户名或数据统计。</p></section>`:''}
@@ -1233,6 +1220,7 @@ function renderDateMarks(){
   const isCurrent=()=>container.isConnected&&state.user?.id===accountId&&state.route==='date-marks';
   container.dateMarksController=mountDateMarksPage(container,{
     render:renderMarkup,openModal,closeModal,toast,isCurrent,writeTask:dialogWriteTask,lunarDates:dateMarkLunar,showCalendar:showDateMarksCalendar,
+    reviewRecords:state.records.filter(record=>record.type==='daily').map(({period,status})=>({period,status})),
     request:(path,options,guard=()=>true)=>request(path,options,()=>isCurrent()&&guard())
   });
 }
@@ -1275,8 +1263,7 @@ function bindMotionPreferences(){
 }
 
 function openSettingsTarget(target){
-  if(target==='stage'){openStage('settings');return}
-  const route={account:'users',guide:'guide',activity:'activity'}[target];if(route)attemptNavigate(()=>navigate(route));
+  const route={stage:'stage-settings',account:'users',guide:'guide',activity:'activity'}[target];if(route)attemptNavigate(()=>navigate(route));
 }
 const ACTION_PROMPT_FIELDS = [
   ['resultPrompt','通用问题 1 · 实际结果'],
@@ -1298,16 +1285,15 @@ function readTemplateQuestions(panel){return $$('[data-template-question]',panel
 function actionTemplateEditor(template){return `<details class="template-panel action-template-panel"><summary><span class="template-type-icon action">验</span><span><b>行动验证</b><small>只修改提交验证时的四个问题</small></span><span class="template-chevron" aria-hidden="true"></span></summary><div class="template-panel-body"><div class="template-field-grid">${ACTION_PROMPT_FIELDS.map(([key,label])=>`<div class="field"><label>${label}</label><input aria-label="${esc(`行动验证 ${label}`)}" data-action-template data-template-key="${key}" maxlength="240" required value="${esc(template[key])}"></div>`).join('')}</div><button class="link-button template-reset" type="button" data-reset-action>恢复行动验证默认问题</button></div></details>`}
 function resetTemplateInputs(selector,defaults){$$(selector).forEach(input=>{input.value=defaults[input.dataset.templateKey]||''})}
 
-function openStage(returnRoute='settings'){attemptNavigate(()=>{state.settingsReturn=returnRoute; navigate('stage-settings')})}
 function renderStageSettings(){
   const s=clone(state.stage);s.metrics=normalizeReviewMetricIds(s.metrics);const reviewTemplates=Object.fromEntries(Object.keys(TYPES).map(type=>[type,mergeReviewTemplate(type,s.reviewTemplates?.[type])])),actionTemplate=mergeActionTemplate(s.actionTemplate);
   shell(`<section class="workspace-page workspace-stage" aria-labelledby="workspace-stage-title">${spacePageHead('stage',{title:'阶段与内容设置',description:'模板只影响草稿和之后新建的复盘；已经完成、验证或锁定的记录保留当时内容。',action:'<button type="button" class="workspace-return" id="stage-settings-back">← 返回</button>'})}<form id="stage-form" class="workspace-form" novalidate><fieldset class="stage-edit-fields"><section class="workspace-panel stage-settings-section"><div class="settings-section-title"><span>01</span><div><h3>当前阶段</h3><p>设定阶段长度、关注方向和每日行动基线。</p></div></div><div class="input-grid"><div class="field"><label>当前阶段</label><select name="name">${['稳住底盘','建设能力','产出增长','扩张整合'].map(x=>`<option ${s.name===x?'selected':''}>${x}</option>`).join('')}</select></div><div class="field"><label>阶段开始日期</label><input name="startDate" type="date" value="${esc(s.startDate)}" required></div><div class="field"><label>阶段长度（7–366 天）</label><input name="days" type="number" min="7" max="366" value="${s.days}" required></div><div class="field"><label>这一阶段最想改善什么</label><input name="focus" maxlength="300" value="${esc(s.focus)}" required></div><div class="field"><label>睡眠达标线（小时）</label><input name="sleepTarget" type="number" min="0" max="24" step=".5" value="${s.sleepTarget}" required></div><div class="field"><label>精力观察线（0–100）</label><input name="energyTarget" type="number" min="0" max="100" step="10" value="${s.energyTarget}" required></div></div><div class="subsection"><h3>阶段指标</h3><p class="help">可添加或删除，最多 12 项；每项对应每日复盘中的一道行动题。</p><div data-stage-metrics>${stageMetricEditor(s.metrics)}</div><button type="button" class="btn btn-ghost" data-add-metric ${s.metrics.length>=12?'disabled':''}>＋ 添加指标</button></div></section><section class="workspace-panel stage-settings-section template-settings-section"><div class="settings-section-title"><span>02</span><div><h3>六类复盘内容</h3><p>每类最多 30 个普通问题，可新增、删除或设置必填。保存后用于草稿和新复盘，已锁定记录保留原内容。</p></div></div><div class="template-list">${Object.keys(TYPES).map(type=>reviewTemplateEditor(type,reviewTemplates[type])).join('')}</div></section><section class="workspace-panel stage-settings-section template-settings-section"><div class="settings-section-title"><span>03</span><div><h3>行动验证内容</h3><p>修改提交验证时的问题标题，保留结果与后续调整的验证流程。</p></div></div>${actionTemplateEditor(actionTemplate)}</section><div class="modal-actions stage-save-actions"><button type="button" class="btn btn-ghost" id="stage-settings-cancel">取消</button><button class="btn btn-primary">保存全部设置</button></div></fieldset></form></section>`);
   bindStageSettings(actionTemplate);
 }
 function bindStageSettings(actionTemplate){
-  const form=$('#stage-form'),account=state.user,legacyShowQuarter=state.stage.showQuarter,returnRoute=state.settingsReturn==='calendar'?'calendar':'settings';let pending=false;
+  const form=$('#stage-form'),account=state.user,legacyShowQuarter=state.stage.showQuarter;let pending=false;
   const current=()=>form.isConnected&&state.user===account;
-  const leave=()=>attemptNavigate(()=>navigate(returnRoute));
+  const leave=()=>attemptNavigate(()=>navigate('settings'));
   $('#stage-settings-back').addEventListener('click',leave);$('#stage-settings-cancel').addEventListener('click',leave);
   form.addEventListener('input',()=>{state.dirty=true});form.addEventListener('change',()=>{state.dirty=true});
   form.addEventListener('click',event=>{
@@ -1345,7 +1331,7 @@ function bindStageSettings(actionTemplate){
     if(!form.checkValidity()){const invalid=$('input:invalid,textarea:invalid,select:invalid',form);for(let parent=invalid?.parentElement;parent&&parent!==form;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;invalid?.focus();form.reportValidity();return}
     const f=new FormData(form),reviewTemplates=Object.fromEntries(Object.keys(TYPES).map(type=>[type,{...Object.fromEntries($$(`[data-review-template="${type}"]`,form).map(input=>[input.dataset.templateKey,input.value.trim()])),questions:readTemplateQuestions($(`[data-template-type="${type}"]`,form)),disabledFields:$$('[data-include-field]',$(`[data-template-type="${type}"]`,form)).filter(input=>!input.checked).map(input=>input.dataset.includeField)}])),actionPrompts=Object.fromEntries($$('[data-action-template]',form).map(input=>[input.dataset.templateKey,input.value.trim()])),savedActionTemplate={...actionTemplate,...actionPrompts},stage={name:f.get('name'),startDate:f.get('startDate'),days:Number(f.get('days')),focus:f.get('focus'),sleepTarget:Number(f.get('sleepTarget')),energyTarget:Number(f.get('energyTarget')),showQuarter:legacyShowQuarter,metrics:$$('[data-stage-metric]',form).map(row=>({id:row.dataset.stageMetric,name:$('[data-metric-name]',row).value,target:$('[data-metric-target]',row).value})),reviewTemplates,actionTemplate:savedActionTemplate};
     pending=true;state.settingsWriteOwner=form;state.saving=true;form.setAttribute('aria-busy','true');$('fieldset',form).disabled=true;
-    try{const result=await request('/api/settings',{method:'PUT',body:{stage}},current);if(!current())return;state.stage=result.stage||stage;state.dirty=false;toast('阶段与内容设置已保存');navigate(returnRoute)}
+    try{const result=await request('/api/settings',{method:'PUT',body:{stage}},current);if(!current())return;state.stage=result.stage||stage;state.dirty=false;toast('阶段与内容设置已保存');navigate('settings')}
     catch(error){if(current())toast(error.message,'error')}
     finally{pending=false;if(state.settingsWriteOwner===form){state.saving=false;delete state.settingsWriteOwner}if(form.isConnected){form.removeAttribute('aria-busy');$('fieldset',form).disabled=false}}
   });
@@ -1412,11 +1398,6 @@ function attemptNavigate(next,onCancel=()=>{}){
   $('#discard-change').addEventListener('click',()=>{if(state.saving||state.reauthOpen)return;delete root.navigationCancel;state.dirty=false;closeModal();next()});
 }
 
-function bindCalendar(){
- const card=$('#stage-calendar');if(!card)return;
- showStageCalendar(card,{month:state.calendarMonth||today().slice(0,7),today:today(),records:state.records.filter(record=>record.type==='daily'),statusLabels:STATUS,onMonthChange:value=>{state.calendarMonth=value},onSelect:(date,record)=>{attemptNavigate(()=>record?enterReview(record.type,record.period,false,record):enterReview('daily',date))}});
-}
-
 let headerMenuControls=[];
 function closeHeaderMenus(restoreFocus=false){headerMenuControls.forEach(control=>control.close?.(restoreFocus))}
 function bindHeaderMenus(){
@@ -1440,9 +1421,9 @@ function navigate(route){
  browserNavigation.commit({route});
  if(route!=='date-marks'&&state.reloadStorageOnLeave){window.location.reload();return}
  reviewNavigation.clear();state.route=route;
- document.title=`${({overview:'概览',history:'历史复盘',actions:currentActionTemplate().pageTitle,finance:'财务收支','finance-annual':'年度开销','date-marks':'纪念日',backup:'数据备份',users:'账户管理',settings:'设置',calendar:'阶段与日历','stage-settings':'阶段与内容设置',guide:'使用指南',activity:'使用日志'}[route]||'慎独')} · 慎独`;
- const render={overview:renderOverview,history:renderHistory,actions:renderActions,finance:renderFinance,'finance-annual':renderFinanceAnnual,'date-marks':renderDateMarks,backup:renderBackup,users:renderUsers,settings:renderSettings,calendar:renderCalendar,'stage-settings':renderStageSettings,guide:renderGuide,activity:renderActivity}[route];
- if(render){const result=render();if(['settings','calendar','stage-settings','guide','activity','finance','finance-annual','date-marks'].includes(route)){const heading=$('main h1');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}window.scrollTo({top:0,behavior:'instant'})}return result}
+ document.title=`${({overview:'概览',history:'历史复盘',actions:currentActionTemplate().pageTitle,finance:'财务收支','finance-annual':'年度开销','date-marks':'纪念日',backup:'数据备份',users:'账户管理',settings:'设置','stage-settings':'阶段与内容设置',guide:'使用指南',activity:'使用日志'}[route]||'慎独')} · 慎独`;
+ const render={overview:renderOverview,history:renderHistory,actions:renderActions,finance:renderFinance,'finance-annual':renderFinanceAnnual,'date-marks':renderDateMarks,backup:renderBackup,users:renderUsers,settings:renderSettings,'stage-settings':renderStageSettings,guide:renderGuide,activity:renderActivity}[route];
+ if(render){const result=render();if(['settings','stage-settings','guide','activity','finance','finance-annual','date-marks'].includes(route)){const heading=$('main h1');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}window.scrollTo({top:0,behavior:'instant'})}return result}
  renderReview('daily');
 }
 

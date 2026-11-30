@@ -98,10 +98,10 @@ test('an old password completion cannot clear a newer account write owner',async
   pending[1].reject(new Error('请重试'));await settle();assert.equal(f.state.saving,false);assert.equal(f.state.accountWriteOwner,undefined);assert.equal($('#account-new-password').value,'new-private-password');
 });
 
-test('settings destinations use guarded page routes and stage editing remembers its parent',()=>{
+test('settings destinations use guarded page routes including stage and content settings',()=>{
   const calls=[];
-  const openSettingsTarget=new Function('attemptNavigate','navigate','openStage',`${owner('openSettingsTarget')}\nreturn openSettingsTarget;`)(next=>{calls.push('guard');next()},route=>calls.push(route),route=>calls.push('stage:'+route));
+  const openSettingsTarget=new Function('attemptNavigate','navigate',`${owner('openSettingsTarget')}\nreturn openSettingsTarget;`)(next=>{calls.push('guard');next()},route=>calls.push(route));
   openSettingsTarget('account');assert.deepEqual(calls,['guard','users']);
   openSettingsTarget('guide');assert.deepEqual(calls.slice(-2),['guard','guide']);
-  openSettingsTarget('stage');assert.equal(calls.at(-1),'stage:settings');
+  openSettingsTarget('stage');assert.deepEqual(calls.slice(-2),['guard','stage-settings']);
 });

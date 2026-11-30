@@ -61,7 +61,7 @@ git rev-parse HEAD
 | `shendu/vite.config.js`、`package-lock.json` | 前端构建、依赖锁定与第三方许可汇总 |
 | `shendu/public/styles.css`、`overview-entry.css` | 应用基础样式、六类入口与沉浸画布 |
 | `shendu/public/history-archive.css`、`workspace-pages.css` | 历史、行动、使用日志与账户等工作区页面 |
-| `shendu/ui/stage.css`、`lunar-calendar.js` | 阶段日历布局、农历与节气 |
+| `shendu/ui/date-marks-calendar.jsx`、`calendar-almanac.jsx`、`lunar-calendar.js` | 纪念日月历、每日复盘标记与共用农历标注 |
 | `shendu/public/daily-flow.js`、`extended-flow.js` | 每日及另外五类的逐题填写流程 |
 | `shendu/public/backup-schedule.js` | 北京时间定时计划、到期判断及十天日志日期边界 |
 | `shendu/public/review-schema.js`、`review-metrics.js` | 共享问题配置与草稿指标无损同步 |
@@ -79,7 +79,7 @@ git rev-parse HEAD
 
 - 产品是给自己使用的个人成长复盘，六类为每日、每周、每月、90 天、年度和重大决策。
 - 概览六类入口在悬停/键盘聚焦时原位翻面，背面显示简短类别名，配合独立散开装饰；点击图标直接进入。长卷只放已验证记录，同类型同周期只出现一次，完整一轮后连续循环。
-- 保持红印章/宋体品牌、六类独立配色与本地插画。顶部没有独立“复盘”菜单，设置及阶段与日历是正常页面。减少动态效果时仍能完成所有操作。
+- 保持红印章/宋体品牌、六类独立配色与本地插画。纪念日和设置从共享导航进入，阶段与内容设置在设置页。减少动态效果时仍能完成所有操作。
 - 复盘开场短句入场时随机选取并保持稳定，逐题填写，手动保存草稿。完成后锁定原记录，历史记录只读，之后单独进行行动验证。
 - 切题保留全部字段挂载与值；只切换可见性。不得丢失隐藏内容、字段 ID、提交格式、未保存离开保护或只读限制。
 - “行动受阻的情况”和“准备如何应对”在同一页。每日两项都必填；其他五类应对必填、受阻情况可选，以服务端校验为准。

@@ -21,7 +21,7 @@ const another = {
   note: '另一页新增',
 };
 
-function fixture(testContext, respond, showCalendar) {
+function fixture(testContext, respond, showCalendar, reviewRecords) {
   const dom = new JSDOM('<main id="workspace"></main><div id="modal-root"></div>', {url: 'https://example.test'});
   const {document, Event} = dom.window;
   const $ = selector => document.querySelector(selector);
@@ -36,6 +36,7 @@ function fixture(testContext, respond, showCalendar) {
   const controller = mountDateMarksPage(workspace, {
     lunarDates: dateMarkLunar,
     showCalendar,
+    reviewRecords,
     render: (target, content) => { target.innerHTML = content; },
     request: (path, options, isCurrent) => {
       assert.equal(path, '/api/date-marks');
@@ -86,16 +87,18 @@ function fixture(testContext, respond, showCalendar) {
 
 test('calendar keeps its host after save and opens the existing editor on the selected date', async t => {
   const renders = [];
+  const reviewRecords = [{period:'2030-02-03',status:'verified'}];
   let disposed = false;
   const f = fixture(t, async options => ({revision:'r', entries:options.body?.entries || [existing]}), (host, props) => {
     renders.push({host, ...props});
     return {dispose() { disposed = true; }};
-  });
+  }, reviewRecords);
   await settle();
   const initial = renders[0];
   assert.equal(initial.host, f.$('[data-date-calendar]'));
   assert.equal(initial.today, dateMarksToday());
   assert.deepEqual(initial.entries,[existing]);
+  assert.equal(initial.reviewRecords,reviewRecords);
   initial.onCreate('2030-02-03');
   assert.equal(f.$('#date-mark-date').value,'2030-02-03');
   f.$('#date-mark-title').value = '日历添加';
@@ -103,6 +106,7 @@ test('calendar keeps its host after save and opens the existing editor on the se
   await settle();
   assert.equal(f.calls[1].body.entries.at(-1).date,'2030-02-03');
   assert.equal(renders.at(-1).host, initial.host);
+  assert.equal(renders.at(-1).reviewRecords,reviewRecords);
   assert.equal(renders.at(-1).entries.at(-1).title,'日历添加');
   f.controller.dispose();
   assert.equal(disposed,true);

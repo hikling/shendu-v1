@@ -9,7 +9,7 @@
 | 登录、注册、账户、动态偏好和阶段设置 | Card、Button、Input、Textarea、RadioGroup、Label、Checkbox | 原有表单字段、校验、权限和提交接口；颜色设置已移除 |
 | 六类沉浸式复盘 | Button、Input、Textarea、RadioGroup、Label、Calendar | 所有问题的输入持续挂载；切题、收起答案、保存及错误重试不丢内容 |
 | 验证日期 | Calendar（React DayPicker）、Button | 中文日期、六周高度、原日期字段、各类最早可选日期、历史只读 |
-| 阶段与日历 | Calendar、Progress、Button、Card | 原始记录身份、草稿／完成／验证状态、统计跳转和阶段设置 |
+| 纪念日月历 | Calendar、Button | 与复盘验证共用农历、节气和节日标注，按日显示个人安排与复盘状态 |
 | 历史复盘、行动验证 | Card、Badge、Button、Input、NativeSelect、Dialog、Textarea | 分类插画、原筛选、完整正文、验证规则和退出后返回来源 |
 | 财务收支与每日记账 | Select、DropdownMenu、Popover、Calendar、Chart、Button、Textarea | 原记账字段、单次选择事件、完整月／日支出统计、独立退款说明及未提交输入 |
 | 顶部账户与手机菜单 | DropdownMenu、Button | 相同入口及权限、方向键、Escape、关闭后焦点恢复 |
@@ -17,7 +17,7 @@
 | 备份与管理员页面 | Card、Table、Button、Input、RadioGroup、Checkbox、Badge、Dialog | 原加密、预览、恢复、权限及确认流程 |
 | 错误、状态、加载和通知 | Alert、Badge、Skeleton、Progress、Sonner | 原有真实状态与错误信息，无额外数据请求 |
 
-设置、阶段与日历、阶段配置和指南采用普通工作区页面，共用暖纸背景和插画标题。日历为月历与阶段/待验证双栏，手机自然重排；没有阶段 Dialog、Tabs 或侧装饰卡。月历保持原记录身份、状态、统计及返回日期焦点；公历与本地计算的农历/节气双行显示，日期格以明确表格布局对齐。格子td.rdp-day与按钮rdp-day_button分离，防止表格规则污染按钮；状态图例在右上，月份居中夹在箭头间。六类复盘的浅到类别色静态渐变由共享画布CSS负责，组件输入表面与固定配色保持。顶部仍为透明文字导航，当前项用字色和独立焦点轮廓表示。
+设置、纪念日、阶段与内容设置和指南采用普通工作区页面，共用暖纸背景和插画标题。纪念日采用月历与当天详情双栏，手机单列排列。共用日期格分两行显示公历和本地计算的农历标注，格子 `td.rdp-day` 与按钮 `rdp-day_button` 分离。六类复盘的浅到类别色静态渐变由共享画布 CSS 负责，组件输入表面与固定配色保持。顶部仍为透明文字导航，当前项用字色和独立焦点轮廓表示。
 
 ## 定制界面的保留范围
 
@@ -33,7 +33,7 @@
 
 财务明细及凭证预览中的收支类型和分类标签、顶部待验证数量均使用 Badge。更新待验证数量时只重挂角标，继续保留导航按钮和当前编辑器。
 
-应用、功能确认框、通知分别挂在 body 下的 `#app`、`#modal-root`、`#toast-root`；兼容 `#rail-root` 不再挂载页面。`syncOverlayBackground()` 只在实际功能 Dialog 存在时管理应用 inert。新一轮弹框替换空挂载容器，避免旧 Radix 隐藏快照；不手动修改 aria-hidden 或增加 Tab 陷阱。完整登录重置清理功能弹框；持久重认证保留编辑内容。
+应用、功能确认框、通知分别挂在 body 下的 `#app`、`#modal-root`、`#toast-root`。`syncOverlayBackground()` 只在实际功能 Dialog 存在时管理应用 inert。新一轮弹框替换空挂载容器，避免旧 Radix 隐藏快照。完整登录重置清理功能弹框，持久重认证保留编辑内容。
 
 Sonner 在初始化业务界面前挂载，使其既有 polite live region 在首个弹框及嵌套弹框中保持可用。编辑器日期、保存等状态有局部播报，不为整个应用添加 aria-live。Calendar 使用中文、固定六周和原 YYYY-MM-DD 字段；浏览月份不改值，显式选择才派发一次输入事件，锁定历史保留原月并禁止导航。
 

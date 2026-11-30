@@ -18,13 +18,33 @@ function fixture(path='/overview',guard){
 }
 
 test('page and review addresses whitelist navigation identity and validate civil periods',()=>{
-  for(const route of ['overview','history','actions','finance','finance-annual','date-marks','settings','backup','users','calendar','stage-settings','guide','activity'])assert.deepEqual(parseBrowserRoute('/'+route+'?private=omitted'),{route});
+  for(const route of ['overview','history','actions','finance','finance-annual','date-marks','settings','backup','users','stage-settings','guide','activity'])assert.deepEqual(parseBrowserRoute('/'+route+'?private=omitted'),{route});
   const id=randomUUID();assert.deepEqual(parseBrowserRoute('/review/'+id),{route:'review',id});
   for(const [type,period] of [['daily','2028-02-29'],['quarterly','2026-11-16'],['decision','2026-11-16'],['monthly','2026-11'],['weekly','2026-W53'],['yearly','0001']]){
     const target={route:'review',type,period};assert.deepEqual(parseBrowserRoute(browserRoutePath(target)),target);
   }
   for(const path of ['/api/me','/unknown','/review/not-a-uuid','/review/new/daily?period=2026-02-29','/review/new/weekly?period=2025-W53','/review/new/monthly?period=0000-01','/review/new/__proto__?period=2026'])assert.deepEqual(parseBrowserRoute(path),{route:'overview'},path);
   assert.equal(browserRoutePath({route:'finance',amount:1234,search:'private'}),'/finance');
+});
+
+test('old stage calendar links and history entries fall back to overview',()=>{
+  const f=fixture('/calendar?month=2026-11');
+  assert.deepEqual(f.renders,[{route:'overview'}]);
+  assert.equal(f.entries.length,2);
+  assert.equal(f.win.location.pathname,'/overview');
+  assert.equal(f.win.location.search,'');
+  assert.equal(browserRoutePath({route:'calendar'}),'/overview');
+  f.controller.commit({route:'date-marks'});
+  f.entries[1].path='/calendar/';
+  f.setDirty(true);
+  f.win.history.go(-1);f.flush();
+  assert.equal(f.win.location.pathname,'/date-marks');
+  assert.equal(f.renders.length,1);
+  f.prompts[0].yes();f.flush();
+  assert.equal(f.win.location.pathname,'/overview');
+  assert.deepEqual(f.renders.at(-1),{route:'overview'});
+  f.win.history.go(1);f.flush();
+  assert.equal(f.win.location.pathname,'/date-marks');
 });
 
 test('normal back/forward keeps distinct page entries and restores scroll without storing content',()=>{

@@ -14,7 +14,7 @@ globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};
 win.HTMLElement.prototype.scrollIntoView=function(){};
 const ui=await import('../public/ui/shadcn.js');
 const $=(selector,root=document)=>root.querySelector(selector),$$=(selector,root=document)=>[...root.querySelectorAll(selector)];
-const app=$('#app'),rail=$('#rail-root'),notifications=$('#toast-root');
+const app=$('#app'),notifications=$('#toast-root');
 ui.initializeToasts(notifications);
 const owner=name=>{
   const start=source.indexOf(`function ${name}(`),next=/\n(?:async )?function /.exec(source.slice(start+1)),end=next?start+1+next.index:-1;
@@ -71,8 +71,7 @@ test('contextual finance receipt preview owns its header without generic dialog 
 });
 
 test('application overlay owner makes live review descendants inert without disabling either overlay or notifications',async()=>{
-  assert.equal(rail.parentElement,document.body,'legacy empty mount stays outside the inert application');
-  app.innerHTML='<header><button id="rail-toggle">阶段与日历</button></header><main id="daily-editor"><p aria-live="polite">预期验证日期</p><div><span aria-live="polite">已保存</span><button id="underlying-save">保存草稿</button><button>完成并锁定</button></div></main>';
+  app.innerHTML='<header><button>设置</button></header><main id="daily-editor"><p aria-live="polite">预期验证日期</p><div><span aria-live="polite">已保存</span><button id="underlying-save">保存草稿</button><button>完成并锁定</button></div></main>';
   const save=$('#underlying-save');save.focus();
   controls.openModal('<div class="modal-head"><h2>完成确认</h2></div><button data-close>继续填写</button>');await settle();
   assert.equal(app.inert,true,'live date/save regions cannot expose the surrounding review controls');
@@ -88,7 +87,7 @@ test('full logged-out render removes body-level overlays and restores an interac
   assert.equal(app.inert,true);
   controls.renderAuth();await settle();
   assert.equal(state.user,null);assert.equal(app.inert,false);
-  assert.equal(document.querySelector('[role="dialog"]'),null);assert.ok($('#auth-form'));assert.equal(rail.childElementCount,0);
+  assert.equal(document.querySelector('[role="dialog"]'),null);assert.ok($('#auth-form'));
 });
 
 test('notice decoration preserves close controls and excludes specialized dialog surfaces',async()=>{
@@ -158,4 +157,4 @@ test('pending target deletion cannot dismiss or later replace a newer dialog',as
   controls.closeModal(true);await settle();
 });
 
-test.after(()=>{ui.dismissDialog($('#modal-root'));ui.dismissDialog(rail);ui.disposeUi(app);ui.disposeUi(notifications);dom.window.close()});
+test.after(()=>{ui.dismissDialog($('#modal-root'));ui.disposeUi(app);ui.disposeUi(notifications);dom.window.close()});
