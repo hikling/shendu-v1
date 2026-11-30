@@ -319,3 +319,97 @@
     font-size: .5rem;
   }
 }
+
+
+/* ShenDu Editorial Calendar & Folio Refinements */
+:is(.date-marks-calendar,.date-marks-calendar-agenda){
+  --date-teal:#175c52;
+  --date-ink:#24382f;
+  --date-muted:#5d6c61;
+  --date-line:#e4ebe0;
+  --date-serif:"SimSun","宋体","Noto Serif SC",serif;
+}
+.date-marks-calendar.sd-surface{
+  border:1px solid #d7e0d2;
+  border-radius:22px;
+  background:linear-gradient(180deg,#fffefa 0%,#f6f6ef 100%);
+  box-shadow:0 10px 26px rgba(30,52,42,.055),inset 0 1px 0 #fff;
+  padding:22px 24px 20px;
+}
+.date-marks-calendar-grid.sd-calendar .rdp-today button{
+  background:#f8f6ec;
+  color:#175c52;
+  border:1.5px solid #175c52;
+  outline:none;
+}
+.date-marks-calendar-grid.sd-calendar .rdp-selected button,
+.date-marks-calendar-grid.sd-calendar .rdp-today.rdp-selected button,
+.date-marks-calendar-grid.sd-calendar button[data-selected-single="true"]{
+  background:#175c52!important;
+  border-color:#175c52!important;
+  color:#fffefb!important;
+  outline:none;
+  box-shadow:0 4px 12px rgba(23,92,82,.24);
+}
+.date-marks-calendar-grid.sd-calendar .rdp-selected button:hover,
+.date-marks-calendar-grid.sd-calendar .rdp-today.rdp-selected button:hover,
+.date-marks-calendar-grid.sd-calendar button[data-selected-single="true"]:hover{
+  background:#124941!important;
+  color:#fffefb!important;
+}
+.date-marks-calendar-grid.sd-calendar .rdp-selected button .calendar-almanac-label,
+.date-marks-calendar-grid.sd-calendar .rdp-today.rdp-selected button .calendar-almanac-label,
+.date-marks-calendar-grid.sd-calendar button[data-selected-single="true"] .calendar-almanac-label{
+  color:rgba(255,254,251,.88)!important;
+}
+.date-marks-calendar-agenda.sd-surface{
+  position:relative;
+  border:1px solid #d7e0d2;
+  border-radius:20px;
+  background:linear-gradient(165deg,#fffefa 0%,#f7f7f0 100%);
+  box-shadow:0 8px 22px rgba(30,52,42,.05),inset 0 1px 0 #fff;
+  padding:20px 22px 22px;
+}
+.date-marks-calendar-agenda.sd-surface::before{
+  content:"";
+  position:absolute;
+  top:22px;
+  left:0;
+  width:3px;
+  height:24px;
+  border-radius:0 3px 3px 0;
+  background:#175c52;
+}
+.date-marks-desk-art{display:none!important}
+.date-marks-almanac-head{
+  padding-bottom:14px;
+  margin-bottom:14px;
+  border-bottom:1px solid #e6ece0;
+}
+.date-marks-day{
+  font:800 2.3rem/1 Georgia,"Noto Serif SC",serif;
+  color:#175c52;
+}
+.date-marks-day small{
+  margin-left:4px;
+  font:600 .9rem/1 "Noto Sans SC","Microsoft YaHei",sans-serif;
+  color:#586a5e;
+}
+.date-marks-calendar-add{
+  margin-top:14px;
+  width:100%;
+  min-height:40px;
+  border-radius:99px!important;
+  border-color:#c6d5c8!important;
+  background:#fff!important;
+  color:#175c52!important;
+  font-weight:600!important;
+}
+.date-marks-calendar-add:hover{
+  background:#eef6f2!important;
+  border-color:#175c52!important;
+}
+.date-marks-calendar-today{
+  border-radius:99px!important;
+  font-size:.76rem!important;
+}

@@ -441,3 +441,269 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
  .workspace-activity .activity-empty h2{font-size:1.15rem}
  .activity-empty p{font-size:.7rem}
 }
+
+
+/* =====================================================================
+ * Unified ShenDu Editorial Modal & Dialog System (All Dialog Variants)
+ * ===================================================================== */
+.sd-dialog.modal [hidden],
+.modal [hidden]{
+  display:none!important;
+}
+
+.modal-backdrop{
+  background:rgba(20,32,27,.46)!important;
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+}
+
+.sd-dialog.modal{
+  width:min(540px,calc(100vw - 24px));
+  max-height:min(88dvh,920px);
+  border:1px solid #d5ded1!important;
+  border-radius:22px!important;
+  padding:26px 28px 24px!important;
+  background:
+    linear-gradient(90deg,#176b67 0%,#2b8075 56%,#b27b42 100%) top / 100% 3px no-repeat,
+    linear-gradient(180deg,#fffefb 0%,#faf9f2 100%)!important;
+  box-shadow:
+    0 24px 64px rgba(18,32,26,.22),
+    0 4px 16px rgba(18,32,26,.08),
+    inset 0 1px 0 rgba(255,255,255,.9)!important;
+  color:#24382f;
+}
+.sd-dialog.modal.legacy-dialog{width:min(520px,calc(100vw - 24px))}
+.sd-dialog.modal.verification-dialog{width:min(680px,calc(100vw - 24px))}
+
+.sd-dialog.modal .modal-head{
+  position:relative;
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:16px;
+  padding:0 0 16px;
+  margin:0 0 20px;
+  border-bottom:1px solid #e4ebe0;
+}
+.sd-dialog.modal .modal-head:has(> .modal-close){
+  padding-right:46px;
+}
+.sd-dialog.modal .modal-head>div:first-child{
+  flex:1;
+  min-width:0;
+}
+.sd-dialog.modal .modal-head h2{
+  margin:0;
+  font:800 1.42rem/1.3 "SimSun","宋体","Noto Serif SC",serif;
+  color:#21362c;
+  letter-spacing:.02em;
+}
+.sd-dialog.modal .modal-head p{
+  margin:6px 0 0;
+  color:#5d6c61;
+  font-size:.84rem;
+  line-height:1.65;
+}
+
+/* Integrated Top-Right Circular Close Control */
+.sd-dialog.modal .modal-close{
+  position:absolute!important;
+  top:0!important;
+  right:0!important;
+  width:34px!important;
+  height:34px!important;
+  padding:0!important;
+  margin:0!important;
+  border:1px solid #d7e0d2!important;
+  border-radius:999px!important;
+  background:#f5f7f1!important;
+  color:#4c6155!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  font-size:0!important;
+  cursor:pointer;
+  box-shadow:inset 0 1px 0 #fff;
+  transition:background .16s,border-color .16s,color .16s,transform .14s;
+}
+.sd-dialog.modal .modal-close::before,
+.sd-dialog.modal .modal-close::after{
+  content:"";
+  position:absolute;
+  inset:auto;
+  left:50%;
+  top:50%;
+  width:13px;
+  height:1.6px;
+  border-radius:2px;
+  background:currentColor;
+  transform-origin:center;
+}
+.sd-dialog.modal .modal-close::before{transform:translate(-50%,-50%) rotate(45deg)}
+.sd-dialog.modal .modal-close::after{transform:translate(-50%,-50%) rotate(-45deg)}
+.sd-dialog.modal .modal-close:hover:not(:disabled){
+  background:#e7efe9!important;
+  border-color:#9cb4a8!important;
+  color:#175c52!important;
+}
+.sd-dialog.modal .modal-close:active:not(:disabled){transform:scale(.95)}
+
+/* Archival Artwork Stamp in Legacy & Verification Dialogs */
+.sd-dialog.modal .legacy-dialog-art,
+.sd-dialog.modal .verification-dialog-art{
+  position:static!important;
+  flex-shrink:0;
+  width:56px;
+  height:56px;
+  border:1px solid #dce3d5;
+  border-radius:14px;
+  background:#f6f8f1;
+  padding:5px;
+  box-shadow:inset 0 1px 0 #fff,0 3px 8px rgba(24,48,36,.06);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin:0!important;
+}
+.sd-dialog.modal .legacy-dialog-art img,
+.sd-dialog.modal .verification-dialog-art img{
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  border-radius:10px;
+}
+
+/* Unified Form Controls Inside All Modals */
+.sd-dialog.modal .field{margin:0 0 14px}
+.sd-dialog.modal .field:last-child{margin-bottom:0}
+.sd-dialog.modal .field>label,
+.sd-dialog.modal fieldset .field>label{
+  display:block;
+  margin:0 0 6px;
+  font:650 .8rem/1.45 "Noto Sans SC","Microsoft YaHei",sans-serif;
+  color:#354a3f;
+}
+.sd-dialog.modal .field>label span{font-weight:400;color:#6c7b70}
+.sd-dialog.modal input:not([type="checkbox"]):not([type="radio"]),
+.sd-dialog.modal select,
+.sd-dialog.modal textarea{
+  width:100%;
+  min-height:42px;
+  padding:9px 12px;
+  border:1px solid #ced8c9;
+  border-radius:11px;
+  background:#fff;
+  color:#21352b;
+  font:400 .88rem/1.5 "Noto Sans SC","Microsoft YaHei",sans-serif;
+  box-shadow:inset 0 1px 2px rgba(24,48,36,.03);
+  transition:border-color .16s,box-shadow .16s;
+}
+.sd-dialog.modal input:read-only{
+  background:#f4f6f0;
+  color:#4f6055;
+}
+.sd-dialog.modal input:focus,
+.sd-dialog.modal select:focus,
+.sd-dialog.modal textarea:focus{
+  outline:none;
+  border-color:#176359;
+  box-shadow:0 0 0 3px rgba(23,99,89,.13);
+}
+.sd-dialog.modal .input-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px 16px;
+  margin-bottom:14px;
+}
+.sd-dialog.modal .input-grid .field{margin:0}
+
+/* Info Summary & Notice Slips */
+.sd-dialog.modal .lock-summary{
+  margin:0 0 16px;
+  padding:14px 16px;
+  border:1px solid #dbe4d4;
+  border-left:3px solid #176359;
+  border-radius:13px;
+  background:#f6f8f1;
+  color:#33483d;
+  font-size:.86rem;
+  line-height:1.82;
+}
+.sd-dialog.modal .backup-notice{
+  margin:0 0 16px;
+  padding:13px 16px;
+  border:1px solid #e7d5be;
+  border-left:3px solid #a86832;
+  border-radius:13px;
+  background:#fdf7ee;
+  color:#5b422a;
+  font-size:.84rem;
+  line-height:1.7;
+}
+.sd-dialog.modal .backup-notice.delete-warning{
+  border-color:#ebc9c1;
+  border-left-color:#b64436;
+  background:#fdf2ef;
+  color:#7c2f25;
+}
+.sd-dialog.modal .verification-original{
+  margin:0 0 18px;
+  padding:15px 17px;
+  border:1px solid #dbe4d4;
+  border-radius:14px;
+  background:#f7f8f2;
+}
+
+/* Consistent Editorial Dialog Footer Actions */
+.sd-dialog.modal .modal-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  gap:10px;
+  margin:22px 0 0;
+  padding:16px 0 0;
+  border-top:1px solid #e4ebe0;
+}
+.sd-dialog.modal .modal-actions .btn,
+.sd-dialog.modal .finance-form-actions .btn,
+.sd-dialog.modal .finance-storage-actions .btn{
+  min-height:40px;
+  padding:0 18px;
+  border-radius:99px;
+  font-weight:600;
+  font-size:.84rem;
+}
+.sd-dialog.modal .btn-primary{
+  background:#175c52;
+  border-color:#175c52;
+  color:#fff;
+  box-shadow:0 4px 12px rgba(23,92,82,.16);
+}
+.sd-dialog.modal .btn-primary:hover:not(:disabled){
+  background:#124941;
+  border-color:#124941;
+}
+.sd-dialog.modal .btn-red,
+.sd-dialog.modal .btn-danger{
+  background:#b64436;
+  border-color:#b64436;
+  color:#fff;
+  box-shadow:0 4px 12px rgba(182,68,54,.16);
+}
+.sd-dialog.modal .btn-red:hover:not(:disabled),
+.sd-dialog.modal .btn-danger:hover:not(:disabled){
+  background:#9b372b;
+  border-color:#9b372b;
+}
+
+@media(max-width:600px){
+  .sd-dialog.modal{
+    width:calc(100vw - 16px)!important;
+    padding:20px 18px 18px!important;
+    border-radius:18px!important;
+  }
+  .sd-dialog.modal .input-grid{grid-template-columns:minmax(0,1fr)}
+  .sd-dialog.modal .legacy-dialog-art,
+  .sd-dialog.modal .verification-dialog-art{display:none}
+}

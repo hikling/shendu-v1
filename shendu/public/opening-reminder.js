@@ -29,11 +29,11 @@ export function showOpeningReminder({day, records, earliestVerification, lunarDa
   openModal(`<div class="opening-sheet">
     <header class="modal-head opening-heading">
       <time class="opening-date-tile" datetime="${day}" aria-hidden="true"><span>${Number(day.slice(5, 7))}月</span><b>${Number(day.slice(8))}</b></time>
-      <div><h2>今日提醒</h2><p><span class="sr-only">${esc(formatMarkDate(day))} </span>${weekday}</p></div>
-      <button type="button" class="btn btn-ghost opening-close" aria-label="关闭提醒" data-close><span aria-hidden="true">×</span></button>
+      <div class="opening-heading-copy"><span class="opening-heading-kicker">每日晨览 · ${weekday}</span><h2 id="opening-reminder-title">今日提醒</h2><p>${esc(formatMarkDate(day))}</p></div>
+      <button type="button" class="modal-close opening-close" aria-label="关闭提醒" data-close>×</button>
     </header>
     <div class="opening-content">
-      <section aria-labelledby="opening-tasks"><h3 id="opening-tasks">今天要做的事</h3>
+      <section class="opening-card is-tasks" aria-labelledby="opening-tasks"><div class="opening-section-head"><h3 id="opening-tasks">今天要做的事</h3></div>
         ${plan ? `<div class="opening-plan"><small>昨天定下的行动</small><p>${esc(plan)}</p></div>` : ''}
         <ul class="opening-list">
           <li><div><strong>每日复盘</strong><small>${dailyDone ? '今天已完成' : dailyStatus === 'draft' ? '今天有一份未写完的草稿' : '今天还没写'}</small></div>
@@ -42,11 +42,12 @@ export function showOpeningReminder({day, records, earliestVerification, lunarDa
         </ul>
         ${overdue.length ? `<details class="opening-overdue"><summary>逾期待验证 · ${overdue.length} 项</summary><ul class="opening-list">${overdue.map(verifyRow).join('')}</ul></details>` : ''}
       </section>
-      <section aria-labelledby="opening-dates"><div class="opening-section-head"><h3 id="opening-dates">最近的日子</h3>
-        <button type="button" class="btn btn-ghost opening-link" data-reminder-dates>查看日历</button></div>
+      <section class="opening-card is-dates" aria-labelledby="opening-dates"><div class="opening-section-head"><h3 id="opening-dates">最近的日子</h3>
+        <button type="button" class="btn btn-ghost opening-link" data-reminder-dates>纪念日总览 ↗</button></div>
         <div data-opening-list aria-live="polite">正在读取日期…</div>
       </section>
     </div>
+    <footer class="opening-footer"><button type="button" class="btn btn-primary" data-close>知道了</button></footer>
   </div>`, 'opening-reminder');
   const sheet = document.querySelector('#modal-root .opening-sheet');
   const list = sheet.querySelector('[data-opening-list]');
@@ -68,8 +69,8 @@ export function showOpeningReminder({day, records, earliestVerification, lunarDa
       const upcoming = upcomingDateMarks(entries, day, lunarDates);
       const soon = upcoming.filter(item => item.days === 0).concat(upcoming.filter(item => item.days > 0).slice(0, 5));
       render(list, soon.length ? `<ul class="opening-list opening-dates">${soon.map(({entry, date, days}) =>
-        `<li><time datetime="${esc(date)}"><span aria-hidden="true">${Number(date.slice(5, 7))}/${date.slice(8)}</span><span class="sr-only">${esc(formatMarkDate(date))}</span></time>
-          <div><strong>${esc(entry.title)}</strong><small>${entry.calendar === 'lunar' ? '农历' : ''}${kindLabels[entry.kind]}${date.slice(0, 4) === day.slice(0, 4) ? '' : ' · ' + esc(date.slice(0, 4)) + '年'}</small></div>
+        `<li><time datetime="${esc(date)}"><span aria-hidden="true">${Number(date.slice(5, 7))}月${Number(date.slice(8))}日</span><span class="sr-only">${esc(formatMarkDate(date))}</span></time>
+          <div class="opening-date-main"><strong>${esc(entry.title)}</strong><small>${entry.calendar === 'lunar' ? '农历' : ''}${kindLabels[entry.kind]}${date.slice(0, 4) === day.slice(0, 4) ? '' : ' · ' + esc(date.slice(0, 4)) + '年'}</small></div>
           <span class="opening-distance${days === 0 ? ' is-today' : ''}">${days === 0 ? '今天' : '还有 ' + days + ' 天'}</span></li>`).join('')}</ul>` : '<p class="opening-muted">暂无即将到来的生日、纪念日或倒计时。</p>');
     } catch {
       if (current()) render(list, '<p class="opening-muted">暂时无法读取日期。</p><button type="button" class="btn btn-ghost" data-reminder-retry>重新读取</button>');

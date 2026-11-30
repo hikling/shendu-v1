@@ -55,9 +55,29 @@ function markCard(entry, today, lunarDates) {
   </li>`;
 }
 
-function markSection(kind, entries, today, lunarDates, selectedKind) {
+const SECTION_SUBTITLES = {
+  anniversary: '每年回望的重要起点，铭记相伴与值得纪念的时刻',
+  birthday: '公历与农历生辰清晰标注，临近自动排入近期提醒',
+  countdown: '期待的约定、节点与目标日子，逐日看见接近的进度',
+};
+
+function markSection(kind, entries, today, lunarDates) {
   const meta = KINDS[kind];
-  return `<section class="date-mark-section is-${kind}" data-kind-panel="${kind}" aria-label="${meta.label}"${kind === selectedKind ? '' : ' hidden'}>
+  const subtitle = SECTION_SUBTITLES[kind] || '';
+  return `<section class="date-mark-section is-${kind}" id="date-section-${kind}" data-kind-panel="${kind}" aria-labelledby="date-section-title-${kind}">
+    <header class="date-section-head">
+      <div class="date-section-heading">
+        <span class="date-section-badge" aria-hidden="true">${esc(meta.label.slice(0, 1))}</span>
+        <div>
+          <div class="date-section-title-row">
+            <h2 class="date-section-title" id="date-section-title-${kind}">${esc(meta.label)}</h2>
+            <span class="date-section-count">${entries.length} 项</span>
+          </div>
+          <p class="date-section-subtitle">${esc(subtitle)}</p>
+        </div>
+      </div>
+      <button class="btn btn-ghost date-section-add" type="button" data-date-action="create" data-mark-kind="${kind}"><span aria-hidden="true">＋</span>添加${esc(meta.label)}</button>
+    </header>
     ${entries.length ? `<ol class="date-mark-list" role="list">${entries.map(entry => markCard(entry, today, lunarDates)).join('')}</ol>` : `
       <div class="date-mark-empty">
         <p>${meta.empty}</p>
@@ -99,16 +119,27 @@ export function mountDateMarksPage(container, {request, render, openModal, close
   let midnight;
   let dialog = null;
   let calendar = null;
-  let selectedKind = null;
   const current = () => active && container.isConnected && isCurrent();
 
   render(container, `<section class="workspace-page date-marks-page" aria-labelledby="date-marks-title">
-    <header class="date-marks-masthead">
-      <div>
-        <h1 id="date-marks-title">纪念日</h1>
+    <header class="history-hero date-marks-hero">
+      <div class="history-hero-copy date-marks-hero-copy">
         <p class="date-marks-today"><span>今天</span> <time datetime="${esc(today)}">${esc(formatMarkDate(today))}</time></p>
+        <h1 id="date-marks-title">纪念日</h1>
+        <p class="history-hero-note">把纪念日、生日与目标倒计时一并展开陈列，支持公历与农历按年循环提醒。</p>
       </div>
-      <button class="btn btn-primary date-marks-create" type="button" data-date-action="create" data-mark-kind="countdown" disabled><span aria-hidden="true">＋</span>新建日期</button>
+      <div class="date-marks-hero-actions">
+        <button class="btn btn-primary date-marks-create" type="button" data-date-action="create" data-mark-kind="countdown" disabled><span aria-hidden="true">＋</span>新建日期</button>
+        <nav class="date-marks-jump-nav" aria-label="分类快速定位" data-date-jump-nav>
+          <button type="button" class="date-marks-jump-pill is-anniversary" data-date-jump="anniversary">纪念日 <strong data-jump-count="anniversary">0</strong></button>
+          <button type="button" class="date-marks-jump-pill is-birthday" data-date-jump="birthday">生日 <strong data-jump-count="birthday">0</strong></button>
+          <button type="button" class="date-marks-jump-pill is-countdown" data-date-jump="countdown">倒计时 <strong data-jump-count="countdown">0</strong></button>
+        </nav>
+      </div>
+      <div class="history-hero-art date-marks-hero-art" aria-hidden="true">
+        <span class="history-hero-orbit"></span>
+        <img src="/assets/date-marks/calendar.webp?v=1.0.0-date-marks1" alt="" width="760" height="570" draggable="false">
+      </div>
     </header>
     <div class="date-marks-resume" data-date-resume></div>
     <div class="date-marks-dashboard" hidden>
@@ -138,21 +169,25 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     calendar = showCalendar?.(calendarHost, {agendaHost, today, entries: snapshot.entries, reviewRecords, lunarDates, isCurrent: current, onCreate: date => createDate('countdown', date)});
     render(upcomingHost, upcomingSection(upcoming, expanded));
     const groups = Object.keys(KINDS).map(kind => [kind, entries.filter(entry => entry.kind === kind)]);
-    selectedKind ??= groups.find(([, items]) => items.length)?.[0] ?? 'anniversary';
+    for (const [kind, items] of groups) {
+      const counter = container.querySelector(`[data-jump-count="${kind}"]`);
+      if (counter) counter.textContent = String(items.length);
+    }
     render(contents, `<section class="date-marks-register" aria-labelledby="date-register-title">
-      <header class="date-register-head"><h2 id="date-register-title">日期簿</h2>
-      <div class="date-marks-kind-picker"><select id="date-marks-kind" aria-label="日期分类">
-        ${groups.map(([kind, items]) => `<option value="${kind}"${kind === selectedKind ? ' selected' : ''}>${KINDS[kind].label} · ${items.length}</option>`).join('')}
-      </select></div></header>
-      ${groups.map(([kind, items]) => markSection(kind, items, today, lunarDates, selectedKind)).join('')}
+      <header class="date-register-head">
+        <div>
+          <span class="date-register-kicker">全部日程一览</span>
+          <h2 id="date-register-title">光阴纪事</h2>
+        </div>
+        <div class="date-register-summary" aria-label="全部日期统计">
+          <span class="date-register-total">共 <strong>${entries.length}</strong> 项日程</span>
+          <span class="date-register-tags">纪念日 ${groups[0][1].length} · 生日 ${groups[1][1].length} · 倒计时 ${groups[2][1].length}</span>
+        </div>
+      </header>
+      <div class="date-marks-showcase-groups">
+        ${groups.map(([kind, items]) => markSection(kind, items, today, lunarDates)).join('')}
+      </div>
     </section>`);
-    const picker = contents.querySelector('#date-marks-kind');
-    picker.addEventListener('change', () => {
-      selectedKind = picker.value;
-      for (const panel of contents.querySelectorAll('[data-kind-panel]')) {
-        panel.hidden = panel.dataset.kindPanel !== selectedKind;
-      }
-    });
     dashboard.hidden = false;
   }
 
@@ -188,9 +223,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       headerDate.textContent = formatMarkDate(today);
       const focused = doc.activeElement;
       showEntries();
-      if (focused?.closest('.date-marks-kind-picker') && !focused.isConnected) {
-        contents.querySelector('#date-marks-kind').focus({preventScroll: true});
-      } else if (focused?.matches('[data-date-action]') && !focused.isConnected) {
+      if (focused?.matches('[data-date-action]') && !focused.isConnected) {
         const replacement = [...container.querySelectorAll('[data-date-action]')].find(button =>
           ['dateAction', 'markId', 'markKind'].every(key => button.dataset[key] === focused.dataset[key]));
         (replacement || create).focus({preventScroll: true});
@@ -202,12 +235,11 @@ export function mountDateMarksPage(container, {request, render, openModal, close
 
   function finishSave(data, message, id) {
     snapshot = data;
-    selectedKind = data.entries.find(entry => entry.id === id)?.kind ?? selectedKind;
     closeModal();
     showEntries();
     toast(message);
     const edit = [...container.querySelectorAll('[data-date-action="edit"]')].find(button => button.dataset.markId === id);
-    (edit || contents.querySelector('#date-marks-kind') || create).focus({preventScroll: true});
+    (edit || create).focus({preventScroll: true});
   }
 
   function bindOperation(form, {submitted, latest, reauth, hasUnsavedChanges = () => false}) {
@@ -298,7 +330,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
   function edit(entry, draft = entry || {kind: 'countdown', date: today}) {
     const initialKind = KINDS[draft.kind];
     let id = draft.id || entry?.id;
-    openModal(`<div class="modal-head"><div><h2>${entry ? '编辑日期' : '新建日期'}</h2></div></div>
+    openModal(`<div class="modal-head"><div><h2>${entry ? '编辑日期' : '新建日期'}</h2><p>${entry ? '调整名称、日期或补充说明，保存后即刻同步到日历与提醒。' : '写下值得记住的日期；纪念日与生日将每年循环提醒。'}</p></div><button class="modal-close" type="button" data-close aria-label="关闭弹窗">×</button></div>
       <form id="date-mark-form" novalidate>
         <div class="date-marks-fields">
           <div class="field date-mark-kind-field">
@@ -309,12 +341,12 @@ export function mountDateMarksPage(container, {request, render, openModal, close
             <label for="date-mark-calendar">历法</label>
             <select id="date-mark-calendar" name="calendar"><option value="solar"${calendarOf(draft) === 'solar' ? ' selected' : ''}>公历</option><option value="lunar"${calendarOf(draft) === 'lunar' ? ' selected' : ''}>农历</option></select>
           </div>
-          <div class="field">
+          <div class="field date-mark-title-field">
             <label for="date-mark-title">名称</label>
             <input id="date-mark-title" name="title" maxlength="60" value="${esc(draft.title)}" placeholder="${initialKind.placeholder}" aria-describedby="date-mark-title-error" required>
             <small class="date-mark-field-error" id="date-mark-title-error" role="status"></small>
           </div>
-          <div class="field" data-date-solar>
+          <div class="field date-mark-date-field" data-date-solar>
             <label for="date-mark-date" data-date-field-label>${initialKind.dateLabel}</label>
             <input id="date-mark-date" name="date" type="date" min="1900-01-01" max="9999-12-31" value="${esc(draft.date)}" aria-describedby="date-mark-date-error" required>
             <small class="date-mark-field-error" id="date-mark-date-error" role="status"></small>
@@ -329,7 +361,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
             <p class="date-mark-conversion" data-date-conversion aria-live="polite"></p>
             <small class="date-mark-field-error" id="date-mark-lunar-year-error" role="status"></small>
           </fieldset>
-          <div class="field">
+          <div class="field date-mark-note-field">
             <label for="date-mark-note">备注 <span>（选填）</span></label>
             <textarea id="date-mark-note" name="note" maxlength="240" rows="3" placeholder="留下一点补充">${esc(draft.note)}</textarea>
           </div>
@@ -466,7 +498,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
   }
 
   function remove(entry) {
-    openModal(`<div class="modal-head"><div><h2>删除${KINDS[entry.kind].label}？</h2><p>「${esc(entry.title)}」将从日期列表中移除。</p></div></div>
+    openModal(`<div class="modal-head"><div><h2>删除${KINDS[entry.kind].label}？</h2><p>「${esc(entry.title)}」将从日期列表中移除。</p></div><button class="modal-close" type="button" data-close aria-label="关闭弹窗">×</button></div>
       <form id="date-mark-delete-form"><p class="date-marks-delete-latest" data-date-delete-latest></p>${operationActions('确认删除', true)}</form>`, 'workspace-dialog date-marks-dialog');
     const form = doc.querySelector('#modal-root #date-mark-delete-form');
     if (!form) return;
@@ -495,6 +527,11 @@ export function mountDateMarksPage(container, {request, render, openModal, close
   }
 
   function onClick(event) {
+    const jump = event.target.closest('button[data-date-jump]');
+    if (jump && current()) {
+      container.querySelector(`#date-section-${jump.dataset.dateJump}`)?.scrollIntoView?.({behavior: 'smooth', block: 'start'});
+      return;
+    }
     const button = event.target.closest('button[data-date-action]');
     if (!button || button.disabled || !current()) return;
     const operation = button.dataset.dateAction;

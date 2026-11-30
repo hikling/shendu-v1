@@ -126,21 +126,20 @@ test('calendar and its adjacent agenda keep their hosts after adding the selecte
   assert.equal(f.$('#date-mark-form'),null);
 });
 
-test('分类默认展示有记录的一类，切换在本地完成，保存后显示新记录所属分类', async t => {
+test('纪念日、生日与倒计时全部分类直接展开陈列，保存后保持可见并聚焦新记录', async t => {
   const f = fixture(t, async options => ({revision:'r', entries:options.body?.entries ?? [existing]}));
   await settle();
-  const visibleKind = () => f.$('[data-kind-panel]:not([hidden])').dataset.kindPanel;
-  assert.equal(visibleKind(), 'countdown');
-  f.change('#date-marks-kind', 'birthday');
-  assert.equal(visibleKind(), 'birthday');
-  assert.equal(f.calls.length, 1);
+  const visiblePanels = () => [...f.document.querySelectorAll('[data-kind-panel]')].filter(panel => !panel.hidden).map(panel => panel.dataset.kindPanel);
+  assert.deepEqual(visiblePanels(), ['anniversary', 'birthday', 'countdown']);
+  assert.equal(f.$('#date-marks-kind'), null);
+  assert.equal(f.$('.date-register-head h2').textContent, '光阴纪事');
   f.click('.is-birthday [data-date-action="create"]');
   f.$('#date-mark-title').value = '春游';
   f.change('#date-mark-kind', 'anniversary');
   f.submit('#date-mark-form');
   await settle();
-  assert.equal(visibleKind(), 'anniversary');
-  assert.equal(f.$('#date-marks-kind').value, 'anniversary');
+  assert.deepEqual(visiblePanels(), ['anniversary', 'birthday', 'countdown']);
+  assert.equal(f.document.activeElement.closest('[data-kind-panel]').dataset.kindPanel, 'anniversary');
   assert.equal(f.document.activeElement.closest('[data-kind-panel]').hidden, false);
 });
 

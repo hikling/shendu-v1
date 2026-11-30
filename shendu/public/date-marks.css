@@ -1,642 +1,906 @@
-.date-marks-page,
-.date-marks-dialog {
-  --date-ink: #233c33;
-  --date-muted: #526761;
-  --date-teal: #176b67;
-  --date-line: #d9e3db;
-  --date-paper: #fffdf8;
-  --date-serif: "Songti SC", "SimSun", "宋体", "Noto Serif SC", serif;
-}
-
-.date-marks-page {
-  width: min(1080px, 100%);
-  margin-inline: auto;
-  color: var(--date-ink);
-}
-
-.date-marks-masthead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 4px 0 clamp(18px, 3vw, 32px);
-}
-
-.date-marks-masthead h1 {
-  margin: 0;
-  font: 750 clamp(2.05rem, 4.4vw, 3.25rem)/1.18 var(--mobile-songti, var(--date-serif));
-  color: var(--date-ink);
-}
-
-.date-marks-today {
-  margin: 8px 0 0;
-  color: var(--date-muted);
-  font-size: .88rem;
-  line-height: 1.5;
-}
-
-.date-marks-today span {
-  margin-inline-end: 5px;
-  color: var(--date-teal);
-}
-
-.date-marks-page .date-marks-create.btn {
-  flex: none;
-  min-height: 44px;
-  gap: 5px;
-  padding-inline: 14px 17px;
-  border-radius: 9px;
-  color: #fff;
-  background: var(--date-teal);
-  border-color: var(--date-teal);
-}
-
-.date-marks-create span {
-  font: 400 1.13rem/1 sans-serif;
-}
-
-.date-marks-dashboard:not([hidden]) {
-  --calendar-inset: clamp(16px, 2.6vw, 32px);
-  display: grid;
-  grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
-  background: var(--date-paper);
-  border: 1px solid #d4d9cc;
-  border-radius: 16px;
-  box-shadow: 0 5px 16px rgb(44 54 36 / 4%);
-}
-
-.date-marks-dashboard > [data-date-calendar] {
-  min-width: 0;
-  padding: var(--calendar-inset);
-}
-
-.date-marks-sidebar {
-  min-width: 0;
-  padding: var(--calendar-inset);
-  border-radius: 0 15px 15px 0;
-  background: #f5f4e9;
-}
-
-.date-marks-upcoming {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid #d8d7c4;
-}
-
-.date-marks-upcoming-list {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.date-marks-upcoming-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 10px;
-  padding-block: 8px;
-}
-
-.date-marks-upcoming-row + .date-marks-upcoming-row {
-  border-block-start: 1px solid var(--date-line);
-}
-
-.date-marks-upcoming-copy {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.date-marks-upcoming-title {
-  margin: 0;
-  color: var(--date-ink);
-  font-size: .96rem;
-  font-weight: 700;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.is-nearest .date-marks-upcoming-title {
-  font: 800 1.24rem/1.35 var(--mobile-songti, var(--date-serif));
-}
-
-.date-marks-upcoming-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 9px;
-  color: var(--date-muted);
-  font-size: .8rem;
-  line-height: 1.4;
-}
-
-.date-marks-upcoming-days {
-  color: var(--date-teal);
-  font-size: .86rem;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-  white-space: nowrap;
-}
-
-.is-nearest .date-marks-upcoming-days {
-  font-size: 1rem;
-}
-
-.date-marks-upcoming-more > summary {
-  min-height: 44px;
-  padding: 12px 8px;
-  border-radius: 6px;
-  color: var(--date-teal);
-  font-size: .84rem;
-  cursor: pointer;
-}
-
-.date-marks-upcoming-more > summary::marker {
-  color: var(--date-teal);
-}
-
-.date-marks-upcoming-empty {
-  margin: 0;
-  padding: 9px 0;
-  color: var(--date-muted);
-  font-size: .87rem;
-  line-height: 1.6;
-}
-
-.date-marks-register {
-  margin-top: clamp(26px, 4vw, 44px);
-}
-
-.date-register-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 18px;
-  margin-bottom: 15px;
-}
-
-.date-register-head h2 {
-  margin: 0;
-  font: 750 clamp(1.45rem, 3vw, 1.95rem)/1.3 var(--mobile-songti, var(--date-serif));
-  color: var(--date-ink);
-}
-
-.date-marks-kind-picker {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.date-marks-kind-picker .sd-choice .sd-choice-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-}
-
-.date-marks-kind-picker .sd-choice .sd-choice-item {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 44px;
-  padding: 6px 4px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  box-shadow: none;
-  color: var(--date-muted);
-  background: transparent;
-  font-size: .87rem;
-}
-
-.date-marks-kind-picker .sd-choice .sd-choice-item[data-state="checked"] {
-  color: var(--date-teal);
-  border-bottom-color: currentColor;
-  background: transparent;
-  font-weight: 750;
-}
-
-.date-marks-kind-picker .sd-choice-item::before,
-.date-marks-kind-picker .sd-choice-item::after {
-  display: none;
-}
-
-.date-mark-section {
-  --mark-accent: var(--date-teal);
-  --mark-tint: #e6f1ea;
-  min-width: 0;
-}
-
-.date-mark-section.is-anniversary {
-  --mark-accent: #894939;
-  --mark-tint: #f7e9df;
-}
-
-.date-mark-section.is-birthday {
-  --mark-accent: #725379;
-  --mark-tint: #f1e9ef;
-}
-
-.date-mark-section-head {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.date-mark-section-head h2 {
-  margin: 0;
-  color: var(--date-ink);
-  font: 800 clamp(1.45rem, 2.7vw, 1.92rem)/1.4 var(--date-serif);
-}
-
-.date-marks-upcoming .date-mark-section-head h2 {
-  font-size: clamp(1.1rem, 1.8vw, 1.35rem);
-}
-
-.date-mark-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.date-mark-item {
-  display: grid;
-  min-width: 0;
-}
-
-.date-mark-card.card {
-  display: flex;
-  flex-direction: row;
-  gap: 0;
-  padding: 0;
-  min-width: 0;
-  border: 1px solid var(--date-line);
-  border-radius: 12px;
-  background: var(--date-paper);
-  box-shadow: 0 2px 5px rgb(45 42 30 / 4%);
-}
-
-.date-mark-content {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-  padding: clamp(14px, 2.2vw, 24px);
-  padding-bottom: 8px;
-  overflow-wrap: anywhere;
-}
-
-.date-mark-card h3 {
-  margin: 0 0 6px;
-  color: var(--date-ink);
-  font: 750 clamp(1.25rem, 2vw, 1.55rem)/1.35 var(--mobile-songti, var(--date-serif));
-}
-
-.date-mark-date,
-.date-mark-next,
-.date-mark-note {
-  margin: 0;
-  color: var(--date-muted);
-  font-size: .86rem;
-  line-height: 1.6;
-}
-
-.date-mark-next {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0 5px;
-  margin-top: 5px;
-  color: var(--mark-accent);
-}
-
-.date-mark-note {
-  margin-top: 8px;
-  white-space: pre-wrap;
-}
-
-.date-mark-metric {
-  display: flex;
-  flex-flow: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  width: 29%;
-  min-width: min(5.5rem, 40%);
-  padding: 12px 6px;
-  border-inline-start: 1px dashed color-mix(in srgb, var(--mark-accent) 45%, var(--mark-tint));
-  border-radius: 0 11px 11px 0;
-  color: var(--mark-accent);
-  background: var(--mark-tint);
-  text-align: center;
-}
-
-.date-mark-metric.is-past {
-  color: var(--date-muted);
-  background: #ecefe9;
-}
-
-.date-mark-period,
-.date-mark-metric small {
-  font-size: .8rem;
-  font-weight: 600;
-}
-
-.date-mark-metric strong {
-  max-width: 100%;
-  font: 700 clamp(1.65rem, 3vw, 2.3rem)/1.12 var(--mobile-songti, var(--date-serif));
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.date-mark-metric small {
-  display: block;
-  margin-top: 5px;
-  line-height: 1.4;
-}
-
-.date-mark-metric .date-mark-today-value {
-  font-size: 1.35rem;
-}
-
-.date-mark-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: auto 0 0 -5px;
-  padding-top: 8px;
-}
-
-.date-marks-page .date-mark-actions .btn {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 4px 5px;
-  border: 0;
-  box-shadow: none;
-  background: transparent;
-  color: var(--date-muted);
-  font-size: .81rem;
-}
-
-.date-marks-page .date-mark-actions .btn:hover {
-  color: var(--mark-accent);
-  background: var(--mark-tint);
-}
-
-.date-mark-empty {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 20px;
-  min-height: 100px;
-  padding: 16px 22px;
-  border: 1px dashed var(--date-line);
-  border-radius: 12px;
-  background: var(--date-paper);
-}
-
-.date-mark-empty p,
-.date-marks-resume p,
-.date-marks-state p {
-  margin: 0;
-  color: var(--date-muted);
-  font-size: .87rem;
-  line-height: 1.6;
-}
-
-.date-marks-page .date-mark-empty .btn {
-  min-height: 36px;
-  border-color: color-mix(in srgb, var(--mark-accent) 26%, var(--date-line));
-  color: var(--mark-accent);
-  font-size: .8rem;
-}
-
-.date-marks-state,
-.date-marks-resume:not(:empty) {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 22px;
-  color: var(--date-muted);
-  font-size: .87rem;
-}
-
-.date-marks-resume:not(:empty) {
-  justify-content: space-between;
-  padding: 7px 12px;
-  border: 1px solid var(--date-line);
-  border-radius: 12px;
-  background: var(--date-paper);
-}
-
-.date-marks-state .date-marks-skeleton {
-  display: block;
-  width: 24px;
-  height: 10px;
-  border-radius: 6px;
-}
-
-.sd-dialog.modal.workspace-dialog.date-marks-dialog {
-  width: min(550px, calc(100vw - 24px));
-  border-color: var(--date-line);
-  background: var(--date-paper);
-  color: var(--date-ink);
-}
-
-.date-marks-dialog .modal-head h2 {
-  margin: 0;
-  font: 800 1.68rem/1.4 var(--date-serif);
-  color: var(--date-ink);
-}
-
-.date-marks-dialog .modal-head p,
-.date-marks-delete-latest {
-  color: var(--date-muted);
-  font-size: .9rem;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-
-.date-marks-delete-latest:empty {
-  display: none;
-}
-
-.date-marks-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 13px 15px;
-}
-
-.date-marks-fields .field {
-  min-width: 0;
-  margin: 0;
-}
-
-.date-marks-fields > .field:first-child,
-.date-marks-fields > .field:last-child,
-.date-mark-calendar-field,
-.date-mark-lunar-field {
-  grid-column: 1 / -1;
-}
-
-.date-marks-dialog [hidden] {
-  display: none !important;
-}
-
-.date-mark-lunar-field {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.date-mark-lunar-field legend {
-  margin-bottom: 8px;
-  padding: 0;
-  color: var(--date-ink);
-  font-size: .86rem;
-  font-weight: 650;
-}
-
-.date-mark-lunar-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr) minmax(0, .9fr);
-  gap: 8px;
-}
-
-.date-mark-lunar-fields select {
-  min-height: 43px;
-  width: 100%;
-  padding-inline: 8px 25px;
-  border: 1px solid #bdcbc2;
-  border-radius: 10px;
-  background: #fffefa;
-  color: var(--date-ink);
-  font-size: 1rem;
-}
-
-.date-mark-lunar-fields [data-slot="native-select-icon"] {
-  right: 7px;
-}
-
-.date-mark-conversion {
-  margin: 8px 0 0;
-  color: var(--date-muted);
-  font-size: .82rem;
-}
-
-.date-marks-fields label {
-  margin-bottom: 7px;
-  font-size: .86rem;
-  color: var(--date-ink);
-}
-
-.date-marks-fields label span {
-  color: var(--date-muted);
-  font-weight: 400;
-}
-
-.date-marks-fields :is(input, textarea) {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  padding: 10px 11px;
-  border: 1px solid #bdcbc2;
-  border-radius: 10px;
-  background: #fffefa;
-  color: var(--date-ink);
-  font-size: 1rem;
-  line-height: 1.4;
-}
-
-.date-marks-fields input {
-  min-height: 43px;
-}
-
-.date-marks-fields input[type="date"]::-webkit-date-and-time-value {
-  min-width: 0;
-  text-align: left;
-}
-
-.date-marks-fields textarea {
-  min-height: 86px;
-  resize: none;
-}
-
-.date-marks-fields input[aria-invalid="true"] {
-  border-color: #ae5b4b;
-}
-
-.date-mark-field-error {
-  display: block;
-  margin-top: 5px;
-  color: #8c4d3e;
-  font-size: .8rem;
-  line-height: 1.5;
-}
-
-.date-mark-field-error:empty,
-.date-marks-dialog [data-date-error]:empty,
-.date-marks-dialog button[hidden] {
-  display: none;
-}
-
-.date-marks-dialog .modal-actions {
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.date-marks-dialog [data-date-error] {
-  margin: 12px 0 0;
-  font-size: .84rem;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-
-.date-marks-page button:focus-visible,
-.date-marks-upcoming-more > summary:focus-visible,
-.date-marks-dialog :is(button, input, select, textarea):focus-visible {
-  outline: 2px solid var(--date-teal);
-  outline-offset: 2px;
-}
-
-@media (max-width: 820px) {
-  .date-marks-dashboard:not([hidden]) {
-    grid-template-columns: minmax(0, 1fr);
+/* ShenDu Editorial Date Marks Page (/date-marks) + Date Mark Modals */
+
+.workspace:has(.date-marks-page){
+  width:100%;
+  max-width:var(--content-width);
+  margin-inline:auto;
+  grid-template-columns:minmax(0,1fr);
+}
+.main:has(.date-marks-page){
+  width:100%;
+  max-width:none;
+  margin-inline:auto;
+  padding-inline:var(--content-gutter);
+}
+.app-shell:has(.main .date-marks-page){
+  background:var(--workspace-canvas);
+}
+
+.date-marks-page{
+  --date-teal:#175c52;
+  --date-ink:#24382f;
+  --date-muted:#5d6c61;
+  --date-line:#d8e1d3;
+  --date-serif:"SimSun","宋体","Noto Serif SC",serif;
+  --dm-ink:#24382f;
+  --dm-muted:#5d6c61;
+  --dm-line:#d8e1d3;
+  --dm-anniv:#9b6734;
+  --dm-bday:#b44d3c;
+  --dm-count:#176359;
+  width:100%;
+  max-width:none;
+  margin:0;
+  padding:0 0 80px;
+  color:var(--dm-ink);
+  font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;
+}
+.date-marks-page *{box-sizing:border-box}
+.date-marks-page [hidden]{display:none!important}
+
+/* 1. Editorial Hero aligned with History / Finance / Actions */
+.date-marks-hero{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(220px,24vw,300px);
+  grid-template-rows:auto auto;
+  grid-template-areas:"copy art" "actions art";
+  align-items:center;
+  gap:16px 32px;
+  min-height:224px;
+  padding:40px 6px 26px;
+  margin-bottom:26px;
+  border-bottom:0;
+  overflow:visible;
+}
+.date-marks-hero-copy{grid-area:copy;align-self:end;min-width:0}
+.date-marks-today{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  margin:0 0 14px;
+  padding:5px 14px 5px 6px;
+  border:1px solid #d7dfd1;
+  border-radius:99px;
+  background:linear-gradient(180deg,#fffefa 0%,#f5f6ee 100%);
+  box-shadow:inset 0 1px 0 #fff,0 2px 6px rgba(34,58,43,.04);
+  font-size:.78rem;
+  font-weight:600;
+  color:#41564a;
+}
+.date-marks-today span{
+  display:inline-flex;
+  align-items:center;
+  padding:2px 10px;
+  border-radius:99px;
+  background:#175c52;
+  color:#fff;
+  font-size:.7rem;
+  font-weight:700;
+  letter-spacing:.04em;
+}
+.date-marks-today time{font-variant-numeric:tabular-nums}
+.date-marks-hero h1{
+  margin:0;
+  color:#253d31;
+  font:900 clamp(2.4rem,4.3vw,3.5rem)/1.2 "SimSun","宋体","Noto Serif SC",serif;
+  letter-spacing:.045em;
+  -webkit-text-stroke:.1px currentColor;
+}
+.date-marks-hero .history-hero-note{
+  max-width:38em;
+  margin:14px 0 0;
+  color:var(--dm-muted);
+  font-size:.86rem;
+  line-height:1.78;
+}
+.date-marks-hero-actions{
+  grid-area:actions;
+  align-self:start;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:12px 16px;
+  padding-top:4px;
+}
+.date-marks-create{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  min-height:44px;
+  padding:9px 22px;
+  border:1px solid #175c52;
+  border-radius:99px;
+  background:#175c52;
+  color:#fff;
+  font:650 .82rem/1.4 "Noto Sans SC","Microsoft YaHei",sans-serif;
+  box-shadow:0 6px 14px rgba(23,92,82,.16);
+  transition:background .18s,border-color .18s,box-shadow .18s,transform .14s;
+}
+.date-marks-create:hover:not(:disabled){
+  background:#124941;
+  border-color:#124941;
+  box-shadow:0 8px 18px rgba(23,92,82,.22);
+}
+.date-marks-create:active:not(:disabled){transform:translateY(1px)}
+.date-marks-create:disabled{opacity:.5;cursor:not-allowed}
+
+.date-marks-jump-nav{
+  display:inline-flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.date-marks-jump-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  min-height:40px;
+  padding:6px 14px;
+  border:1px solid #d5dfd2;
+  border-radius:99px;
+  background:#f8faf4;
+  color:#3c5346;
+  font:600 .78rem/1.3 "Noto Sans SC","Microsoft YaHei",sans-serif;
+  cursor:pointer;
+  box-shadow:inset 0 1px 0 #fff;
+  transition:border-color .16s,background .16s,transform .14s;
+}
+.date-marks-jump-pill::before{
+  content:"";
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:currentColor;
+  flex-shrink:0;
+}
+.date-marks-jump-pill.is-anniversary::before{background:var(--dm-anniv)}
+.date-marks-jump-pill.is-birthday::before{background:var(--dm-bday)}
+.date-marks-jump-pill.is-countdown::before{background:var(--dm-count)}
+.date-marks-jump-pill strong{
+  padding:1px 7px;
+  border-radius:99px;
+  background:#ebefe5;
+  color:#2d4337;
+  font-size:.72rem;
+  font-variant-numeric:tabular-nums;
+}
+.date-marks-jump-pill:hover{
+  background:#eef4ec;
+  border-color:#adc2b3;
+  transform:translateY(-1px);
+}
+
+.date-marks-hero-art{
+  grid-area:art;
+  align-self:center;
+  justify-self:end;
+  width:100%;
+  max-width:276px;
+  aspect-ratio:1;
+  pointer-events:none;
+}
+.date-marks-hero-art:before{inset:10% 4% 8%;border-color:#bfd2c2;background:#e6ede08c}
+.date-marks-hero-art .history-hero-orbit{inset:14% -5% 14%;border-color:#b8cab8}
+.date-marks-hero-art>img{
+  width:86%;
+  height:86%;
+  max-width:none;
+  object-fit:contain;
+  border-radius:16px;
+  filter:drop-shadow(0 12px 16px rgba(36,64,46,.12));
+}
+
+.date-marks-status{
+  margin:0 0 14px;
+  min-height:1.4em;
+  color:var(--dm-muted);
+  font-size:.82rem;
+}
+.date-marks-resume{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding:12px 18px;
+  margin-bottom:20px;
+  border:1px solid #dfd3bd;
+  border-left:3px solid var(--dm-anniv);
+  border-radius:14px;
+  background:#fcf7ee;
+}
+.date-marks-resume:empty{display:none}
+.date-marks-resume p{margin:0;font-size:.86rem;color:#5a462f;font-weight:500}
+
+/* 2. Command Desk: Almanac Calendar + Right Folio Stack */
+.date-marks-dashboard{
+  display:grid;
+  grid-template-columns:minmax(0,1.28fr) minmax(350px,.92fr);
+  align-items:start;
+  gap:24px;
+  margin-bottom:44px;
+}
+.date-marks-calendar-slot{min-width:0}
+.date-marks-sidebar{
+  display:flex;
+  flex-direction:column;
+  gap:20px;
+  min-width:0;
+}
+
+/* Upcoming card ("最近的日子") */
+.date-marks-upcoming{
+  position:relative;
+  border:1px solid #dce1d3;
+  border-radius:20px;
+  background:linear-gradient(180deg,#fffefa 0%,#f7f5ee 100%);
+  box-shadow:0 8px 22px rgba(32,56,42,.05),inset 0 1px 0 #fff;
+  padding:20px 22px 22px;
+}
+.date-marks-upcoming::before{
+  content:"";
+  position:absolute;
+  top:22px;
+  left:0;
+  width:3px;
+  height:22px;
+  border-radius:0 3px 3px 0;
+  background:var(--dm-anniv);
+}
+.date-marks-upcoming .date-mark-section-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin:0 0 14px;
+  padding-bottom:12px;
+  border-bottom:1px solid #e7ebdf;
+}
+.date-marks-upcoming h2{
+  margin:0;
+  font:700 1.15rem/1.3 "SimSun","宋体","Noto Serif SC",serif;
+  color:#253d31;
+}
+.date-marks-upcoming-list{
+  list-style:none;
+  margin:0;
+  padding:0;
+  display:grid;
+  gap:10px;
+}
+.date-marks-upcoming-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:11px 14px;
+  border:1px solid #e4e8dc;
+  border-radius:14px;
+  background:#fffefa;
+  transition:border-color .16s,transform .14s;
+}
+.date-marks-upcoming-row:hover{
+  border-color:#c9d6c6;
+  transform:translateY(-1px);
+}
+.date-marks-upcoming-row.is-nearest{
+  border-color:#e4cfa8;
+  background:linear-gradient(135deg,#fffcf6 0%,#fbf3e4 100%);
+}
+.date-marks-upcoming-copy{
+  min-width:0;
+  display:grid;
+  gap:3px;
+}
+.date-marks-upcoming-title{
+  font:650 .92rem/1.4 "Noto Sans SC","Microsoft YaHei",sans-serif;
+  color:#23372d;
+  overflow-wrap:anywhere;
+}
+.date-marks-upcoming-meta{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px;
+  font-size:.74rem;
+  color:var(--dm-muted);
+  font-variant-numeric:tabular-nums;
+}
+.date-marks-upcoming-days{
+  flex-shrink:0;
+  display:inline-flex;
+  align-items:baseline;
+  gap:3px;
+  padding:4px 11px;
+  border:1px solid #dbe4d5;
+  border-radius:99px;
+  background:#f4f7f0;
+  color:#2d4a3d;
+  font-size:.76rem;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.date-marks-upcoming-days strong{
+  font:700 .95rem/1 Georgia,"Noto Serif SC",serif;
+  color:#175c52;
+}
+.date-marks-upcoming-row.is-nearest .date-marks-upcoming-days{
+  border-color:#dfb690;
+  background:#fff7eb;
+  color:#8d5320;
+}
+.date-marks-upcoming-row.is-nearest .date-marks-upcoming-days strong{color:#8d5320}
+.date-marks-upcoming-empty{
+  margin:4px 0 0;
+  padding:16px;
+  border:1px dashed #d6dfd2;
+  border-radius:12px;
+  background:#fafbf6;
+  color:var(--dm-muted);
+  font-size:.84rem;
+  text-align:center;
+}
+.date-marks-upcoming-more{margin-top:12px}
+.date-marks-upcoming-more summary{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:5px 12px;
+  border:1px solid #d8e0d2;
+  border-radius:99px;
+  background:#f7f8f2;
+  color:#3b5748;
+  font-size:.76rem;
+  font-weight:600;
+  cursor:pointer;
+}
+.date-marks-upcoming-more summary:hover{background:#edf2ea;color:#175c52}
+.date-marks-upcoming-more .date-marks-upcoming-list{margin-top:10px}
+
+/* 3. Band 3: All-Expanded Tri-Section Showcase ("光阴纪事") */
+.date-marks-register{
+  position:relative;
+  padding-top:12px;
+}
+.date-register-head{
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:14px 20px;
+  margin:0 0 28px;
+  padding:0 4px 18px;
+  border-bottom:1px solid #d8e1d3;
+}
+.date-register-kicker{
+  display:inline-block;
+  margin:0 0 6px;
+  padding:2px 10px;
+  border:1px solid #d2ddd0;
+  border-radius:99px;
+  background:#f2f6ee;
+  color:#2b5d50;
+  font-size:.7rem;
+  font-weight:700;
+  letter-spacing:.06em;
+}
+.date-register-head h2{
+  margin:0;
+  font:900 clamp(1.55rem,2.4vw,2rem)/1.25 "SimSun","宋体","Noto Serif SC",serif;
+  color:#233a2e;
+  letter-spacing:.03em;
+}
+.date-register-summary{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px 14px;
+  padding:8px 16px;
+  border:1px solid #dce3d5;
+  border-radius:99px;
+  background:#fffefa;
+  box-shadow:inset 0 1px 0 #fff;
+}
+.date-register-total{
+  font-size:.82rem;
+  color:#2b4136;
+  font-weight:600;
+}
+.date-register-total strong{
+  font:700 1.02rem/1 Georgia,serif;
+  color:#175c52;
+  margin-inline:2px;
+}
+.date-register-tags{
+  padding-left:12px;
+  border-left:1px solid #dfe5d9;
+  font-size:.78rem;
+  color:var(--dm-muted);
+  font-variant-numeric:tabular-nums;
+}
+
+.date-marks-showcase-groups{
+  display:flex;
+  flex-direction:column;
+  gap:32px;
+}
+
+/* Each Open Category Showcase Band */
+.date-mark-section{
+  --mark-accent:#176359;
+  --mark-tint:#f0f7f4;
+  --mark-border:#cce0d8;
+  --mark-pill-bg:#e2f0ea;
+  position:relative;
+  border:1px solid #dce3d5;
+  border-radius:22px;
+  background:linear-gradient(180deg,#fffefa 0%,#f8f8f2 100%);
+  box-shadow:0 8px 24px rgba(30,54,42,.045),inset 0 1px 0 #fff;
+  padding:24px 26px 26px;
+  scroll-margin-top:24px;
+}
+.date-mark-section.is-anniversary{
+  --mark-accent:#9b6734;
+  --mark-tint:#fbf6ee;
+  --mark-border:#e6d5ba;
+  --mark-pill-bg:#f4e6d0;
+}
+.date-mark-section.is-birthday{
+  --mark-accent:#b44d3c;
+  --mark-tint:#fcf3f0;
+  --mark-border:#eaccc3;
+  --mark-pill-bg:#f9e2dc;
+}
+.date-mark-section.is-countdown{
+  --mark-accent:#176359;
+  --mark-tint:#f0f7f4;
+  --mark-border:#cae0d6;
+  --mark-pill-bg:#e1f0ea;
+}
+
+.date-section-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:14px 18px;
+  margin:0 0 20px;
+  padding-bottom:16px;
+  border-bottom:1px solid #e6ece0;
+}
+.date-section-heading{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  min-width:0;
+}
+.date-section-badge{
+  flex-shrink:0;
+  width:42px;
+  height:42px;
+  border-radius:13px;
+  border:1px solid var(--mark-border);
+  background:var(--mark-pill-bg);
+  color:var(--mark-accent);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font:800 1.08rem/1 "SimSun","宋体","Noto Serif SC",serif;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7);
+}
+.date-section-title-row{
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.date-section-title-row h2,
+.date-section-title-row .date-section-title{
+  margin:0;
+  font:800 1.28rem/1.3 "SimSun","宋体","Noto Serif SC",serif;
+  color:#23392e;
+}
+.date-section-count{
+  display:inline-flex;
+  align-items:center;
+  padding:2px 10px;
+  border:1px solid var(--mark-border);
+  border-radius:99px;
+  background:var(--mark-tint);
+  color:var(--mark-accent);
+  font-size:.74rem;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+.date-section-subtitle{
+  margin:4px 0 0;
+  font-size:.82rem;
+  color:var(--dm-muted);
+  line-height:1.5;
+}
+.date-section-add{
+  border-radius:99px;
+  min-height:38px;
+  padding:6px 16px;
+  border:1px solid var(--mark-border);
+  background:#fffefb;
+  color:var(--mark-accent);
+  font-weight:600;
+  font-size:.8rem;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  transition:background .16s,border-color .16s,transform .14s;
+}
+.date-section-add:hover{
+  background:var(--mark-tint);
+  border-color:var(--mark-accent);
+  transform:translateY(-1px);
+}
+
+/* Multi-column Ticket Card Showcase Grid */
+.date-mark-list{
+  list-style:none;
+  margin:0;
+  padding:0;
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));
+  gap:18px;
+}
+.date-mark-item{min-width:0;display:flex}
+.date-marks-page .date-mark-card{
+  position:relative;
+  flex:1;
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:stretch;
+  gap:0;
+  margin:0;
+  padding:0;
+  border:1px solid #dce3d5;
+  border-radius:18px;
+  background:linear-gradient(180deg,#ffffff 0%,#fbfbf7 100%);
+  box-shadow:0 4px 12px rgba(28,50,38,.038),inset 0 1px 0 #fff;
+  overflow:hidden;
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+}
+.date-mark-card::before{
+  content:"";
+  position:absolute;
+  top:0;
+  left:0;
+  bottom:0;
+  width:4px;
+  background:var(--mark-accent);
+}
+.date-mark-card:hover{
+  transform:translateY(-2px);
+  border-color:var(--mark-border);
+  box-shadow:0 10px 24px rgba(28,50,38,.08),inset 0 1px 0 #fff;
+}
+
+.date-mark-content{
+  flex:1;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  padding:18px 20px 16px 22px;
+}
+.date-mark-content h3{
+  margin:0 0 8px;
+  font:700 1.18rem/1.38 "SimSun","宋体","Noto Serif SC",serif;
+  color:#21362c;
+  overflow-wrap:anywhere;
+}
+.date-mark-date{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px 10px;
+  margin:0;
+  font-size:.82rem;
+  color:#4f6155;
+  font-variant-numeric:tabular-nums;
+}
+.date-mark-date time{color:#35493f;font-weight:500}
+.date-mark-next{
+  display:inline-flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px;
+  margin:10px 0 0;
+  padding:5px 11px;
+  border:1px solid #e4eadf;
+  border-radius:99px;
+  background:#f7f9f3;
+  color:#3c5347;
+  font-size:.76rem;
+  font-variant-numeric:tabular-nums;
+  align-self:flex-start;
+}
+.date-mark-next>span{
+  padding-left:6px;
+  border-left:1px solid #d8e1d2;
+  color:var(--mark-accent);
+  font-weight:600;
+}
+.date-mark-note{
+  margin:12px 0 0;
+  padding:9px 12px;
+  border-left:2px solid var(--mark-border);
+  border-radius:0 10px 10px 0;
+  background:#fafaf5;
+  color:#56665b;
+  font-size:.81rem;
+  line-height:1.65;
+  overflow-wrap:anywhere;
+}
+.date-mark-actions{
+  margin-top:auto;
+  padding-top:14px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.date-mark-actions .btn{
+  min-height:31px;
+  padding:4px 12px;
+  border-radius:99px;
+  font-size:.74rem;
+  font-weight:600;
+  border:1px solid #dae2d4;
+  background:#fafbf7;
+  color:#455b4e;
+}
+.date-mark-actions .btn:hover{
+  background:#eef4ec;
+  border-color:#adc2b3;
+  color:#175c52;
+}
+.date-mark-actions .btn[data-date-action="delete"]:hover{
+  background:#fdf1ef;
+  border-color:#e2bcb6;
+  color:#a83b2d;
+}
+
+/* Right Perforated Archival Metric Stub */
+.date-marks-page .date-mark-metric{
+  flex-shrink:0;
+  width:auto;
+  min-width:146px;
+  padding:18px 20px;
+  border-left:1px dashed var(--mark-border);
+  background:linear-gradient(180deg,var(--mark-tint) 0%,rgba(255,254,250,.9) 100%);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  gap:5px;
+  white-space:nowrap;
+}
+.date-mark-period{
+  font-size:.73rem;
+  font-weight:600;
+  color:var(--mark-accent);
+  letter-spacing:.03em;
+}
+.date-marks-page .date-mark-metric strong{
+  display:inline-flex;
+  align-items:baseline;
+  justify-content:center;
+  gap:3px;
+  white-space:nowrap;
+  font:800 1.85rem/1.05 Georgia,"Noto Serif SC",serif;
+  color:var(--mark-accent);
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.02em;
+}
+.date-mark-metric small{
+  margin-left:3px;
+  font:600 .74rem/1 "Noto Sans SC","Microsoft YaHei",sans-serif;
+  color:var(--dm-muted);
+}
+.date-mark-today-value{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:6px 14px;
+  border:1px solid var(--mark-border);
+  border-radius:99px;
+  background:#fff;
+  font:700 1rem/1.2 "SimSun","宋体","Noto Serif SC",serif!important;
+  color:var(--mark-accent)!important;
+  box-shadow:0 3px 8px rgba(32,56,42,.06);
+}
+.date-mark-metric.is-past{
+  background:#f4f5f0;
+  border-left-color:#dde1d8;
+}
+.date-mark-metric.is-past .date-mark-period,
+.date-mark-metric.is-past strong{color:#6f7d72}
+
+.date-mark-empty{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px 16px;
+  padding:18px 22px;
+  border:1px dashed var(--mark-border);
+  border-radius:16px;
+  background:var(--mark-tint);
+}
+.date-mark-empty p{
+  margin:0;
+  color:#4d5f53;
+  font-size:.86rem;
+}
+.date-mark-empty .btn{
+  border-radius:99px;
+  border-color:var(--mark-border);
+  background:#fff;
+  color:var(--mark-accent);
+  font-weight:600;
+}
+.date-mark-empty .btn:hover{background:#fffefa;border-color:var(--mark-accent)}
+
+.date-marks-state{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:12px;
+  padding:36px 24px;
+  border:1px dashed #d6dfd2;
+  border-radius:18px;
+  background:#fbfbf6;
+  color:var(--dm-muted);
+  text-align:center;
+}
+.date-marks-skeleton{display:block;width:min(360px,100%);height:20px;border-radius:8px}
+
+/* 4. Redesigned Date Marks Modals (#date-mark-form & #date-mark-delete-form) */
+.sd-dialog.modal.date-marks-dialog{
+  width:min(580px,calc(100vw - 24px));
+}
+.date-marks-fields{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);
+  gap:14px 16px;
+  align-items:start;
+}
+.date-marks-fields .field{margin:0;min-width:0}
+.date-mark-kind-field{
+  grid-column:1 / -1;
+}
+.date-mark-kind-field [data-ui-choice],
+.date-mark-calendar-field [data-ui-choice]{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.date-mark-kind-field [data-ui-choice]>[role="radio"]{
+  flex:1 1 110px;
+  justify-content:center;
+}
+.date-mark-calendar-field [data-ui-choice]>[role="radio"]{
+  flex:1 1 82px;
+  justify-content:center;
+}
+.date-marks-fields:has(.date-mark-calendar-field:not([hidden])):has([data-date-lunar][hidden]) .date-mark-title-field{
+  grid-column:1 / -1;
+  grid-row:2;
+}
+.date-marks-fields:has(.date-mark-calendar-field:not([hidden])):has([data-date-lunar][hidden]) .date-mark-calendar-field{
+  grid-column:1;
+  grid-row:3;
+}
+.date-marks-fields:has(.date-mark-calendar-field:not([hidden])):has([data-date-lunar][hidden]) .date-mark-date-field{
+  grid-column:2;
+  grid-row:3;
+}
+.date-mark-lunar-field,
+.date-mark-note-field{
+  grid-column:1 / -1;
+}
+.date-mark-lunar-field{
+  margin:0;
+  padding:13px 16px;
+  border:1px solid #dbe4d4;
+  border-radius:14px;
+  background:#f7f8f1;
+}
+.date-mark-lunar-field legend{
+  padding:0 8px;
+  font-size:.78rem;
+  font-weight:700;
+  color:#2b5d50;
+}
+.date-mark-lunar-fields{
+  display:grid;
+  grid-template-columns:1.1fr 1fr 1fr;
+  gap:12px;
+  align-items:start;
+  margin-top:4px;
+}
+.date-mark-lunar-fields .field{margin:0!important}
+.date-mark-lunar-fields input,
+.date-mark-lunar-fields select,
+.date-mark-lunar-fields [data-slot="native-select"]{
+  height:40px!important;
+  min-height:40px!important;
+}
+.date-mark-conversion{
+  margin:10px 0 0;
+  padding:7px 12px;
+  border-radius:10px;
+  background:#eef4ec;
+  color:#22584d;
+  font-size:.79rem;
+  font-weight:500;
+}
+.date-mark-conversion:empty{display:none}
+.date-mark-field-error{
+  display:block;
+  margin-top:5px;
+  min-height:1.1em;
+  color:#b63f33;
+  font-size:.76rem;
+}
+.date-mark-field-error:empty{display:none;min-height:0;margin:0}
+.date-marks-dialog .field textarea{
+  min-height:70px;
+  resize:vertical;
+  line-height:1.55;
+}
+.date-marks-dialog .error-text{
+  margin:12px 0 0;
+  min-height:0;
+  color:#b63f33;
+  font-size:.82rem;
+}
+.date-marks-dialog .error-text:empty{display:none}
+.date-marks-delete-latest{
+  margin:0 0 12px;
+  padding:12px 15px;
+  border:1px solid #ebd4c8;
+  border-left:3px solid #b64436;
+  border-radius:12px;
+  background:#fcf5f2;
+  color:#7d332a;
+  font-size:.84rem;
+  line-height:1.65;
+}
+.date-marks-delete-latest:empty{display:none}
+
+/* Responsive adjustments */
+@media(max-width:1080px){
+  .date-marks-dashboard{grid-template-columns:minmax(0,1fr);gap:20px}
+}
+@media(max-width:820px){
+  .date-marks-hero{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"copy" "actions";
+    min-height:auto;
+    padding:26px 0 18px;
   }
-
-  .date-marks-sidebar {
-    border-top: 1px solid var(--date-line);
-    border-radius: 0 0 15px 15px;
-  }
-
+  .date-marks-hero-art{display:none}
+  .date-mark-section{padding:18px 16px 20px;border-radius:18px}
+  .date-mark-list{grid-template-columns:minmax(0,1fr)}
 }
-
-@media (max-width: 720px) {
-  .date-mark-list {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+@media(max-width:600px){
+  .date-marks-fields{grid-template-columns:minmax(0,1fr)}
+  .date-marks-fields .date-mark-title-field,
+  .date-marks-fields .date-mark-calendar-field,
+  .date-marks-fields .date-mark-date-field{grid-column:auto!important;grid-row:auto!important}
+  .date-mark-lunar-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .date-marks-page .date-mark-card{grid-template-columns:minmax(0,1fr)!important}
+  .date-marks-page .date-mark-metric{
+    width:100%;
+    flex-direction:row;
+    justify-content:space-between;
+    padding:12px 18px;
+    border-left:0;
+    border-top:1px dashed var(--mark-border);
   }
-}
-
-@media (max-width: 540px) {
-  .date-register-head {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .date-marks-page .date-mark-empty .btn {
-    min-height: 44px;
-  }
-
-  .date-marks-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  .date-marks-page .date-mark-metric strong{font-size:1.45rem}
+  .date-register-summary{width:100%;justify-content:space-between;border-radius:14px}
 }
