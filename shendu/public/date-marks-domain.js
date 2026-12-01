@@ -1,5 +1,23 @@
 const MILLISECONDS_PER_DAY=86_400_000;
 const KIND_ORDER=['countdown','anniversary','birthday'];
+export const DATE_MARK_AVATARS=Object.freeze({
+  'avatar-01':'红发箍女孩','avatar-02':'圆眼镜青年',
+  'avatar-03':'双丸子头小朋友','avatar-04':'银发奶奶',
+  'avatar-05':'贝雷帽女孩','avatar-06':'棒球帽青年',
+  'avatar-07':'卷发小朋友','avatar-08':'白胡子爷爷',
+});
+const avatarIds=Object.keys(DATE_MARK_AVATARS);
+
+export function isDateMarkAvatar(value){
+  return typeof value==='string'&&Object.hasOwn(DATE_MARK_AVATARS,value);
+}
+
+export function dateMarkAvatar(entry){
+  if(isDateMarkAvatar(entry.avatar))return entry.avatar;
+  const seed=Number.parseInt(entry.id?.slice(0,8),16)||0;
+  return avatarIds[seed%avatarIds.length];
+}
+
 const beijingCalendar=new Intl.DateTimeFormat('en-US',{
   timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'
 });

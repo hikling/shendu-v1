@@ -231,7 +231,7 @@ body.reduce-motion .finance-page *,body.reduce-motion .finance-dialog *,body.red
 /* Editorial ShenDu Archive & Ledger Studio for /finance — exact same page width as History & Verification. */
 .workspace:has(.finance-page){width:100%;max-width:var(--content-width);margin-inline:auto;grid-template-columns:minmax(0,1fr)}
 .main:has(.finance-page){width:100%;max-width:none;margin-inline:auto;padding-inline:var(--content-gutter)}
-.app-shell:has(.main .finance-page){background:var(--workspace-canvas)}
+
 .finance-page{--finance-ink:#24382f;--finance-muted:#5c6c60;--finance-line:#d6dfd2;width:100%;max-width:none;margin:0;padding:0 0 68px;color:var(--finance-ink);font-family:"Noto Sans SC","Microsoft YaHei",sans-serif}
 .finance-page *{box-sizing:border-box}
 

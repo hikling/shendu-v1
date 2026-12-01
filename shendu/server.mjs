@@ -9,6 +9,7 @@ import { lookup } from 'node:dns/promises';
 import net from 'node:net';
 import { atomicWriteFile, validBase64 } from './scripts/backup-safety.mjs';
 import { verificationMinimum } from './public/verification-policy.js';
+import { isDateMarkAvatar } from './public/date-marks-domain.js';
 import { reviewQuestions, reviewDisabledFields } from './public/review-schema.js';
 import { normalizeReviewMetricIds } from './public/review-metrics.js';
 import { normalizeBackupSchedule, backupScheduleDue, backupHistoryCutoff } from './public/backup-schedule.js';
@@ -503,9 +504,10 @@ function normalizeDateMarkEntries(entries){
   const ids=new Set(),normalized=[];
   for(const item of entries){
     if(!isPlainObject(item))return null;
-    const {id,kind,date,calendar}=item;
+    const {id,kind,date,calendar,avatar}=item;
     const recurring=kind==='anniversary'||kind==='birthday';
     if(!recurring&&kind!=='countdown')return null;
+    if(avatar!==undefined&&!isDateMarkAvatar(avatar))return null;
     if(calendar!==undefined&&calendar!=='solar'&&!(recurring&&calendar==='lunar'))return null;
     const title=typeof item.title==='string'?item.title.trim():'';
     const note=typeof item.note==='string'?item.note.trim():null;
@@ -516,7 +518,7 @@ function normalizeDateMarkEntries(entries){
     const cleanId=id.toLowerCase();
     if(ids.has(cleanId))return null;
     ids.add(cleanId);
-    normalized.push({id:cleanId,kind,title,date,note,...(relation?{relation}:{}),...(recurring&&calendar!==undefined?{calendar}:{})});
+    normalized.push({id:cleanId,kind,title,date,note,...(avatar?{avatar}:{}),...(relation?{relation}:{}),...(recurring&&calendar!==undefined?{calendar}:{})});
   }
   return normalized;
 }

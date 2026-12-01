@@ -1,4 +1,4 @@
-import {dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.0.0-date-calendar1';
+import {DATE_MARK_AVATARS, dateMarkAvatar, dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.0.0-portraits1';
 
 const API = '/api/date-marks';
 const UPCOMING_PREVIEW_LIMIT = 5;
@@ -16,6 +16,7 @@ const dated = date => `<time datetime="${esc(date)}">${esc(formatMarkDate(date))
 const calendarOf = entry => entry.calendar === 'lunar' ? 'lunar' : 'solar';
 const marksMatch = (left, right) => !!left && !!right && calendarOf(left) === calendarOf(right) &&
   (left.relation || '') === (right.relation || '') &&
+  dateMarkAvatar(left) === dateMarkAvatar(right) &&
   ['id', 'kind', 'title', 'date', 'note'].every(key => left[key] === right[key]);
 
 function originalDate(entry, lunarDates) {
@@ -26,7 +27,7 @@ function originalDate(entry, lunarDates) {
 }
 
 const PALETTE_COUNT = 10;
-const AVATAR_COUNT = 8;
+const avatarSrc = avatar => `/assets/date-marks/avatars/${avatar}.webp?v=1.0.0-portraits1`;
 const EDIT_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const DELETE_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>';
 
@@ -46,7 +47,7 @@ function markCard(entry, today, lunarDates, cardIndex = 0) {
   const nextLabel = birthday ? '生日' : days <= 0 ? '纪念日' : '周年';
   const index = Math.max(0, Number(cardIndex) || 0);
   const palette = index % PALETTE_COUNT;
-  const avatar = String((index % AVATAR_COUNT) + 1).padStart(2, '0');
+  const avatar = dateMarkAvatar(entry);
   const relation = (entry.relation || '').trim();
   const focusPrimary = showNext
     ? `<span class="date-mark-next">${dated(nextDate)}</span>`
@@ -64,7 +65,7 @@ function markCard(entry, today, lunarDates, cardIndex = 0) {
           <h3>${esc(entry.title)}</h3>
         </div>
         <div class="date-mark-subbar">
-          <div class="date-mark-stamp" aria-hidden="true"><img src="/assets/date-marks/avatars/avatar-${avatar}.webp?v=1.0.0-avatars1" alt="" width="256" height="256" draggable="false"></div>
+          <div class="date-mark-stamp"><img src="${avatarSrc(avatar)}" alt="${DATE_MARK_AVATARS[avatar]}" width="256" height="256" draggable="false"></div>
           <p class="date-mark-date">${originalDate(entry, lunarDates)}</p>
         </div>
       </header>
@@ -336,6 +337,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
 
   function edit(entry, draft = entry || {kind: 'countdown', date: today}) {
     const initialKind = KINDS[draft.kind];
+    const selectedAvatar = dateMarkAvatar(draft);
     let id = draft.id || entry?.id;
     openModal(`<div class="modal-head"><div><span class="modal-kicker">DATE ARCHIVE</span><h2>${entry ? '编辑日期' : '新建日期'}</h2><p>${entry ? '修改名称、关系、日期或备注，保存后同步更新。' : '写下重要日程与人物关系；纪念日与生日将按年循环提醒。'}</p></div><button class="modal-close" type="button" data-close aria-label="关闭弹窗">×</button></div>
       <form id="date-mark-form" novalidate>
@@ -361,6 +363,15 @@ export function mountDateMarksPage(container, {request, render, openModal, close
               <input id="date-mark-relation" name="relation" maxlength="20" value="${esc(draft.relation || '')}" placeholder="例如 父亲、伴侣、挚友">
             </div>
           </div>
+          <fieldset class="date-mark-panel date-mark-avatars">
+            <legend>人物头像</legend>
+            <div class="date-mark-avatar-options">${Object.entries(DATE_MARK_AVATARS).map(([avatar, label]) => `
+              <label class="date-mark-avatar-option" title="${label}">
+                <input type="radio" name="avatar" value="${avatar}" aria-label="${label}"${avatar === selectedAvatar ? ' checked' : ''}>
+                <img src="${avatarSrc(avatar)}" alt="" width="48" height="48" draggable="false">
+              </label>`).join('')}
+            </div>
+          </fieldset>
           <div class="date-mark-panel is-schedule">
             <div class="field date-mark-date-field" data-date-solar>
               <label for="date-mark-date" data-date-field-label>${initialKind.dateLabel}</label>
@@ -412,7 +423,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       input.setAttribute('aria-invalid', String(Boolean(message)));
     }
     function formValues() {
-      return {kind: kind.value, title: title.value, relation: relation.value, note: note.value, ...(isLunar ? {
+      return {kind: kind.value, title: title.value, relation: relation.value, avatar: field('avatar').value, note: note.value, ...(isLunar ? {
         calendar: 'lunar',
         lunar: {year: year.value, month: Number(month.value), day: Number(day.value), monthListYear},
       } : {date: date.value})};
@@ -516,7 +527,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
         }
         return marksMatch(entry, updated)
           ? '已载入最新列表，可以继续保存。'
-          : `最新记录为「${updated.title}」${updated.relation ? `（${updated.relation}）` : ''}，${calendarOf(updated) === 'lunar' ? '按农历重复，' : ''}${formatMarkDate(updated.date)}${updated.note ? `，备注「${updated.note}」` : ''}。保存将使用本次填写的内容。`;
+          : `最新记录为「${updated.title}」${updated.relation ? `（${updated.relation}）` : ''}，头像为${DATE_MARK_AVATARS[dateMarkAvatar(updated)]}，${calendarOf(updated) === 'lunar' ? '按农历重复，' : ''}${formatMarkDate(updated.date)}${updated.note ? `，备注「${updated.note}」` : ''}。保存将使用本次填写的内容。`;
       },
       reauth() {
         const value = {...formValues(), id, initialValues};

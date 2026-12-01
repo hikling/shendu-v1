@@ -255,6 +255,7 @@ test('冲突后的重新登录继续保留尚未补齐的农历日期', async t 
   await settle();
   f.click('[data-date-action="edit"]');
   assert.equal(f.controller.hasUnsavedDateForm(), false);
+  f.click('input[name="avatar"][value="avatar-05"]');
   f.$('#date-mark-note').value = '  需要保留这段编辑  ';
   f.submit('#date-mark-form');
   await settle();
@@ -268,6 +269,7 @@ test('冲突后的重新登录继续保留尚未补齐的农历日期', async t 
   assert.equal(f.$('#date-mark-lunar-year').value, '');
   assert.equal(f.$('#date-mark-lunar-month').value, '-6');
   assert.equal(f.$('#date-mark-lunar-day').value, '5');
+  assert.equal(f.$('input[name="avatar"]:checked').value, 'avatar-05');
   assert.equal(f.$('#date-mark-note').value, '  需要保留这段编辑  ');
   assert.equal(f.controller.hasUnsavedDateForm(), true);
 });
@@ -311,7 +313,7 @@ test('日期读取失败可重试，创建时验证字段且只提交一次，�
   assert.equal(write.body.entries.length, 1);
   const [created] = write.body.entries;
   assert.match(created.id, /^[a-f0-9-]{36}$/);
-  assert.deepEqual(created, {id: created.id, kind: 'anniversary', title: '首次旅行', date: '2000-02-29', note: '留下一张纪念卡'});
+  assert.deepEqual(created, {id: created.id, avatar: 'avatar-01', kind: 'anniversary', title: '首次旅行', date: '2000-02-29', note: '留下一张纪念卡'});
   assert.equal(form.elements.title.disabled, true);
   finish({revision: 'saved', entries: [created]});
   await settle();
@@ -324,7 +326,7 @@ test('日期读取失败可重试，创建时验证字段且只提交一次，�
 
 test('冲突后保留填写，手动载入并保存时合并其他日期，删除需要二次确认', async t => {
   let writes = 0;
-  const current = {...existing, title: '其他页面改的名称'};
+  const current = {...existing, avatar: 'avatar-06'};
   const f = fixture(t, async (options, calls) => {
     if (options.method !== 'PUT') return calls.length === 1
       ? {revision: 'initial', entries: [existing]}
@@ -335,6 +337,7 @@ test('冲突后保留填写，手动载入并保存时合并其他日期，删�
   await settle();
   f.click('[data-date-action="edit"]');
   const form = f.$('#date-mark-form');
+  f.click('input[name="avatar"][value="avatar-08"]');
   form.elements.title.value = '本页填写的名称';
   form.elements.note.value = '修改后的备注';
   f.submit('#date-mark-form');
@@ -347,14 +350,14 @@ test('冲突后保留填写，手动载入并保存时合并其他日期，删�
 
   f.click('[data-date-refresh]');
   await settle();
-  assert.match(f.$('[data-date-error]').textContent, /其他页面改的名称/);
+  assert.match(f.$('[data-date-error]').textContent, /头像为棒球帽青年/);
   assert.equal(form.elements.title.value, '本页填写的名称');
   assert.equal(writes, 1);
   f.submit('#date-mark-form');
   await settle();
   assert.deepEqual(f.calls.filter(call => call.method === 'PUT')[1].body, {
     revision: 'concurrent',
-    entries: [{...existing, title: '本页填写的名称', note: '修改后的备注'}, another],
+    entries: [{...existing, avatar: 'avatar-08', title: '本页填写的名称', note: '修改后的备注'}, another],
   });
   assert.equal(f.$('.date-mark-section.is-countdown h3').textContent, '本页填写的名称');
   assert.equal(f.$('.date-mark-section.is-anniversary h3').textContent, another.title);
@@ -405,9 +408,14 @@ test('卡片右上角只显示填写的关系标签，圆形区域渲染卡通�
   const existingAvatar = f.$('.date-mark-card .date-mark-stamp img');
   assert.ok(existingAvatar, '圆形区域应渲染卡通头像图片');
   assert.match(existingAvatar.getAttribute('src'), /^\/assets\/date-marks\/avatars\/avatar-\d{2}\.webp/);
+  const legacySrc = existingAvatar.src;
   assert.equal(f.$('.date-mark-card .date-mark-stamp span'), null, '圆形区域不渲染公历月日文本');
 
   f.click('[data-date-action="create"][data-mark-kind="birthday"]');
+  assert.deepEqual([...f.document.querySelectorAll('input[name="avatar"]')].map(input => input.getAttribute('aria-label')),
+    ['红发箍女孩','圆眼镜青年','双丸子头小朋友','银发奶奶','贝雷帽女孩','棒球帽青年','卷发小朋友','白胡子爷爷']);
+  f.click('input[name="avatar"][value="avatar-08"]');
+  assert.equal(f.controller.hasUnsavedDateForm(), true);
   f.$('#date-mark-title').value = '父亲';
   f.$('#date-mark-relation').value = '  家人  ';
   f.$('#date-mark-date').value = dateMarksToday();
@@ -415,6 +423,16 @@ test('卡片右上角只显示填写的关系标签，圆形区域渲染卡通�
   await settle();
   const birthdayCard = f.$('.is-birthday .date-mark-card');
   assert.equal(birthdayCard.querySelector('.date-mark-pill')?.textContent, '家人');
+  assert.equal(birthdayCard.querySelector('.date-mark-stamp img').alt, '白胡子爷爷');
+  assert.equal(f.$('.is-countdown .date-mark-stamp img').src, legacySrc);
   f.click('.is-birthday [data-date-action="edit"]');
   assert.equal(f.$('#date-mark-relation').value, '家人');
+  assert.equal(f.$('input[name="avatar"]:checked').value, 'avatar-08');
+  assert.equal(f.controller.hasUnsavedDateForm(), false);
+  f.click('input[name="avatar"][value="avatar-04"]');
+  f.submit('#date-mark-form');
+  await settle();
+  assert.equal(f.$('.is-birthday .date-mark-stamp img').alt, '银发奶奶');
+  f.click('.is-countdown [data-date-action="edit"]');
+  assert.equal(f.$('input[name="avatar"]:checked').parentElement.querySelector('img').src, legacySrc);
 });

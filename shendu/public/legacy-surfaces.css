@@ -4,7 +4,7 @@
   color:var(--legacy-ink);font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;
 }
 .legacy-kicker{display:block;color:#63765a;font-size:.62rem;font-weight:700;line-height:1.7;letter-spacing:.1em}
-.auth-paper-shell{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;gap:0;min-height:100dvh;padding:38px 28px;background:radial-gradient(ellipse at 8% 16%,#e7eddf 0%,transparent 48%),radial-gradient(ellipse at 94% 90%,#e9e9dd 0%,transparent 45%),#f0f1e9}
+.auth-paper-shell{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;gap:0;min-height:100dvh;padding:38px 28px;background:var(--page-canvas)}
 .auth-book{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);width:min(1120px,100%);min-height:674px;border:1px solid #d4d9c8;border-radius:8px 24px 24px 8px;background:#fffef9;box-shadow:0 28px 70px -30px #35432c3d,0 2px 5px #35432c0a}
 .auth-book:before{content:"";position:absolute;z-index:2;inset:0 auto 0 54%;width:26px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#3753300a 42%,#37533010 50%,#fffef980 60%,transparent);pointer-events:none}
 .auth-book:after{content:"";position:absolute;z-index:-1;left:5px;right:5px;top:12px;bottom:-7px;border:1px solid #d4d9c8;border-radius:8px 22px 22px 8px;background:#fafaf2;box-shadow:0 4px 0 -1px #e5e8dc;pointer-events:none}
@@ -69,7 +69,7 @@
 .legacy-reauth #reauth-form>.field:first-child{margin-bottom:14px}
 
 /* Boot and connection errors use the same identity without an interactive shell. */
-.connection-screen{display:grid;place-items:center;min-height:100dvh;padding:32px 20px;background:radial-gradient(ellipse at 30% 15%,#edf3e4 0%,transparent 58%),#faf9f2}
+.connection-screen{display:grid;place-items:center;min-height:100dvh;padding:32px 20px;background:var(--page-canvas)}
 .connection-card{width:min(500px,100%);padding:28px 36px 34px;border:1px solid #d4ddce;border-radius:25px;background:#fffef9;box-shadow:0 15px 42px #2f432510;text-align:center;min-width:0}
 .connection-brand{justify-content:center;margin-bottom:7px}
 .connection-art{width:min(220px,76%);margin:10px auto 0;pointer-events:none}
