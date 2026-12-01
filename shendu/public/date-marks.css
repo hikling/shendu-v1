@@ -125,8 +125,8 @@
   aspect-ratio:1;
   pointer-events:none;
 }
-.date-marks-hero-art:before{inset:10% 4% 8%;border-color:rgba(255,255,255,.82);background:rgba(240,238,255,.68);backdrop-filter:blur(12px)}
-.date-marks-hero-art .history-hero-orbit{inset:14% -5% 14%;border-color:#f4bba2}
+.date-marks-hero-art:before{inset:10% 4% 8%;border-color:rgba(255,255,255,.82);background:rgba(255,255,255,.32);backdrop-filter:blur(12px)}
+.date-marks-hero-art .history-hero-orbit{inset:14% -5% 14%;border-color:rgba(255,255,255,.6)}
 .date-marks-hero-art>img{
   width:84%;
   height:84%;
@@ -148,9 +148,9 @@
   gap:14px;
   padding:12px 18px;
   margin-bottom:20px;
-  border:1px solid rgba(246,211,161,.78);
+  border:1px solid rgba(255,255,255,.82);
   border-radius:16px;
-  background:linear-gradient(135deg,rgba(255,253,248,.82) 0%,rgba(251,240,221,.64) 100%);
+  background:var(--glass-bg);
   backdrop-filter:var(--glass-blur-soft);
   -webkit-backdrop-filter:var(--glass-blur-soft);
   box-shadow:var(--glass-shadow-sm);
@@ -167,7 +167,7 @@
   margin-bottom:52px;
   border:1px solid var(--glass-border);
   border-radius:24px;
-  background:linear-gradient(148deg,rgba(255,255,255,.80) 0%,rgba(238,244,255,.54) 100%);
+  background:var(--glass-bg);
   backdrop-filter:var(--glass-blur);
   -webkit-backdrop-filter:var(--glass-blur);
   box-shadow:var(--glass-shadow);
@@ -182,8 +182,8 @@
   display:flex;
   flex-direction:column;
   min-width:0;
-  border-left:1px solid rgba(148,163,184,.2);
-  background:linear-gradient(180deg,rgba(246,250,255,.46),rgba(236,243,255,.32));
+  border-left:1px solid rgba(255,255,255,.68);
+  background:rgba(255,255,255,.18);
 }
 
 /* Integrated Upcoming Chrono Cards inside Right Spread */
@@ -230,7 +230,7 @@
   padding:10px 13px;
   border:1px solid rgba(255,255,255,.84);
   border-radius:15px;
-  background:linear-gradient(148deg,rgba(255,255,255,.80),rgba(255,255,255,.52));
+  background:var(--glass-well);
   box-shadow:var(--glass-shadow-sm);
 }
 .date-marks-upcoming-row.kind-anniversary{
@@ -449,7 +449,7 @@
   overflow:hidden;
   border:1px solid var(--glass-border);
   border-radius:22px;
-  background:linear-gradient(155deg,rgba(255,255,255,.68) 0%,color-mix(in srgb,var(--c-tint) 44%,rgba(255,255,255,.38)) 100%);
+  background:var(--glass-bg);
   backdrop-filter:var(--glass-blur);
   -webkit-backdrop-filter:var(--glass-blur);
   box-shadow:var(--glass-shadow);
@@ -692,10 +692,10 @@
   display:inline-flex;
   align-items:baseline;
   padding:4px 10px;
-  border:1px solid color-mix(in srgb,var(--c-tint-border) 55%,rgba(255,255,255,.88));
+  border:1px solid rgba(255,255,255,.86);
   border-radius:10px;
-  background:color-mix(in srgb,var(--c-tint) 72%,rgba(255,255,255,.72));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.92);
+  background:rgba(255,255,255,.68);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.94),0 2px 6px -2px rgba(15,23,42,.08);
   color:var(--c-ink);
 }
 .date-mark-metric-pill strong {
@@ -747,21 +747,21 @@
   transition:filter .15s,background .15s,border-color .15s,color .15s,transform .12s,box-shadow .15s;
 }
 .date-card-action.is-edit {
-  border:1px solid color-mix(in srgb,var(--c-tint-border) 58%,rgba(255,255,255,.88));
-  background:color-mix(in srgb,var(--c-tint) 70%,rgba(255,255,255,.72));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 2px 6px -2px rgba(15,23,42,.08);
+  border:1px solid rgba(255,255,255,.86);
+  background:rgba(255,255,255,.66);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 2px 6px -2px rgba(15,23,42,.08);
   color:var(--c-ink);
 }
-.date-card-action.is-edit:hover {background:color-mix(in srgb,var(--c-tint-deep) 55%,rgba(255,255,255,.88))}
+.date-card-action.is-edit:hover {background:rgba(255,255,255,.88)}
 .date-card-action.is-delete {
   border:1px solid rgba(255,255,255,.84);
-  background:rgba(255,255,255,.68);
+  background:rgba(255,255,255,.54);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 2px 6px -2px rgba(15,23,42,.07);
   color:#475569;
 }
 .date-card-action.is-delete:hover {
   border-color:rgba(253,164,175,.8);
-  background:rgba(255,241,242,.86);
+  background:rgba(255,255,255,.88);
   color:#be123c;
 }
 .date-card-action:active {transform:translateY(1px)}
@@ -770,13 +770,13 @@
 .date-mark-empty {
   margin:0;
   padding:18px 20px;
-  border:1px dashed color-mix(in srgb,var(--mark-end) 55%,rgba(255,255,255,.8));
+  border:1px dashed rgba(255,255,255,.82);
   border-radius:16px;
-  background:color-mix(in srgb,var(--mark-tint) 48%,rgba(255,255,255,.66));
+  background:var(--glass-bg);
   backdrop-filter:var(--glass-blur-soft);
   -webkit-backdrop-filter:var(--glass-blur-soft);
   box-shadow:var(--glass-shadow-sm);
-  color:#505c70;
+  color:#3f4859;
   font-size:.86rem;
 }
 
@@ -799,35 +799,35 @@
 
 /* 4. Compact Studio Panels Inside Date Marks Modals (#date-mark-form & #date-mark-delete-form) */
 .sd-dialog.modal.date-marks-dialog .modal-head{
-  padding:15px 62px 13px 22px!important;
+  padding:13px 62px 11px 22px!important;
 }
-.sd-dialog.modal.date-marks-dialog .modal-kicker{margin-bottom:4px}
-.sd-dialog.modal.date-marks-dialog .modal-head h2{font-size:1.28rem!important}
+.sd-dialog.modal.date-marks-dialog .modal-kicker{margin-bottom:3px}
+.sd-dialog.modal.date-marks-dialog .modal-head h2{font-size:1.22rem!important}
 .sd-dialog.modal.date-marks-dialog [data-legacy-dialog-body]>form{
-  padding:11px 18px 13px;
+  padding:9px 18px 11px;
 }
 .sd-dialog.modal.date-marks-dialog form .modal-actions{
-  margin:11px -18px -13px!important;
-  padding:11px 18px 13px!important;
+  margin:9px -18px -11px!important;
+  padding:10px 18px 11px!important;
 }
 .date-marks-fields{
   display:grid;
-  gap:8px;
+  gap:6px;
 }
 .date-mark-panel{
-  background:linear-gradient(155deg,rgba(255,255,255,.72) 0%,rgba(244,248,255,.46) 100%);
+  background:rgba(255,255,255,.60);
   border:1px solid rgba(255,255,255,.86);
-  border-radius:15px;
-  padding:9px 13px;
+  border-radius:14px;
+  padding:7px 12px;
   box-shadow:var(--glass-shadow-sm);
   min-width:0;
 }
 .date-mark-panel.is-selectors{
   display:grid;
   grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);
-  gap:10px 14px;
+  gap:8px 12px;
   align-items:start;
-  background:linear-gradient(155deg,rgba(255,255,255,.76) 0%,rgba(238,245,255,.5) 100%);
+  background:rgba(255,255,255,.62);
 }
 .date-mark-panel.is-selectors:has(.date-mark-calendar-field[hidden]){
   grid-template-columns:minmax(0,1fr);
@@ -939,10 +939,10 @@
 .date-mark-conversion{
   margin:10px 0 0;
   padding:8px 12px;
-  border:1px solid rgba(191,219,254,.85);
+  border:1px solid rgba(255,255,255,.86);
   border-radius:11px;
-  background:rgba(239,246,255,.78);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.88);
+  background:rgba(255,255,255,.68);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.92);
   color:#1d4ed8;
   font-size:.79rem;
   font-weight:600;
@@ -958,14 +958,14 @@
 .date-mark-field-error:empty{display:none;min-height:0;margin:0}
 .date-marks-dialog .field input:not([type="checkbox"]):not([type="radio"]),
 .date-marks-dialog .field select{
-  min-height:38px;
-  padding:7px 12px;
+  min-height:36px;
+  padding:6px 11px;
 }
 .date-marks-dialog .field textarea{
-  min-height:44px;
-  padding:7px 12px;
+  min-height:34px;
+  padding:6px 11px;
   resize:vertical;
-  line-height:1.45;
+  line-height:1.4;
 }
 .date-marks-dialog .error-text{
   margin:12px 0 0;

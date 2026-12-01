@@ -1,10 +1,10 @@
 /* Personal workspace: one paper/illustration family, with local page ownership. */
-.workspace-page,.workspace-dialog{--workspace-tone:#175c52;--workspace-soft:rgba(232,245,238,.62);--workspace-ink:#1d2e29;--workspace-muted:#52645d;--workspace-line:rgba(148,163,184,.24);color:var(--workspace-ink);font-family:"Noto Sans SC","Microsoft YaHei",sans-serif}
-.workspace-users{--workspace-tone:#175c52;--workspace-soft:rgba(232,245,238,.62)}
-.workspace-account{--workspace-tone:#175c52;--workspace-soft:rgba(232,245,238,.62)}
-.workspace-settings{--workspace-tone:#175c52;--workspace-soft:rgba(232,245,238,.62)}
-.workspace-stage{--workspace-tone:#2c527a;--workspace-soft:rgba(231,239,252,.62)}
-.workspace-guide{--workspace-tone:#175c52;--workspace-soft:rgba(232,245,238,.62)}
+.workspace-page,.workspace-dialog{--workspace-tone:#175c52;--workspace-soft:rgba(255,255,255,.54);--workspace-ink:#182330;--workspace-muted:#3d4b59;--workspace-line:rgba(255,255,255,.55);color:var(--workspace-ink);font-family:"Noto Sans SC","Microsoft YaHei",sans-serif}
+.workspace-users{--workspace-tone:#175c52;--workspace-soft:rgba(255,255,255,.54)}
+.workspace-account{--workspace-tone:#175c52;--workspace-soft:rgba(255,255,255,.54)}
+.workspace-settings{--workspace-tone:#175c52;--workspace-soft:rgba(255,255,255,.54)}
+.workspace-stage{--workspace-tone:#2c527a;--workspace-soft:rgba(255,255,255,.54)}
+.workspace-guide{--workspace-tone:#175c52;--workspace-soft:rgba(255,255,255,.54)}
 .workspace:has(.workspace-page){width:100%;max-width:var(--content-width);margin-inline:auto;grid-template-columns:minmax(0,1fr)}
 .main:has(.workspace-page){width:100%;max-width:none;margin-inline:auto;padding-inline:var(--content-gutter)}
 .workspace-page{min-width:0;padding-bottom:36px}
@@ -16,12 +16,12 @@
 .workspace-description{max-width:42em;margin:16px 0 0;color:var(--workspace-muted);font-size:.79rem;line-height:1.85;overflow-wrap:anywhere}
 .workspace-hero-action{margin-top:20px}
 .workspace-art{position:relative;isolation:isolate;display:block;width:100%;aspect-ratio:1;pointer-events:none;user-select:none}
-.workspace-art-paper{position:absolute;z-index:-1;inset:15% 7% 8%;border:1px solid color-mix(in srgb,var(--workspace-tone) 16%,transparent);border-radius:45% 55% 38% 62%;background:color-mix(in srgb,var(--workspace-tone) 5%,transparent);transform:rotate(-10deg)}
-.workspace-art:after{content:"";position:absolute;z-index:-1;inset:21% 3% 12%;border:1px solid color-mix(in srgb,var(--workspace-tone) 10%,transparent);border-radius:50%;transform:rotate(12deg)}
+.workspace-art-paper{position:absolute;z-index:-1;inset:15% 7% 8%;border:1px solid rgba(255,255,255,.72);border-radius:45% 55% 38% 62%;background:rgba(255,255,255,.28);transform:rotate(-10deg)}
+.workspace-art:after{content:"";position:absolute;z-index:-1;inset:21% 3% 12%;border:1px solid rgba(255,255,255,.52);border-radius:50%;transform:rotate(12deg)}
 .workspace-art img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 8px 9px color-mix(in srgb,var(--workspace-tone) 9%,transparent))}
 .workspace-hero-art{width:100%;max-width:290px;justify-self:end;margin:-15px 0 -12px}
 .workspace-backup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch}
-.workspace-page .workspace-panel,.workspace-dialog .workspace-panel{min-width:0;margin:0;padding:23px 25px;border:1px solid var(--glass-border);border-radius:22px;background:linear-gradient(142deg,rgba(255,255,255,.80) 0%,color-mix(in srgb,var(--workspace-soft) 72%,rgba(255,255,255,.52)) 100%);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);box-shadow:var(--glass-shadow);color:var(--workspace-ink)}
+.workspace-page .workspace-panel,.workspace-dialog .workspace-panel{min-width:0;margin:0;padding:23px 25px;border:1px solid var(--glass-border);border-radius:22px;background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);box-shadow:var(--glass-shadow);color:var(--workspace-ink)}
 .workspace-page .workspace-panel{display:flex;flex-direction:column;gap:0}
 .workspace-page .workspace-return{height:auto;min-height:32px;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--workspace-tone);font-size:.72rem;text-align:left}
 .workspace-page .workspace-return:hover{background:transparent;text-decoration:underline;text-underline-offset:5px}
@@ -76,7 +76,7 @@
 .workspace-empty p{margin:9px 0 0;color:var(--workspace-muted);font-size:.84rem;line-height:1.85;overflow-wrap:anywhere}
 .workspace-empty-art{width:176px;flex:0 0 176px;--workspace-tone:#15584e}
 .workspace-page .table{font-size:.73rem;table-layout:auto}
-.workspace-page .table th{padding:12px 14px;border-bottom:1px solid rgba(148,163,184,.25);color:#465b55;background:rgba(241,246,249,.64);font-size:.65rem;font-weight:700}
+.workspace-page .table th{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.55);color:#3a4856;background:rgba(255,255,255,.46);font-size:.65rem;font-weight:700}
 .workspace-page .table td{padding:14px;border-bottom:1px solid rgba(148,163,184,.18);line-height:1.75;overflow-wrap:anywhere}
 .workspace-page .table tbody tr:last-child td{border-bottom:0}
 .workspace-page .workspace-empty-cell{padding:24px 14px;color:var(--workspace-muted);font-size:.72rem;white-space:normal}
@@ -144,7 +144,7 @@
 }
 
 /* The same family remains inside the existing Radix Dialog, not a new route. */
-.sd-dialog.modal.workspace-dialog{width:min(800px,calc(100vw - 32px));padding:25px 28px;border:1px solid var(--glass-border);border-radius:26px;background:linear-gradient(152deg,rgba(255,255,255,.84) 0%,color-mix(in srgb,var(--workspace-soft) 68%,rgba(255,255,255,.54)) 100%);backdrop-filter:var(--glass-blur-heavy);-webkit-backdrop-filter:var(--glass-blur-heavy);box-shadow:var(--glass-shadow-modal)}
+.sd-dialog.modal.workspace-dialog{width:min(800px,calc(100vw - 32px));padding:25px 28px;border:1px solid var(--glass-border);border-radius:26px;background:rgba(255,255,255,.68);backdrop-filter:var(--glass-blur-heavy);-webkit-backdrop-filter:var(--glass-blur-heavy);box-shadow:var(--glass-shadow-modal)}
 .sd-dialog.modal.wide.workspace-dialog{width:min(900px,calc(100vw - 32px))}
 .workspace-dialog-head{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items:center;gap:24px;min-height:160px;margin:0 0 19px;padding:0 32px 17px 0;border-bottom:1px solid var(--workspace-line)}
 .workspace-dialog-head .workspace-kicker{margin:0 0 10px;font-size:.58rem}
@@ -161,7 +161,7 @@
 .workspace-dialog .field label{font-size:.71rem;color:#465b43;line-height:1.6}
 .workspace-dialog .field input,.workspace-dialog .field select{border:1px solid rgba(196,211,226,.78);border-radius:12px;background:var(--glass-well);box-shadow:var(--glass-shadow-well);padding:10px 12px;font-size:.76rem;min-height:42px}
 .workspace-dialog .field input:focus,.workspace-dialog .field select:focus{border-color:var(--workspace-tone);box-shadow:0 0 0 3px color-mix(in srgb,var(--workspace-tone) 16%,transparent)}
-.workspace-dialog .workspace-signout-panel{background:linear-gradient(150deg,rgba(255,248,242,.78),rgba(254,235,220,.58));border-color:rgba(253,186,116,.65)}
+.workspace-dialog .workspace-signout-panel{background:rgba(255,255,255,.52);border-color:rgba(255,255,255,.82)}
 .workspace-signout-panel .workspace-kicker{color:#94603b}
 .workspace-signout-panel .btn{margin-top:18px}
 .workspace-dialog .workspace-settings-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;border:0}
@@ -191,14 +191,14 @@
 .workspace-stage .stage-settings-section{margin:0 0 18px;padding:21px;border:1px solid var(--glass-border);border-radius:22px;background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);box-shadow:var(--glass-shadow)}
 .workspace-stage .settings-section-title h3{font:900 1.2rem/1.5 "SimSun","宋体","Noto Serif SC",serif;color:#2b3d35}
 .workspace-stage .settings-section-title p{color:#5d6c60;font-size:.68rem;line-height:1.8}
-.workspace-stage .settings-section-title>span{background:rgba(237,241,248,.78);border-color:rgba(255,255,255,.84);color:#345585}
+.workspace-stage .settings-section-title>span{background:rgba(255,255,255,.68);border-color:rgba(255,255,255,.86);color:#345585}
 .workspace-stage .subsection h3{font-size:.9rem;color:#41584a}
-.workspace-stage .template-panel{border:1px solid var(--glass-border);background:rgba(255,255,255,.68);box-shadow:var(--glass-shadow-sm)}
-.workspace-stage .template-panel summary{min-height:62px;background:rgba(244,248,252,.55)}
-.workspace-stage .template-panel-body{padding:16px;background:rgba(255,255,255,.64)}
+.workspace-stage .template-panel{border:1px solid var(--glass-border);background:rgba(255,255,255,.52);box-shadow:var(--glass-shadow-sm)}
+.workspace-stage .template-panel summary{min-height:62px;background:rgba(255,255,255,.42)}
+.workspace-stage .template-panel-body{padding:16px;background:rgba(255,255,255,.46)}
 .workspace-guide .guide-content{padding:23px}
 .workspace-guide .guide-flow{margin:0 0 20px;gap:7px}
-.workspace-guide .guide-step{padding:12px 7px;border:1px solid var(--glass-border);border-radius:13px;background:rgba(255,255,255,.68);box-shadow:var(--glass-shadow-sm)}
+.workspace-guide .guide-step{padding:12px 7px;border:1px solid var(--glass-border);border-radius:13px;background:rgba(255,255,255,.56);box-shadow:var(--glass-shadow-sm)}
 .workspace-guide .guide-step b{color:#49694d;font-size:1rem}
 .workspace-guide .guide-step span{color:#52664e;font-size:.66rem}
 .workspace-guide .prose h3{margin:22px 0 8px;font:900 1.08rem/1.55 "SimSun","宋体","Noto Serif SC",serif;color:#2e4236}
@@ -321,8 +321,8 @@ body.reduce-motion .workspace-page *,body.reduce-motion .workspace-dialog *{anim
 
 /* Operation dialogs keep their existing forms, confirmations and handlers. */
 .sd-dialog.modal:has(form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect-form,#site-restore-form,#target-form,#delete-user-form,#user-form)){
-  --workspace-tone:#175c52;--workspace-soft:rgba(232,245,238,.66);--workspace-ink:#1d2e29;--workspace-muted:#52645d;--workspace-line:rgba(148,163,184,.24);
-  padding:25px 28px;border:1px solid var(--glass-border);border-radius:26px;background:linear-gradient(150deg,rgba(255,255,255,.84) 0%,color-mix(in srgb,var(--workspace-soft) 65%,rgba(255,255,255,.55)) 100%);backdrop-filter:var(--glass-blur-heavy);-webkit-backdrop-filter:var(--glass-blur-heavy);color:var(--workspace-ink);font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;box-shadow:var(--glass-shadow-modal);
+  --workspace-tone:#175c52;--workspace-soft:rgba(255,255,255,.66);--workspace-ink:#1d2e29;--workspace-muted:#52645d;--workspace-line:rgba(255,255,255,.55);
+  padding:25px 28px;border:1px solid var(--glass-border);border-radius:26px;background:rgba(255,255,255,.68);backdrop-filter:var(--glass-blur-heavy);-webkit-backdrop-filter:var(--glass-blur-heavy);color:var(--workspace-ink);font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;box-shadow:var(--glass-shadow-modal);
 }
 .sd-dialog.modal:has(form:is(#delete-user-form,#user-form)){--workspace-tone:#175c52;--workspace-soft:rgba(232,245,238,.66)}
 .sd-dialog.modal:has(form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect-form,#site-restore-form,#target-form,#delete-user-form,#user-form)) .modal-head{gap:18px;margin-bottom:21px;padding-bottom:18px;border-bottom:1px solid var(--workspace-line)}
@@ -452,16 +452,16 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 }
 
 .modal-backdrop{
-  background:radial-gradient(60% 60% at 50% 35%,rgba(28,44,82,.36) 0%,rgba(10,18,38,.52) 100%)!important;
-  backdrop-filter:blur(18px) saturate(1.45);
-  -webkit-backdrop-filter:blur(18px) saturate(1.45);
+  background:rgba(15,23,42,.38)!important;
+  backdrop-filter:blur(18px) saturate(1.35);
+  -webkit-backdrop-filter:blur(18px) saturate(1.35);
 }
 
 .sd-dialog.modal{
   --modal-head-bg:linear-gradient(128deg,rgba(28,35,69,.92) 0%,rgba(49,61,124,.90) 56%,rgba(69,89,214,.88) 100%);
-  --modal-surface:#eef3fc;
+  --modal-surface:rgba(255,255,255,.68);
   --modal-accent:#3649cf;
-  --modal-accent-soft:rgba(238,242,255,.72);
+  --modal-accent-soft:rgba(255,255,255,.72);
   --modal-border:rgba(255,255,255,.82);
   width:min(576px,calc(100vw - 24px));
   max-height:min(92dvh,920px);
@@ -469,7 +469,7 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
   border-radius:26px!important;
   padding:0!important;
   overflow:auto!important;
-  background:linear-gradient(155deg,rgba(255,255,255,.74) 0%,color-mix(in srgb,var(--modal-surface) 56%,rgba(255,255,255,.40)) 100%)!important;
+  background:rgba(255,255,255,.68)!important;
   backdrop-filter:var(--glass-blur-heavy)!important;
   -webkit-backdrop-filter:var(--glass-blur-heavy)!important;
   box-shadow:var(--glass-shadow-modal)!important;
@@ -691,7 +691,7 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
   gap:4px;
   border:1px solid rgba(255,255,255,.76);
   border-radius:13px;
-  background:rgba(218,229,245,.52);
+  background:rgba(255,255,255,.40);
   box-shadow:inset 0 2px 5px rgba(15,23,42,.06);
 }
 .sd-dialog.modal .sd-choice .sd-choice-item[data-slot="radio-group-item"]{
@@ -747,7 +747,7 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
   transition:border-color .16s,box-shadow .16s,background .16s;
 }
 .sd-dialog.modal input:read-only{
-  background:rgba(232,240,248,.66);
+  background:rgba(255,255,255,.46);
   color:#475569;
 }
 .sd-dialog.modal input:focus,
