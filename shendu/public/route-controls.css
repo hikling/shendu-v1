@@ -94,19 +94,19 @@ body:has(.history-page, .actions-page, #finance-workspace, #date-marks-workspace
 .actions-page :is(.action-record-open, .action-reading h4) { color: var(--route-accent); }
 .history-page .history-filters,
 .actions-page .actions-pending-surface {
-  border-color: var(--route-line);
-  background: color-mix(in srgb, var(--route-soft) 35%, var(--glass-bg));
+  border-color: rgba(255,255,255,.88);
+  background: linear-gradient(142deg, color-mix(in srgb, var(--route-soft) 32%, rgba(255,255,255,.68)), color-mix(in srgb, var(--route-soft) 22%, rgba(255,255,255,.38)));
 }
 .history-page .history-search,
 .history-page .history-filter-select .sd-select > [data-slot="select-trigger"] {
-  border-color: var(--route-line);
+  border-color: rgba(255,255,255,.86);
   color: var(--route-ink);
 }
 .history-page .history-filter-select .sd-select > [data-slot="select-trigger"]:is(:hover, [data-state="open"]):not(:disabled),
 .history-page .history-search:focus { border-color: var(--route-accent); }
 .history-page .history-search::placeholder { color: var(--route-muted); }
 .history-page .history-record:hover,
-.actions-page .action-archive-card:is(:hover, :focus-within) { border-color: var(--route-line); }
+.actions-page .action-archive-card:is(:hover, :focus-within) { border-color: rgba(255,255,255,.96); }
 .actions-page .action-verify-button:disabled {
   background: var(--route-soft);
   color: var(--route-muted);
@@ -145,7 +145,8 @@ body:has(.history-page, .actions-page, #finance-workspace, #date-marks-workspace
 body:has(.actions-page) .sd-dialog.modal.verification-dialog,
 body:has(#date-marks-workspace) .sd-dialog.modal.date-marks-dialog:not(:has(#date-mark-delete-form)),
 body:has(#finance-workspace) .sd-dialog.modal:is(.finance-dialog, .finance-image-dialog) {
-  --modal-head-bg: var(--route-gradient);
+  --modal-head-bg: linear-gradient(140deg, color-mix(in srgb, var(--route-soft) 72%, rgba(255,255,255,.64)) 0%, rgba(255,255,255,.52) 100%);
+  --modal-btn-bg: var(--route-gradient);
   --modal-accent: var(--route-accent);
   --modal-accent-soft: var(--route-soft);
   --modal-surface: var(--route-paper);

@@ -4,7 +4,6 @@ export const DATE_MARK_AVATAR_GROUPS=Object.freeze({
   anniversary:Object.freeze({
     'anniversary-01':'双戒','anniversary-02':'相片','anniversary-03':'情书','anniversary-04':'家门',
     'anniversary-05':'花束','anniversary-06':'野餐篮','anniversary-07':'双杯','anniversary-08':'牵手',
-    'anniversary-09':'红线','anniversary-10':'相机','anniversary-11':'纪念树','anniversary-12':'烛光晚餐',
   }),
   birthday:Object.freeze({
     'avatar-01':'红发箍女孩','avatar-02':'圆眼镜青年',
@@ -15,7 +14,6 @@ export const DATE_MARK_AVATAR_GROUPS=Object.freeze({
   countdown:Object.freeze({
     'countdown-01':'沙漏','countdown-02':'行李箱','countdown-03':'飞机','countdown-04':'毕业帽',
     'countdown-05':'山顶旗','countdown-06':'比赛终点','countdown-07':'火箭','countdown-08':'演出票',
-    'countdown-09':'打开的书','countdown-10':'闹钟','countdown-11':'海边假期','countdown-12':'钥匙',
   }),
 });
 export const DATE_MARK_AVATARS=Object.freeze(Object.assign({},...Object.values(DATE_MARK_AVATAR_GROUPS)));

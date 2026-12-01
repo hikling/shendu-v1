@@ -448,7 +448,7 @@ test('新日期按类型建议插画，浏览分类不修改记录，跨类选�
   const savedValue = () => new f.document.defaultView.FormData(f.$('#date-mark-form')).get('avatar');
   assert.equal(activeGroup(), 'countdown');
   assert.equal(savedValue(), 'countdown-01');
-  assert.equal(f.document.querySelectorAll('[name="avatarChoice"]').length, 12);
+  assert.equal(f.document.querySelectorAll('[name="avatarChoice"]').length, 8);
   pickGroup('birthday');
   assert.equal(f.document.querySelectorAll('[name="avatarChoice"]').length, 8);
   assert.equal(f.$('[name="avatarChoice"]:checked'), null);
@@ -458,23 +458,23 @@ test('新日期按类型建议插画，浏览分类不修改记录，跨类选�
   assert.equal(activeGroup(), 'anniversary');
   assert.equal(savedValue(), 'anniversary-01');
   assert.equal(f.$('[name="avatarChoice"]:checked').value, 'anniversary-01');
-  f.click('[value="anniversary-10"]');
+  f.click('[value="anniversary-05"]');
   f.change('#date-mark-kind','countdown');
   assert.equal(activeGroup(), 'countdown');
-  assert.equal(savedValue(), 'anniversary-10');
-  assert.match(f.$('[data-avatar-current]').textContent, /相机/);
-  f.$('#date-mark-title').value = '摄影展';
+  assert.equal(savedValue(), 'anniversary-05');
+  assert.match(f.$('[data-avatar-current]').textContent, /花束/);
+  f.$('#date-mark-title').value = '花艺展';
   f.submit('#date-mark-form');
   await settle();
-  assert.equal(f.calls.at(-1).body.entries[0].avatar, 'anniversary-10');
-  assert.equal(f.$('.is-countdown .date-mark-stamp img').alt, '相机');
+  assert.equal(f.calls.at(-1).body.entries[0].avatar, 'anniversary-05');
+  assert.equal(f.$('.is-countdown .date-mark-stamp img').alt, '花束');
   f.click('.is-countdown [data-date-action="edit"]');
   assert.equal(activeGroup(), 'anniversary');
-  assert.equal(f.$('[name="avatarChoice"]:checked').value, 'anniversary-10');
+  assert.equal(f.$('[name="avatarChoice"]:checked').value, 'anniversary-05');
   pickGroup('countdown');
   assert.equal(f.controller.hasUnsavedDateForm(), false);
   f.change('#date-mark-kind','birthday');
-  assert.equal(savedValue(), 'anniversary-10');
+  assert.equal(savedValue(), 'anniversary-05');
 });
 
 test('新建日期点选默认插画后，切换日期类型保留该选择', async t => {

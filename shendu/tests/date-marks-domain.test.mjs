@@ -5,7 +5,7 @@ import {dateMarksToday,dateMarkDetails,sortDateMarks,upcomingDateMarks,dateMarks
 import {dateMarkLunar} from '../ui/lunar-calendar.js';
 
 test('allowed illustrations have local assets, saved choices win, and defaults are stable within each occasion',()=>{
-  for(const [prefix,count] of [['avatar',8],['anniversary',12],['countdown',12]]){
+  for(const [prefix,count] of [['avatar',8],['anniversary',8],['countdown',8]]){
     for(let number=1;number<=count;number++){
       const avatar=prefix+'-'+String(number).padStart(2,'0');
       assert.equal(isDateMarkAvatar(avatar),true);

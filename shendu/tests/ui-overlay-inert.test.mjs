@@ -74,10 +74,13 @@ test('opening reminder can close while reading; retry and lunar dates belong to 
     {kind:'birthday',calendar:'lunar',title:'<生日>',date:'2025-01-29'},
     {kind:'countdown',title:'明天出发',date:'2026-02-18'},
     {kind:'countdown',title:'昨日',date:'2026-02-16'},
+    {kind:'countdown',title:'第十五天',date:'2026-03-04'},
+    {kind:'countdown',title:'第十六天',date:'2026-03-05'},
   ]});
   await settle();
-  assert.deepEqual($$('.opening-dates strong').map(n=>n.textContent),['<生日>','明天出发']);
+  assert.deepEqual($$('.opening-dates strong').map(n=>n.textContent),['<生日>','明天出发','第十五天']);
   assert.match($('.opening-dates').textContent,/农历生日.*今天/s);
+  assert.doesNotMatch($('.opening-dates').textContent,/第十六天/);
   $('[data-reminder-dates]').click();
   assert.deepEqual(visited,['dates']);
   assert.equal(app.inert,false);

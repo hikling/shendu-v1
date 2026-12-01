@@ -1,4 +1,4 @@
-import {formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.0.0-date-calendar1';
+import {formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.0.0-glass6';
 
 const kindLabels = {birthday: '生日', anniversary: '纪念日', countdown: '倒计时'};
 
@@ -98,12 +98,11 @@ export function showOpeningReminder({day, accountId, records, earliestVerificati
     try {
       const {entries} = await request('/api/date-marks', {}, current);
       if (!current()) return;
-      const upcoming = upcomingDateMarks(entries, day, lunarDates);
-      const soon = upcoming.filter(item => item.days === 0).concat(upcoming.filter(item => item.days > 0).slice(0, 5));
+      const soon = upcomingDateMarks(entries, day, lunarDates).filter(item => item.days <= 15);
       render(list, soon.length ? `<ul class="opening-list opening-dates">${soon.map(({entry, date, days}) =>
         `<li class="kind-${esc(entry.kind)}${days === 0 ? ' is-today-row' : ''}"><time datetime="${esc(date)}" class="opening-mini-stamp"><span aria-hidden="true"><em>${Number(date.slice(5, 7))}月</em><b>${date.slice(8)}</b></span><span class="sr-only">${esc(formatMarkDate(date))}</span></time>
           <div class="opening-date-main"><strong>${esc(entry.title)}</strong><small>${entry.calendar === 'lunar' ? '农历' : ''}${kindLabels[entry.kind]}${date.slice(0, 4) === day.slice(0, 4) ? '' : ' · ' + esc(date.slice(0, 4)) + '年'}</small></div>
-          <span class="opening-distance${days === 0 ? ' is-today' : ''}">${days === 0 ? '今天' : '还有 <b>' + days + '</b> 天'}</span></li>`).join('')}</ul>` : '<p class="opening-muted">暂无即将到来的生日、纪念日或倒计时。</p>');
+          <span class="opening-distance${days === 0 ? ' is-today' : ''}">${days === 0 ? '今天' : '还有 <b>' + days + '</b> 天'}</span></li>`).join('')}</ul>` : '<p class="opening-muted">近 15 天内暂无生日、纪念日或倒计时。</p>');
     } catch {
       if (current()) render(list, '<p class="opening-muted">暂时无法读取日期。</p><button type="button" class="btn btn-ghost" data-reminder-retry>重新读取</button>');
     }

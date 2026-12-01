@@ -167,7 +167,7 @@
   margin-bottom:52px;
   border:1px solid var(--glass-border);
   border-radius:24px;
-  background:var(--glass-bg);
+  background:var(--glass-sheen);
   backdrop-filter:var(--glass-blur);
   -webkit-backdrop-filter:var(--glass-blur);
   box-shadow:var(--glass-shadow);
@@ -390,10 +390,11 @@
 .date-section-head {justify-content:space-between;margin-bottom:14px}
 .date-section-title-row::before {
   content:"";
-  width:5px;
-  height:1.2rem;
-  border-radius:5px;
-  background:linear-gradient(var(--mark-start),var(--mark-end));
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:linear-gradient(135deg,var(--mark-start),var(--mark-end));
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--mark-start) 14%,transparent);
 }
 .date-section-title-row h2 {
   margin:0;
@@ -408,8 +409,8 @@
   min-height:36px;
   padding:6px 13px;
   border:1px solid var(--glass-border);
-  border-radius:12px;
-  background:var(--glass-bg);
+  border-radius:999px;
+  background:var(--glass-sheen);
   backdrop-filter:var(--glass-blur-soft);
   -webkit-backdrop-filter:var(--glass-blur-soft);
   box-shadow:var(--glass-shadow-sm);
@@ -449,7 +450,7 @@
   overflow:hidden;
   border:1px solid var(--glass-border);
   border-radius:22px;
-  background:var(--glass-bg);
+  background:var(--glass-sheen);
   backdrop-filter:var(--glass-blur);
   -webkit-backdrop-filter:var(--glass-blur);
   box-shadow:var(--glass-shadow);
@@ -521,32 +522,14 @@
   gap:10px;
   min-height:90px;
   padding:12px 14px 10px 98px;
-  background:linear-gradient(118deg,color-mix(in srgb,var(--c-a) 90%,transparent) 0%,color-mix(in srgb,var(--c-b) 88%,transparent) 54%,color-mix(in srgb,var(--c-c) 86%,transparent) 100%);
-  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.46),inset 0 -1px 0 rgba(255,255,255,.22);
-  color:#fff;
+  border-bottom:1px solid rgba(255,255,255,.78);
+  background:linear-gradient(128deg,color-mix(in srgb,var(--c-tint-deep) 68%,rgba(255,255,255,.58)) 0%,color-mix(in srgb,var(--c-tint) 60%,rgba(255,255,255,.46)) 100%);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.94),inset 0 -1px 0 rgba(255,255,255,.4);
+  color:var(--c-ink);
 }
 .date-mark-cover::before,
 .date-mark-cover::after {
-  content:"";
-  position:absolute;
-  z-index:-1;
-  border-radius:50%;
-  pointer-events:none;
-}
-.date-mark-cover::before {
-  width:210px;
-  height:210px;
-  top:-92px;
-  right:-44px;
-  border:1.5px solid rgba(255,255,255,.18);
-  background:radial-gradient(circle,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 68%);
-}
-.date-mark-cover::after {
-  width:136px;
-  height:136px;
-  top:-50px;
-  right:-12px;
-  border:1.5px solid rgba(255,255,255,.22);
+  content:none;
 }
 .date-marks-pill-spacer{}
 .date-mark-cover-bar {
@@ -561,16 +544,16 @@
   align-items:center;
   gap:6px;
   padding:3px 10px;
-  border:1px solid rgba(255,255,255,.86);
+  border:1px solid color-mix(in srgb,var(--c-b) 18%,rgba(255,255,255,.94));
   border-radius:999px;
-  background:rgba(255,255,255,.82);
+  background:rgba(255,255,255,.88);
   backdrop-filter:blur(10px);
   -webkit-backdrop-filter:blur(10px);
   color:var(--c-ink);
   font-size:.73rem;
   font-weight:700;
   line-height:1.35;
-  box-shadow:inset 0 1px 0 #fff,0 4px 10px rgba(15,23,42,.14);
+  box-shadow:inset 0 1px 0 #fff,0 3px 10px -4px rgba(15,23,42,.12);
 }
 .date-mark-pill i {
   width:7px;
@@ -581,10 +564,10 @@
 .date-mark-card.is-today .date-mark-pill i {background:#10b981}
 .date-mark-cover h3 {
   margin:0;
-  color:#fff;
-  font:700 1.08rem/1.32 "Noto Sans SC","Microsoft YaHei",sans-serif;
+  color:var(--c-ink);
+  font:750 1.08rem/1.32 "Noto Sans SC","Microsoft YaHei",sans-serif;
   letter-spacing:.01em;
-  text-shadow:0 1px 2px rgba(15,23,42,.16);
+  text-shadow:none;
   overflow-wrap:anywhere;
 }
 
@@ -712,12 +695,11 @@
 
 .date-mark-note {
   margin:11px 0 0;
-  padding:8px 11px;
-  border:1px solid rgba(255,255,255,.78);
-  border-radius:11px;
-  background:rgba(255,255,255,.58);
-  border-inline-start:2.5px solid var(--c-b);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.85);
+  padding:9px 12px;
+  border:1px solid rgba(255,255,255,.88);
+  border-radius:12px;
+  background:var(--glass-sheen);
+  box-shadow:inset 0 1px 0 #fff,0 2px 8px -4px rgba(15,23,42,.06);
   font-size:.8rem;
   color:#475569;
   line-height:1.58;
@@ -815,10 +797,10 @@
   gap:6px;
 }
 .date-mark-panel{
-  background:rgba(255,255,255,.60);
-  border:1px solid rgba(255,255,255,.86);
-  border-radius:14px;
-  padding:7px 12px;
+  background:var(--glass-sheen);
+  border:1px solid rgba(255,255,255,.90);
+  border-radius:15px;
+  padding:9px 13px;
   box-shadow:var(--glass-shadow-sm);
   min-width:0;
 }
@@ -839,49 +821,83 @@
   align-items:start;
 }
 .date-marks-fields .field{margin:0;min-width:0}
-.date-mark-avatars{margin:0}
-.date-mark-avatars legend{
-  padding:0 4px;
-  font-size:.79rem;
+.date-mark-avatars{
+  margin:0;
+  padding:12px 14px 14px;
+}
+.date-mark-avatar-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px 12px;
+  margin-bottom:8px;
+}
+.date-mark-avatar-title{
+  font-size:.82rem;
   font-weight:700;
   color:var(--route-ink,#334155);
+}
+.date-mark-avatar-head [data-avatar-current]{
+  display:inline-flex;
+  align-items:center;
+  padding:3px 10px;
+  border:1px solid rgba(255,255,255,.86);
+  border-radius:999px;
+  background:rgba(255,255,255,.58);
+  color:var(--route-muted,#475569);
+  font-size:.73rem;
+  font-weight:600;
 }
 .date-mark-avatar-toolbar{
   display:flex;
   align-items:center;
   justify-content:space-between;
   flex-wrap:wrap;
-  gap:4px 12px;
-  margin:2px 0 8px;
+  gap:6px 12px;
+  margin:0 0 11px;
 }
-.date-mark-avatar-groups{display:flex;gap:4px;flex-wrap:wrap}
+.date-mark-avatar-groups{
+  display:inline-flex;
+  gap:4px;
+  flex-wrap:wrap;
+  padding:3px;
+  border:1px solid rgba(255,255,255,.82);
+  border-radius:12px;
+  background:rgba(255,255,255,.46);
+  box-shadow:var(--glass-shadow-well);
+}
 .date-mark-avatar-groups button{
-  min-height:32px;
+  min-height:30px;
   border:1px solid transparent;
-  border-radius:8px;
-  padding:4px 9px;
+  border-radius:9px;
+  padding:4px 11px;
   background:transparent;
   color:var(--route-muted,#475569);
   font:inherit;
-  font-size:.78rem;
+  font-size:.77rem;
+  font-weight:600;
+  line-height:1.2;
   cursor:pointer;
+  transition:background .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease;
 }
-.date-mark-avatar-groups button:hover,
-.date-mark-avatar-groups button[aria-pressed="true"]{
-  background:var(--route-soft,var(--modal-accent-soft));
+.date-mark-avatar-groups button:hover{
+  background:rgba(255,255,255,.72);
   color:var(--route-deep,var(--modal-accent));
 }
-.date-mark-avatar-groups button[aria-pressed="true"]{border-color:currentColor;font-weight:700}
+.date-mark-avatar-groups button[aria-pressed="true"]{
+  background:rgba(255,255,255,.90);
+  border-color:color-mix(in srgb,var(--route-accent,var(--modal-accent)) 28%,rgba(255,255,255,.9));
+  color:var(--route-deep,var(--modal-accent));
+  font-weight:700;
+  box-shadow:0 3px 10px -4px rgba(15,23,42,.14),inset 0 1px 0 #fff;
+}
 .date-mark-avatar-groups button:focus-visible{outline:2px solid var(--route-deep,var(--modal-accent));outline-offset:2px}
-.date-mark-avatar-toolbar [data-avatar-current]{color:var(--route-muted,#475569);font-size:.76rem}
 .date-mark-avatar-options{
   display:grid;
-  grid-template-columns:repeat(6,minmax(0,1fr));
-  gap:6px;
+  grid-template-columns:repeat(8,minmax(0,1fr));
+  gap:8px;
   justify-items:center;
-}
-@media(min-width:541px){
-  .date-mark-avatars:has([data-avatar-group="birthday"][aria-pressed="true"]) .date-mark-avatar-options{grid-template-columns:repeat(8,minmax(0,1fr))}
+  padding:2px 0;
 }
 .date-mark-avatar-option{
   display:block;
@@ -1007,12 +1023,11 @@
 .date-marks-dialog .error-text:empty{display:none}
 .date-marks-delete-latest{
   margin:0 0 12px;
-  padding:12px 14px;
-  border:1px solid rgba(254,205,211,.85);
-  border-left:4px solid #e11d48;
-  border-radius:13px;
-  background:rgba(255,255,255,.76);
-  box-shadow:var(--glass-shadow-sm);
+  padding:13px 15px;
+  border:1px solid rgba(253,164,175,.68);
+  border-radius:15px;
+  background:linear-gradient(142deg,rgba(255,245,246,.82),rgba(254,226,226,.54));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.94),var(--glass-shadow-sm);
   color:#881337;
   font-size:.84rem;
   line-height:1.65;

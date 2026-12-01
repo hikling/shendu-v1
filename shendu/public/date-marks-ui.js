@@ -1,4 +1,4 @@
-import {DATE_MARK_AVATAR_GROUPS, DATE_MARK_AVATARS, dateMarkAvatar, dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.0.0-date-art1';
+import {DATE_MARK_AVATAR_GROUPS, DATE_MARK_AVATARS, dateMarkAvatar, dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.0.0-glass6';
 
 const API = '/api/date-marks';
 const UPCOMING_PREVIEW_LIMIT = 5;
@@ -403,17 +403,19 @@ export function mountDateMarksPage(container, {request, render, openModal, close
               <input id="date-mark-relation" name="relation" maxlength="20" value="${esc(draft.relation || '')}" placeholder="例如 父亲、伴侣、挚友">
             </div>
           </div>
-          <fieldset class="date-mark-panel date-mark-avatars">
-            <legend>日期插画</legend>
+          <div class="date-mark-panel date-mark-avatars" role="group" aria-labelledby="date-mark-avatars-label">
             <input type="hidden" name="avatar">
+            <div class="date-mark-avatar-head">
+              <span class="date-mark-avatar-title" id="date-mark-avatars-label">日期插画</span>
+              <span data-avatar-current></span>
+            </div>
             <div class="date-mark-avatar-toolbar">
               <div class="date-mark-avatar-groups" role="group" aria-label="插画分类">
                 ${Object.keys(DATE_MARK_AVATAR_GROUPS).map(kind => `<button type="button" data-avatar-group="${kind}" aria-controls="date-mark-avatar-options">${KINDS[kind].label}</button>`).join('')}
               </div>
-              <span data-avatar-current></span>
             </div>
             <div class="date-mark-avatar-options" id="date-mark-avatar-options"></div>
-          </fieldset>
+          </div>
           <div class="date-mark-panel is-schedule">
             <div class="field date-mark-date-field" data-date-solar>
               <label for="date-mark-date" data-date-field-label>${initialKind.dateLabel}</label>

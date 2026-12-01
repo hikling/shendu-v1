@@ -60,13 +60,12 @@
 .history-page .history-filter-select .sd-select>[data-slot="select-trigger"]{padding:0 12px}
 .history-page .history-filter-select:has(.sd-select) .select-chevron{display:none!important}
 .history-page .history-record-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:20px}
-.history-page .history-record{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;width:100%;height:auto;min-height:0;padding:18px 22px 14px;text-align:left;white-space:normal;border:1px solid var(--glass-border);border-radius:22px;background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);box-shadow:var(--glass-shadow);overflow:visible;transition:transform .2s,box-shadow .2s,border-color .2s}
-.history-page .history-record:before{top:21px;height:21px;width:3px}
+.history-page .history-record{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;width:100%;height:auto;min-height:0;padding:18px 22px 14px;text-align:left;white-space:normal;border:1px solid var(--glass-border);border-radius:22px;background:var(--glass-sheen);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);box-shadow:var(--glass-shadow);overflow:visible;transition:transform .2s,box-shadow .2s,border-color .2s}
 .history-page .history-record:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.94);box-shadow:var(--glass-shadow-hover)}
 .history-page .history-record:focus-visible{outline:3px solid var(--history-tone);outline-offset:4px}
 .history-page .history-record-top{display:flex;align-items:center;justify-content:space-between;width:100%;min-width:0;gap:12px}
-.history-page .history-category{gap:8px;font-size:.7rem;line-height:1.5;min-width:0}
-.history-page .history-category>span{width:25px;height:25px;flex:0 0 25px;border-radius:7px}
+.history-page .history-category{gap:7px;font-size:.7rem;line-height:1.4;min-width:0}
+.history-page .history-category>span{width:22px;height:22px;flex:0 0 22px;border-radius:999px}
 .history-page .history-record-arrow{width:20px;height:20px;flex:0 0 20px;border:0;background:transparent;color:var(--history-tone);font-size:1rem}
 .history-page .history-record:hover .history-record-arrow{background:transparent;transform:translate(2px,-2px)}
 .history-page .history-record-body{display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items:start;gap:16px;width:100%;min-width:0;min-height:0;padding:10px 0 8px}
