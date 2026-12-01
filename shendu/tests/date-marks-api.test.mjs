@@ -111,17 +111,19 @@ test('日期记录隔离、加密，并拒绝同一版本的并发改写',async(
   }finally{db.close()}
 });
 
-test('生日和纪念日保留各自历法，旧日期继续使用原有字段',async()=>{
-  const saved=await put([mark,lunarAnniversary,lunarBirthday,solarBirthday,{...countdown,calendar:'solar'}]);
-  assert.deepEqual(saved.entries,[mark,lunarAnniversary,lunarBirthday,solarBirthday,countdown]);
+test('生日和纪念日保留各自历法，旧日期继续使用原有字段，关系字段可选且参与验证与备份',async()=>{
+  const withRelation={...solarBirthday,relation:'家人'};
+  const saved=await put([mark,lunarAnniversary,lunarBirthday,{...withRelation,relation:'  家人  '},{...countdown,calendar:'solar',relation:''}]);
+  assert.deepEqual(saved.entries,[mark,lunarAnniversary,lunarBirthday,withRelation,countdown]);
   assert.deepEqual((await dateMarks()).value,saved);
 });
 
-test('日期记录验证日期、类型、历法、长度、编号和条数，提交空数组删除所有条目',async()=>{
+test('日期记录验证日期、类型、历法、关系、长度、编号和条数，提交空数组删除所有条目',async()=>{
   const current=(await dateMarks()).value;
   const invalid=[
     [{...mark,date:'1900-02-29'}],[{...mark,date:'1899-12-31'}],[{...mark,date:'10000-01-01'}],
     [{...mark,kind:'unknown'}],[{...mark,title:' '}],[{...mark,title:'字'.repeat(61)}],
+    [{...mark,relation:'字'.repeat(21)}],[{...mark,relation:123}],[{...mark,relation:['家人']}],
     [{...lunarBirthday,calendar:'gregorian'}],[{...lunarBirthday,calendar:null}],[{...lunarAnniversary,calendar:['lunar']}],
     [{...countdown,calendar:'lunar'}],[{...lunarBirthday,date:'2026-02-30'}],
     [{...mark,note:'字'.repeat(241)}],[{...mark,id:[mark.id]}],[mark,{...mark,id:mark.id.toUpperCase()}],

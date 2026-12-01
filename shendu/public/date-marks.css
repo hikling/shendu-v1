@@ -539,7 +539,9 @@ body:has(.date-marks-page),
   right:-12px;
   border:1.5px solid rgba(255,255,255,.22);
 }
+.date-marks-pill-spacer{}
 .date-mark-cover-bar {
+  min-height:24px;
   display:flex;
   align-items:center;
   justify-content:flex-end;
@@ -586,34 +588,22 @@ body:has(.date-marks-page),
   position:relative;
   z-index:2;
   margin-top:-52px;
-  padding-bottom:2px;
-  display:grid;
-  align-content:center;
-  justify-items:center;
-  gap:2px;
+  padding:0;
   width:70px;
   height:70px;
+  overflow:hidden;
   border:3.5px solid #fff;
   border-radius:50%;
-  background:radial-gradient(circle at 32% 24%,#fff 0%,var(--c-tint) 66%,var(--c-tint-deep) 100%);
-  color:var(--c-ink);
-  box-shadow:0 6px 16px -4px rgba(15,23,42,.22),inset 0 1px 0 rgba(255,255,255,.9);
+  background:var(--c-tint);
+  box-shadow:0 6px 16px -4px rgba(15,23,42,.24);
 }
-.date-mark-stamp::after {
-  content:"";
-  position:absolute;
-  right:-3px;
-  bottom:-3px;
-  width:12px;
-  height:12px;
+.date-mark-stamp img {
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
   border-radius:50%;
-  border:2.5px solid #fff;
-  background:var(--c-dot);
-  box-shadow:0 1px 3px rgba(15,23,42,.2);
 }
-.date-mark-card.is-today .date-mark-stamp::after {background:#10b981}
-.date-mark-stamp span {font-size:.66rem;font-weight:700;line-height:1;opacity:.88}
-.date-mark-stamp b {font:750 1.32rem/1 Georgia,"Noto Serif SC",serif;font-variant-numeric:tabular-nums}
 
 .date-mark-date {
   margin:0;
@@ -784,65 +774,72 @@ body:has(.date-marks-page),
 }
 .date-marks-skeleton{display:block;width:min(360px,100%);height:20px;border-radius:8px}
 
-/* 4. Tactile Date Marks Modals (#date-mark-form & #date-mark-delete-form) */
-.sd-dialog.modal.date-marks-dialog{
-  width:min(580px,calc(100vw - 24px));
+/* 4. Modular Studio Panels Inside Date Marks Modals (#date-mark-form & #date-mark-delete-form) */
+.sd-dialog.modal.date-marks-dialog .modal-head{
+  padding:18px 62px 16px 22px!important;
+}
+.sd-dialog.modal.date-marks-dialog [data-legacy-dialog-body]>form{
+  padding:14px 20px 16px;
+}
+.sd-dialog.modal.date-marks-dialog form .modal-actions{
+  margin:14px -20px -16px!important;
+  padding:12px 20px 14px!important;
 }
 .date-marks-fields{
   display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);
-  gap:14px 16px;
+  gap:10px;
+}
+.date-mark-panel{
+  background:#ffffff;
+  border:1px solid #e1e8f3;
+  border-radius:14px;
+  padding:11px 14px;
+  box-shadow:0 3px 10px -5px rgba(15,23,42,.06);
+  min-width:0;
+}
+.date-mark-panel.is-selectors{
+  display:grid;
+  grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);
+  gap:12px 14px;
+  align-items:start;
+  background:linear-gradient(180deg,#ffffff 0%,#f8fafe 100%);
+}
+.date-mark-panel.is-selectors:has(.date-mark-calendar-field[hidden]){
+  grid-template-columns:minmax(0,1fr);
+}
+.date-mark-panel.is-identity{
+  display:grid;
+  grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);
+  gap:12px 14px;
   align-items:start;
 }
 .date-marks-fields .field{margin:0;min-width:0}
-.date-mark-kind-field{grid-column:1 / -1}
 .date-mark-kind-field [data-ui-choice],
 .date-mark-calendar-field [data-ui-choice]{
-  display:flex;
-  flex-wrap:wrap;
-  gap:8px;
+  width:100%;
 }
 .date-mark-kind-field [data-ui-choice]>[role="radio"],
 .date-mark-calendar-field [data-ui-choice]>[role="radio"]{
-  border-radius:10px!important;
-  flex:1 1 88px;
-  justify-content:center;
-}
-.date-marks-fields:has(.date-mark-calendar-field:not([hidden])):has([data-date-lunar][hidden]) .date-mark-title-field{
-  grid-column:1 / -1;
-  grid-row:2;
-}
-.date-marks-fields:has(.date-mark-calendar-field:not([hidden])):has([data-date-lunar][hidden]) .date-mark-calendar-field{
-  grid-column:1;
-  grid-row:3;
-}
-.date-marks-fields:has(.date-mark-calendar-field:not([hidden])):has([data-date-lunar][hidden]) .date-mark-date-field{
-  grid-column:2;
-  grid-row:3;
-}
-.date-mark-lunar-field,
-.date-mark-note-field{
-  grid-column:1 / -1;
+  flex:1 1 0;
 }
 .date-mark-lunar-field{
   margin:0;
-  padding:14px 16px;
-  border:1px solid #dbe1d5;
-  border-radius:14px;
-  background:#f7f5ee;
+  padding:0;
+  border:0;
+  background:transparent;
 }
 .date-mark-lunar-field legend{
-  padding:0 6px;
-  font-size:.77rem;
+  padding:0;
+  margin-bottom:8px;
+  font-size:.79rem;
   font-weight:700;
-  color:#2b5a4d;
+  color:#2e4ae2;
 }
 .date-mark-lunar-fields{
   display:grid;
   grid-template-columns:1.1fr 1fr 1fr;
   gap:12px;
   align-items:start;
-  margin-top:4px;
 }
 .date-mark-lunar-fields .field{margin:0!important}
 .date-mark-lunar-fields input,
@@ -853,41 +850,49 @@ body:has(.date-marks-page),
 }
 .date-mark-conversion{
   margin:10px 0 0;
-  padding:7px 12px;
-  border-radius:9px;
-  background:#eaf2eb;
-  color:#1c5246;
+  padding:8px 12px;
+  border:1px solid #d5e5fb;
+  border-radius:10px;
+  background:#eff6ff;
+  color:#1d4ed8;
   font-size:.79rem;
-  font-weight:500;
+  font-weight:600;
 }
 .date-mark-conversion:empty{display:none}
 .date-mark-field-error{
   display:block;
   margin-top:5px;
   min-height:1.1em;
-  color:#a83b2d;
+  color:#be123c;
   font-size:.76rem;
 }
 .date-mark-field-error:empty{display:none;min-height:0;margin:0}
+.date-marks-dialog .field input:not([type="checkbox"]):not([type="radio"]),
+.date-marks-dialog .field select{
+  min-height:38px;
+  padding:7px 12px;
+}
 .date-marks-dialog .field textarea{
-  min-height:70px;
+  min-height:52px;
+  padding:8px 12px;
   resize:vertical;
-  line-height:1.55;
+  line-height:1.5;
 }
 .date-marks-dialog .error-text{
   margin:12px 0 0;
   min-height:0;
-  color:#a83b2d;
+  color:#be123c;
   font-size:.82rem;
 }
 .date-marks-dialog .error-text:empty{display:none}
 .date-marks-delete-latest{
   margin:0 0 12px;
-  padding:10px 14px;
-  border:1px solid #ead2c8;
+  padding:12px 14px;
+  border:1px solid #fecdd3;
+  border-left:4px solid #e11d48;
   border-radius:12px;
-  background:#fcf5f2;
-  color:#7d332a;
+  background:#ffffff;
+  color:#881337;
   font-size:.84rem;
   line-height:1.65;
 }
@@ -908,14 +913,14 @@ body:has(.date-marks-page),
   .date-marks-hero-art{display:none}
 }
 @media(max-width:600px){
+  .sd-dialog.modal.date-marks-dialog .modal-head{padding:16px 54px 14px 16px!important}
+  .sd-dialog.modal.date-marks-dialog [data-legacy-dialog-body]>form{padding:12px 14px 14px}
+  .sd-dialog.modal.date-marks-dialog form .modal-actions{margin:12px -14px -14px!important;padding:11px 14px 13px!important}
   .date-mark-cover{min-height:84px;padding:11px 14px 9px 94px}
   .date-mark-subbar{grid-template-columns:64px minmax(0,1fr);gap:0 14px;padding:7px 14px 12px}
   .date-mark-stamp{width:64px;height:64px;margin-top:-48px}
-  .date-mark-stamp b{font-size:1.22rem}
-  .date-marks-fields{grid-template-columns:minmax(0,1fr)}
-  .date-marks-fields .date-mark-title-field,
-  .date-marks-fields .date-mark-calendar-field,
-  .date-marks-fields .date-mark-date-field{grid-column:auto!important;grid-row:auto!important}
+  .date-mark-panel.is-selectors,
+  .date-mark-panel.is-identity{grid-template-columns:minmax(0,1fr)}
   .date-mark-lunar-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
   .date-marks-upcoming{padding:18px 16px 20px}
   .date-marks-upcoming-row{gap:10px;padding:10px 11px}

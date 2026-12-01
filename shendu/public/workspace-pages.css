@@ -444,7 +444,7 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 
 
 /* =====================================================================
- * Unified ShenDu Editorial Modal & Dialog System (All Dialog Variants)
+ * Chromatic Split-Stage Studio Modal System (All Dialog Families)
  * ===================================================================== */
 .sd-dialog.modal [hidden],
 .modal [hidden]{
@@ -452,79 +452,169 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 }
 
 .modal-backdrop{
-  background:rgba(20,32,27,.46)!important;
-  backdrop-filter:blur(6px);
-  -webkit-backdrop-filter:blur(6px);
+  background:rgba(10,18,36,.58)!important;
+  backdrop-filter:blur(10px) saturate(1.22);
+  -webkit-backdrop-filter:blur(10px) saturate(1.22);
 }
 
 .sd-dialog.modal{
-  width:min(556px,calc(100vw - 24px));
+  --modal-head-bg:linear-gradient(128deg,#1c2345 0%,#313d7c 56%,#4559d6 100%);
+  --modal-surface:#f2f5fb;
+  --modal-accent:#3649cf;
+  --modal-accent-soft:#eef2ff;
+  --modal-border:#dce4f0;
+  width:min(576px,calc(100vw - 24px));
   max-height:min(88dvh,920px);
-  border:1px solid #d5dbd0!important;
-  border-radius:20px!important;
-  padding:26px 28px 24px!important;
-  background:
-    radial-gradient(circle at 98% 2%,rgba(23,92,82,.06) 0%,transparent 52%),
-    linear-gradient(180deg,#fffefb 0%,#f7f4ec 100%)!important;
+  border:1px solid rgba(255,255,255,.72)!important;
+  border-radius:24px!important;
+  padding:0!important;
+  overflow:auto!important;
+  background:var(--modal-surface)!important;
   box-shadow:
-    0 26px 68px -8px rgba(18,32,26,.24),
-    0 4px 16px rgba(18,32,26,.08),
-    inset 0 1px 0 rgba(255,255,255,.96)!important;
-  color:#1f332a;
+    0 32px 84px -16px rgba(10,18,38,.42),
+    0 8px 24px -6px rgba(10,18,38,.16)!important;
+  color:#162033;
 }
-.sd-dialog.modal.legacy-dialog{width:min(520px,calc(100vw - 24px))}
-.sd-dialog.modal.verification-dialog{width:min(680px,calc(100vw - 24px))}
+.sd-dialog.modal.legacy-dialog{width:min(548px,calc(100vw - 24px))}
+.sd-dialog.modal.verification-dialog{width:min(688px,calc(100vw - 24px))}
+.sd-dialog.modal.date-marks-dialog{
+  width:min(608px,calc(100vw - 24px));
+  --modal-head-bg:linear-gradient(124deg,#2145d6 0%,#4d39d6 54%,#0ca5d3 100%);
+  --modal-surface:#f1f5fc;
+  --modal-accent:#2e4ae2;
+  --modal-accent-soft:#eef3ff;
+}
+.sd-dialog.modal:is(.finance-detail-dialog,.finance-storage-dialog,.finance-import-dialog,.finance-match-dialog,.finance-image-dialog){
+  --modal-head-bg:linear-gradient(126deg,#0c3a37 0%,#0f665d 56%,#0d9488 100%);
+  --modal-surface:#f0f7f5;
+  --modal-accent:#0f766e;
+  --modal-accent-soft:#ecfdf5;
+}
+.sd-dialog.modal.verification-dialog{
+  --modal-head-bg:linear-gradient(126deg,#122742 0%,#1d4e89 56%,#0284c7 100%);
+  --modal-surface:#f1f6fc;
+  --modal-accent:#0369a1;
+  --modal-accent-soft:#e0f2fe;
+}
+.sd-dialog.modal.legacy-reauth{
+  --modal-head-bg:linear-gradient(128deg,#271d3d 0%,#4d3373 58%,#7c3aed 100%);
+  --modal-surface:#f6f4fb;
+  --modal-accent:#6d28d9;
+  --modal-accent-soft:#f3e8ff;
+}
+.sd-dialog.modal:not(.verification-dialog):has(.btn-red,.btn-danger,#date-mark-delete-form,#apply-restore,#delete-user-form,#delete-draft-confirm,#delete-target-confirm){
+  --modal-head-bg:linear-gradient(126deg,#7f142e 0%,#be1847 56%,#f43f5e 100%);
+  --modal-surface:#fdf4f6;
+  --modal-accent:#be123c;
+  --modal-accent-soft:#fff1f2;
+}
 
-.sd-dialog.modal .modal-head{
-  position:relative;
+.sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]{
   display:flex;
-  align-items:flex-start;
-  justify-content:space-between;
-  gap:16px;
-  padding:0 0 16px;
-  margin:0 0 20px;
-  border-bottom:1px solid #e2dfd3;
+  flex-direction:column;
+  min-height:100%;
+}
+
+/* Edge-to-Edge Chromatic Top Header */
+.sd-dialog.modal .modal-head{
+  position:relative!important;
+  isolation:isolate;
+  overflow:hidden;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:16px!important;
+  padding:22px 26px 20px!important;
+  margin:0!important;
+  border:0!important;
+  background:var(--modal-head-bg)!important;
+  color:#ffffff!important;
 }
 .sd-dialog.modal .modal-head:has(> .modal-close){
-  padding-right:44px;
+  padding-right:64px!important;
+}
+.sd-dialog.modal .modal-head::before,
+.sd-dialog.modal .modal-head::after{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  border-radius:50%;
+  pointer-events:none;
+}
+.sd-dialog.modal .modal-head::before{
+  width:240px;
+  height:240px;
+  top:-110px;
+  right:-44px;
+  border:1.5px solid rgba(255,255,255,.18);
+  background:radial-gradient(circle,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 68%);
+}
+.sd-dialog.modal .modal-head::after{
+  width:146px;
+  height:146px;
+  top:-52px;
+  right:12px;
+  border:1.5px solid rgba(255,255,255,.22);
 }
 .sd-dialog.modal .modal-head>div:first-child{
   flex:1;
   min-width:0;
 }
+.sd-dialog.modal .modal-kicker{
+  display:inline-flex;
+  align-items:center;
+  margin:0 0 6px;
+  padding:2px 9px;
+  border-radius:999px;
+  background:rgba(255,255,255,.18);
+  color:rgba(255,255,255,.94);
+  font:700 .66rem/1.4 "Noto Sans SC","Microsoft YaHei",sans-serif;
+  letter-spacing:.1em;
+}
 .sd-dialog.modal .modal-head h2{
-  margin:0;
-  font:800 1.4rem/1.28 "SimSun","宋体","Noto Serif SC",serif;
-  color:#1c3027;
-  letter-spacing:.02em;
+  margin:0!important;
+  font:800 1.36rem/1.28 "Noto Sans SC","Microsoft YaHei",sans-serif!important;
+  color:#ffffff!important;
+  letter-spacing:.01em;
+  text-shadow:0 1px 2px rgba(10,18,38,.2);
 }
 .sd-dialog.modal .modal-head p{
-  margin:6px 0 0;
-  color:#606f64;
-  font-size:.82rem;
-  line-height:1.65;
+  margin:5px 0 0!important;
+  color:rgba(255,255,255,.86)!important;
+  font-size:.81rem!important;
+  line-height:1.58!important;
+}
+.sd-dialog.modal .verification-category{
+  color:rgba(224,242,254,.92)!important;
+  font-size:.74rem!important;
+  font-weight:700;
+  margin:0 0 5px!important;
+  letter-spacing:.04em;
 }
 
-/* Tactile Frosted Top-Right Close Button */
+/* Frosted Glass Top-Right Close Button */
 .sd-dialog.modal .modal-close{
   position:absolute!important;
-  top:-2px!important;
-  right:-2px!important;
+  top:18px!important;
+  right:18px!important;
   width:34px!important;
   height:34px!important;
+  min-width:34px!important;
+  min-height:34px!important;
   padding:0!important;
   margin:0!important;
-  border:1px solid rgba(30,50,40,.09)!important;
-  border-radius:11px!important;
-  background:rgba(255,255,255,.78)!important;
-  color:#58695e!important;
+  border:1px solid rgba(255,255,255,.3)!important;
+  border-radius:50%!important;
+  background:rgba(255,255,255,.18)!important;
+  color:#ffffff!important;
+  backdrop-filter:blur(8px);
   display:inline-flex!important;
   align-items:center!important;
   justify-content:center!important;
   font-size:0!important;
   cursor:pointer;
-  box-shadow:0 2px 6px rgba(24,42,34,.04),inset 0 1px 0 #fff!important;
-  transition:background .15s,border-color .15s,color .15s,transform .14s;
+  box-shadow:0 4px 12px rgba(10,18,38,.16)!important;
+  transition:background .15s,border-color .15s,transform .14s;
 }
 .sd-dialog.modal .modal-close::before,
 .sd-dialog.modal .modal-close::after{
@@ -534,7 +624,7 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
   left:50%;
   top:50%;
   width:13px;
-  height:1.6px;
+  height:1.8px;
   border-radius:2px;
   background:currentColor;
   transform-origin:center;
@@ -542,24 +632,26 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 .sd-dialog.modal .modal-close::before{transform:translate(-50%,-50%) rotate(45deg)}
 .sd-dialog.modal .modal-close::after{transform:translate(-50%,-50%) rotate(-45deg)}
 .sd-dialog.modal .modal-close:hover:not(:disabled){
-  background:#ffffff!important;
-  border-color:#b8c6b9!important;
-  color:#175c52!important;
+  background:rgba(255,255,255,.32)!important;
+  border-color:rgba(255,255,255,.55)!important;
+  color:#ffffff!important;
+  transform:scale(1.05);
 }
 .sd-dialog.modal .modal-close:active:not(:disabled){transform:scale(.95)}
 
-/* Archival Artwork Stamp in Legacy & Verification Dialogs */
+/* Frosted Glass Artwork Badge Inside Dark/Chromatic Header */
 .sd-dialog.modal .legacy-dialog-art,
 .sd-dialog.modal .verification-dialog-art{
   position:static!important;
   flex-shrink:0;
-  width:56px;
-  height:56px;
-  border:1px solid #dce3d5;
-  border-radius:14px;
-  background:#f6f8f1;
+  width:62px!important;
+  height:62px!important;
+  border:1px solid rgba(255,255,255,.28)!important;
+  border-radius:16px!important;
+  background:rgba(255,255,255,.18)!important;
+  backdrop-filter:blur(8px);
   padding:5px;
-  box-shadow:inset 0 1px 0 #fff,0 3px 8px rgba(24,48,36,.06);
+  box-shadow:0 8px 20px rgba(10,18,38,.2);
   display:flex;
   align-items:center;
   justify-content:center;
@@ -570,44 +662,97 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
   width:100%;
   height:100%;
   object-fit:contain;
-  border-radius:10px;
+  border-radius:11px;
 }
 
-/* Unified Form Controls Inside All Modals */
+/* Body Stage & Direct Form Padding */
+.sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>form{
+  padding:20px 24px 22px;
+  margin:0;
+}
+.sd-dialog.modal form fieldset{
+  border:0;
+  padding:0;
+  margin:0;
+  min-width:0;
+}
+.sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>.field{
+  margin:16px 24px 0!important;
+}
+
+/* Dot-Free Modern Segmented Controls Inside Modals */
+.sd-dialog.modal .sd-choice .sd-choice-group[data-slot="radio-group"]{
+  display:grid!important;
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(0,1fr);
+  padding:4px;
+  gap:4px;
+  border:1px solid #d7e1ef;
+  border-radius:12px;
+  background:#e8eef8;
+}
+.sd-dialog.modal .sd-choice .sd-choice-item[data-slot="radio-group-item"]{
+  width:100%!important;
+  min-height:34px!important;
+  padding:6px 10px!important;
+  border:1px solid transparent!important;
+  border-radius:9px!important;
+  background:transparent!important;
+  color:#475569!important;
+  font-size:.82rem!important;
+  font-weight:500!important;
+  justify-content:center!important;
+  text-align:center!important;
+  box-shadow:none!important;
+}
+.sd-dialog.modal .sd-choice .sd-choice-item::before{
+  display:none!important;
+  content:none!important;
+}
+.sd-dialog.modal .sd-choice .sd-choice-item[data-state="checked"]{
+  border-color:#d2dcf0!important;
+  background:#ffffff!important;
+  color:var(--modal-accent)!important;
+  font-weight:700!important;
+  box-shadow:0 3px 10px -2px rgba(15,23,42,.15)!important;
+}
+
+/* Crisp Inputs Inside Elevated Canvas */
 .sd-dialog.modal .field{margin:0 0 14px}
 .sd-dialog.modal .field:last-child{margin-bottom:0}
 .sd-dialog.modal .field>label,
-.sd-dialog.modal fieldset .field>label{
+.sd-dialog.modal fieldset .field>label,
+.sd-dialog.modal .field>.sd-ui-host>label{
   display:block;
   margin:0 0 6px;
-  font:650 .8rem/1.45 "Noto Sans SC","Microsoft YaHei",sans-serif;
-  color:#354a3f;
+  font:650 .79rem/1.45 "Noto Sans SC","Microsoft YaHei",sans-serif;
+  color:#334155;
 }
-.sd-dialog.modal .field>label span{font-weight:400;color:#6c7b70}
+.sd-dialog.modal .field>label span{font-weight:400;color:#64748b}
 .sd-dialog.modal input:not([type="checkbox"]):not([type="radio"]),
 .sd-dialog.modal select,
 .sd-dialog.modal textarea{
   width:100%;
   min-height:42px;
-  padding:9px 12px;
-  border:1px solid #ced8c9;
+  padding:9px 13px;
+  border:1px solid #d5dfed;
   border-radius:11px;
-  background:#fff;
-  color:#21352b;
+  background:#ffffff;
+  color:#172133;
   font:400 .88rem/1.5 "Noto Sans SC","Microsoft YaHei",sans-serif;
-  box-shadow:inset 0 1px 2px rgba(24,48,36,.03);
+  box-shadow:0 1px 2px rgba(15,23,42,.03);
   transition:border-color .16s,box-shadow .16s;
 }
 .sd-dialog.modal input:read-only{
-  background:#f4f6f0;
-  color:#4f6055;
+  background:#eef3f9;
+  color:#475569;
 }
 .sd-dialog.modal input:focus,
 .sd-dialog.modal select:focus,
 .sd-dialog.modal textarea:focus{
   outline:none;
-  border-color:#176359;
-  box-shadow:0 0 0 3px rgba(23,99,89,.13);
+  border-color:var(--modal-accent);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--modal-accent) 16%,transparent);
 }
 .sd-dialog.modal .input-grid{
   display:grid;
@@ -617,91 +762,134 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 }
 .sd-dialog.modal .input-grid .field{margin:0}
 
-/* Info Summary & Notice Slips */
+/* Elevated Summary & Notice Cards */
 .sd-dialog.modal .lock-summary{
-  margin:0 0 16px;
-  padding:14px 16px;
-  border:1px solid #dbe4d4;
-  border-left:3px solid #176359;
-  border-radius:13px;
-  background:#f6f8f1;
-  color:#33483d;
-  font-size:.86rem;
-  line-height:1.82;
+  margin:18px 24px 0!important;
+  padding:15px 17px!important;
+  border:1px solid #dbe4f0!important;
+  border-left:4px solid var(--modal-accent)!important;
+  border-radius:14px!important;
+  background:#ffffff!important;
+  color:#334155!important;
+  font-size:.85rem!important;
+  line-height:1.8!important;
+  box-shadow:0 4px 14px -6px rgba(15,23,42,.07);
 }
 .sd-dialog.modal .backup-notice{
-  margin:0 0 16px;
-  padding:13px 16px;
-  border:1px solid #e7d5be;
-  border-left:3px solid #a86832;
-  border-radius:13px;
-  background:#fdf7ee;
-  color:#5b422a;
-  font-size:.84rem;
-  line-height:1.7;
+  margin:18px 24px 0!important;
+  padding:14px 16px!important;
+  border:1px solid #fed7aa!important;
+  border-left:4px solid #ea580c!important;
+  border-radius:14px!important;
+  background:#fff7ed!important;
+  color:#7c2d12!important;
+  font-size:.83rem!important;
+  line-height:1.68!important;
 }
 .sd-dialog.modal .backup-notice.delete-warning{
-  border-color:#ebc9c1;
-  border-left-color:#b64436;
-  background:#fdf2ef;
-  color:#7c2f25;
+  border-color:#fecdd3!important;
+  border-left-color:#e11d48!important;
+  background:#fff1f2!important;
+  color:#881337!important;
 }
 .sd-dialog.modal .verification-original{
-  margin:0 0 18px;
-  padding:15px 17px;
-  border:1px solid #dbe4d4;
-  border-radius:14px;
-  background:#f7f8f2;
+  margin:18px 24px 0!important;
+  padding:16px 18px!important;
+  border:1px solid #dbe5f3!important;
+  border-radius:16px!important;
+  background:#ffffff!important;
+  box-shadow:0 4px 14px -6px rgba(15,23,42,.07);
 }
+.sd-dialog.modal .verification-original-label{color:#0369a1;font-weight:700}
 
-/* Consistent Editorial Dialog Footer Actions */
-.sd-dialog.modal .modal-actions{
+/* Pure-White Grounded Action Footer Across All Dialog Shapes */
+.sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>.modal-actions{
   display:flex;
   align-items:center;
   justify-content:flex-end;
   flex-wrap:wrap;
   gap:10px;
-  margin:22px 0 0;
-  padding:16px 0 0;
-  border-top:1px solid #e4ebe0;
+  margin:20px 0 0!important;
+  padding:14px 24px 18px!important;
+  border-top:1px solid #e2e9f4!important;
+  background:#ffffff!important;
+}
+.sd-dialog.modal:not(.opening-reminder) form .modal-actions,
+.sd-dialog.modal:not(.opening-reminder) form .finance-form-actions,
+.sd-dialog.modal:not(.opening-reminder) form .finance-storage-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  gap:10px;
+  margin:20px -24px -22px!important;
+  padding:14px 24px 18px!important;
+  border-top:1px solid #e2e9f4!important;
+  background:#ffffff!important;
+}
+.sd-dialog.modal:not(.opening-reminder) form .finance-storage-actions{
+  justify-content:space-between;
 }
 .sd-dialog.modal .modal-actions .btn,
 .sd-dialog.modal .finance-form-actions .btn,
 .sd-dialog.modal .finance-storage-actions .btn{
-  min-height:39px;
+  min-height:38px;
   padding:0 20px;
-  border-radius:10px;
-  font-weight:600;
-  font-size:.83rem;
+  border-radius:11px!important;
+  font-weight:650;
+  font-size:.82rem;
+}
+.sd-dialog.modal .btn-ghost{
+  border-color:#d8e1ee!important;
+  background:#ffffff!important;
+  color:#475569!important;
+}
+.sd-dialog.modal .btn-ghost:hover:not(:disabled){
+  background:#f8fafc!important;
+  border-color:#cbd5e1!important;
+  text-decoration:none!important;
 }
 .sd-dialog.modal .btn-primary{
-  background:linear-gradient(135deg,#1c5b4f 0%,#14453c 100%);
-  border-color:#14453c;
-  color:#fff;
-  box-shadow:0 4px 12px rgba(20,69,60,.18);
+  background:var(--modal-head-bg)!important;
+  border:0!important;
+  color:#ffffff!important;
+  box-shadow:0 6px 16px -4px color-mix(in srgb,var(--modal-accent) 44%,transparent)!important;
 }
 .sd-dialog.modal .btn-primary:hover:not(:disabled){
-  filter:brightness(1.06);
+  filter:brightness(1.07);
 }
 .sd-dialog.modal .btn-red,
 .sd-dialog.modal .btn-danger{
-  background:#b64436;
-  border-color:#b64436;
-  color:#fff;
-  box-shadow:0 4px 12px rgba(182,68,54,.16);
+  background:linear-gradient(128deg,#be123c 0%,#e11d48 100%)!important;
+  border:0!important;
+  color:#ffffff!important;
+  box-shadow:0 6px 16px -4px rgba(190,18,60,.4)!important;
 }
 .sd-dialog.modal .btn-red:hover:not(:disabled),
 .sd-dialog.modal .btn-danger:hover:not(:disabled){
-  background:#9b372b;
-  border-color:#9b372b;
+  filter:brightness(1.06);
 }
 
 @media(max-width:600px){
   .sd-dialog.modal{
     width:calc(100vw - 16px)!important;
-    padding:20px 18px 18px!important;
-    border-radius:18px!important;
+    max-width:calc(100vw - 16px)!important;
+    border-radius:20px!important;
   }
+  .sd-dialog.modal .modal-head{padding:18px 54px 16px 18px!important}
+  .sd-dialog.modal .modal-close{top:14px!important;right:14px!important}
+  .sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>form{padding:16px 16px 18px}
+  .sd-dialog.modal:not(.opening-reminder) form .modal-actions,
+  .sd-dialog.modal:not(.opening-reminder) form .finance-form-actions,
+  .sd-dialog.modal:not(.opening-reminder) form .finance-storage-actions{
+    margin:18px -16px -18px!important;
+    padding:12px 16px 15px!important;
+  }
+  .sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>.modal-actions{padding:12px 16px 15px!important}
+  .sd-dialog.modal .lock-summary,
+  .sd-dialog.modal .backup-notice,
+  .sd-dialog.modal .verification-original{margin:14px 16px 0!important}
+  .sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>.field{margin:14px 16px 0!important}
   .sd-dialog.modal .input-grid{grid-template-columns:minmax(0,1fr)}
   .sd-dialog.modal .legacy-dialog-art,
   .sd-dialog.modal .verification-dialog-art{display:none}

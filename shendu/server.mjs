@@ -509,12 +509,14 @@ function normalizeDateMarkEntries(entries){
     if(calendar!==undefined&&calendar!=='solar'&&!(recurring&&calendar==='lunar'))return null;
     const title=typeof item.title==='string'?item.title.trim():'';
     const note=typeof item.note==='string'?item.note.trim():null;
+    const relation=item.relation===undefined?'':typeof item.relation==='string'?item.relation.trim():null;
     if(typeof id!=='string'||!validEntityId(id)||!title||title.length>60||
-      note===null||note.length>240||typeof date!=='string'||!validIsoDate(date)||date<'1900-01-01')return null;
+      note===null||note.length>240||relation===null||relation.length>20||
+      typeof date!=='string'||!validIsoDate(date)||date<'1900-01-01')return null;
     const cleanId=id.toLowerCase();
     if(ids.has(cleanId))return null;
     ids.add(cleanId);
-    normalized.push({id:cleanId,kind,title,date,note,...(recurring&&calendar!==undefined?{calendar}:{})});
+    normalized.push({id:cleanId,kind,title,date,note,...(relation?{relation}:{}),...(recurring&&calendar!==undefined?{calendar}:{})});
   }
   return normalized;
 }

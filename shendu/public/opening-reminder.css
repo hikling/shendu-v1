@@ -1,11 +1,13 @@
-/* ShenDu Warm Tactile Studio Briefing Dialog (.opening-reminder) */
+/* ShenDu Aurora Deep-Forest & Glacial Mist Opening Briefing Modal */
 
 .sd-dialog.modal.opening-reminder{
-  width:min(568px,calc(100vw - 24px));
+  width:min(580px,calc(100vw - 24px));
   padding:0!important;
   overflow:hidden!important;
-  border-radius:22px!important;
-  background:#faf8f2!important;
+  border-radius:24px!important;
+  background:#eff4fa!important;
+  border:1px solid rgba(255,255,255,.72)!important;
+  box-shadow:0 32px 84px -16px rgba(10,18,38,.44),0 8px 24px -6px rgba(10,18,38,.16)!important;
 }
 
 .opening-sheet{
@@ -14,17 +16,17 @@
   max-height:88dvh;
 }
 
-/* Warm Archival Top Banner with Ceramic Emerald Date Block */
-.opening-heading{
+/* Edge-to-Edge Aurora Emerald -> Ocean Teal Top Header */
+.sd-dialog.modal.opening-reminder .opening-heading{
   flex-shrink:0;
   display:flex!important;
   align-items:center!important;
   justify-content:flex-start!important;
   gap:16px!important;
-  padding:22px 54px 20px 26px!important;
+  padding:22px 62px 20px 24px!important;
   margin:0!important;
-  border-bottom:1px solid #e2ddd0!important;
-  background:radial-gradient(circle at 92% 0%,rgba(23,92,82,.08),transparent 58%),linear-gradient(155deg,#f8f5ec 0%,#efeae0 100%)!important;
+  border:0!important;
+  background:linear-gradient(130deg,#0a3632 0%,#0f5257 54%,#0284c7 100%)!important;
 }
 
 .opening-date-tile{
@@ -32,9 +34,10 @@
   width:56px;
   height:56px;
   border-radius:15px;
-  background:linear-gradient(145deg,#1b594d 0%,#123c34 100%);
-  border:1px solid rgba(255,255,255,.16);
-  box-shadow:0 8px 18px rgba(18,60,52,.22),inset 0 1px 0 rgba(255,255,255,.22);
+  background:rgba(255,255,255,.16);
+  border:1px solid rgba(255,255,255,.32);
+  backdrop-filter:blur(8px);
+  box-shadow:0 8px 18px rgba(8,28,36,.24),inset 0 1px 0 rgba(255,255,255,.28);
   display:flex;
   flex-direction:column;
   align-items:center;
@@ -43,8 +46,8 @@
   text-align:center;
 }
 .opening-date-tile span{
-  color:rgba(244,231,199,.9);
-  font:650 .64rem/1 "Noto Sans SC","Microsoft YaHei",sans-serif;
+  color:rgba(224,242,254,.92);
+  font:700 .64rem/1 "Noto Sans SC","Microsoft YaHei",sans-serif;
   letter-spacing:.06em;
 }
 .opening-date-tile b{
@@ -60,39 +63,24 @@
 }
 .opening-heading h2{
   margin:0!important;
-  font:800 1.42rem/1.2 "SimSun","宋体","Noto Serif SC",serif!important;
-  color:#1c3027;
-  letter-spacing:.03em;
+  font:800 1.38rem/1.25 "Noto Sans SC","Microsoft YaHei",sans-serif!important;
+  color:#ffffff!important;
+  letter-spacing:.02em;
 }
 .opening-heading p{
   margin:0!important;
   font-size:.8rem!important;
-  color:#5d6c61!important;
+  color:rgba(232,248,255,.88)!important;
   letter-spacing:.02em;
 }
 
-.sd-dialog.modal.opening-reminder .modal-close{
-  top:20px!important;
-  right:20px!important;
-  width:34px!important;
-  height:34px!important;
-  border-radius:11px!important;
-  background:rgba(255,255,255,.72)!important;
-  border:1px solid rgba(30,50,40,.09)!important;
-}
-.sd-dialog.modal.opening-reminder .modal-close:hover:not(:disabled){
-  background:#ffffff!important;
-  border-color:#b9c7ba!important;
-  color:#175c52!important;
-}
-
-/* Scrollable Soft-Surface Modules */
+/* Glacial Cool-Slate Scrolling Body with Floating White Cards */
 .opening-content{
   flex:1;
   min-height:0;
   overflow-y:auto;
   display:grid;
-  gap:16px;
+  gap:18px;
   padding:20px 24px;
 }
 
@@ -115,71 +103,72 @@
   align-items:center;
   gap:8px;
   font:700 .86rem/1.3 "Noto Sans SC","Microsoft YaHei",sans-serif;
-  color:#34483d;
-  letter-spacing:.03em;
+  color:#1e293b;
+  letter-spacing:.02em;
 }
 .opening-section-head h3>i{
   width:7px;
   height:7px;
   border-radius:50%;
-  background:#175c52;
-  box-shadow:0 0 0 3px rgba(23,92,82,.12);
+  background:#0d9488;
+  box-shadow:0 0 0 3px rgba(13,148,136,.16);
 }
 .opening-card.is-dates .opening-section-head h3>i{
-  background:#9b6533;
-  box-shadow:0 0 0 3px rgba(155,101,51,.14);
+  background:#4f46e5;
+  box-shadow:0 0 0 3px rgba(79,70,229,.16);
 }
 
-/* Warm Callout Key-Value Bar for Yesterday Plan */
+/* Highlighted Callout Strip for Yesterday Plan */
 .opening-plan{
   display:flex;
   align-items:baseline;
   justify-content:space-between;
   flex-wrap:wrap;
   gap:6px 14px;
-  padding:11px 15px;
-  border:1px solid #e6d7bd;
+  padding:12px 15px;
+  border:1px solid #fed7aa;
+  border-left:4px solid #f97316;
   border-radius:14px;
-  background:radial-gradient(circle at 100% 50%,rgba(155,101,51,.065),transparent 58%),linear-gradient(135deg,#fffdf8 0%,#fbf3e5 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.85);
+  background:linear-gradient(135deg,#fffaf5 0%,#fff3e4 100%);
+  box-shadow:0 4px 12px -6px rgba(249,115,22,.16);
 }
 .opening-plan small{
   flex-shrink:0;
   font-size:.75rem;
   font-weight:700;
-  color:#89582a;
+  color:#c2410c;
 }
 .opening-plan p{
   margin:0;
   font-size:.86rem;
   font-weight:500;
   line-height:1.55;
-  color:#33281d;
+  color:#431407;
   overflow-wrap:anywhere;
 }
 
-/* Tactile White Task Cards */
+/* Crisp White Elevated Task Cards */
 .opening-list{
   list-style:none;
   margin:0;
   padding:0;
   display:grid;
-  gap:8px;
+  gap:9px;
 }
 .opening-tasks-list li{
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:14px;
-  padding:12px 15px;
-  border:1px solid #e2e5da;
-  border-radius:14px;
-  background:linear-gradient(180deg,#ffffff 0%,#fcfbf7 100%);
-  box-shadow:0 3px 10px -4px rgba(24,42,34,.055),inset 0 1px 0 #fff;
+  padding:13px 16px;
+  border:1px solid #e1e8f3;
+  border-radius:15px;
+  background:#ffffff;
+  box-shadow:0 4px 14px -6px rgba(15,23,42,.07);
   transition:border-color .16s,transform .14s;
 }
 .opening-tasks-list li:hover{
-  border-color:#c7d3c6;
+  border-color:#c4d2ea;
   transform:translateY(-1px);
 }
 .opening-task-info{
@@ -190,43 +179,40 @@
 .opening-task-info strong{
   font-size:.9rem;
   font-weight:650;
-  color:#1d3027;
+  color:#0f172a;
   overflow-wrap:anywhere;
 }
 .opening-task-info small{
   font-size:.76rem;
-  color:#66756a;
+  color:#64748b;
 }
 
-/* Unified Action Button for Daily Review & Action Verification */
 .opening-action-btn{
   flex-shrink:0;
-  min-height:32px;
-  padding:5px 14px;
-  border:1px solid #c9dcd3;
+  min-height:33px;
+  padding:5px 15px;
+  border:1px solid #bae6fd;
   border-radius:10px;
-  background:linear-gradient(180deg,#f5faf7 0%,#eaf3ee 100%);
-  color:#155448;
-  font:650 .77rem/1.3 "Noto Sans SC","Microsoft YaHei",sans-serif;
+  background:#f0f9ff;
+  color:#0369a1;
+  font:650 .78rem/1.3 "Noto Sans SC","Microsoft YaHei",sans-serif;
   white-space:nowrap;
   cursor:pointer;
-  box-shadow:inset 0 1px 0 #fff;
   transition:background .16s,border-color .16s,color .16s;
 }
 .opening-action-btn:hover{
-  background:#175c52;
-  border-color:#175c52;
+  background:#0284c7;
+  border-color:#0284c7;
   color:#fff;
-  box-shadow:none;
 }
 .opening-done-tag{
   flex-shrink:0;
-  padding:4px 10px;
+  padding:5px 11px;
   border-radius:8px;
-  background:#edf4ef;
-  color:#2b6b59;
-  font-size:.75rem;
-  font-weight:600;
+  background:#ecfdf5;
+  color:#047857;
+  font-size:.76rem;
+  font-weight:650;
 }
 
 .opening-link{
@@ -234,9 +220,9 @@
   min-height:auto!important;
   border:0!important;
   background:transparent!important;
-  color:#175c52!important;
+  color:#2563eb!important;
   font-size:.78rem!important;
-  font-weight:600!important;
+  font-weight:650!important;
   white-space:nowrap;
 }
 .opening-link:hover{text-decoration:underline;text-underline-offset:4px}
@@ -246,47 +232,45 @@
   display:inline-flex;
   align-items:center;
   gap:6px;
-  padding:4px 10px;
-  border-radius:8px;
-  background:#fcf0ec;
-  border:1px solid #eccfc7;
-  color:#9d3d30;
+  padding:5px 11px;
+  border-radius:9px;
+  background:#fff1f2;
+  border:1px solid #fecdd3;
+  color:#be123c;
   font-size:.76rem;
   font-weight:650;
   cursor:pointer;
 }
 .opening-overdue .opening-list{margin-top:8px}
 
-/* Tactile Date Rows with Mini Ceramic Stamp + Countdown Meter */
+/* Colorful Tinted Mini Stamps & Dates Rows */
 .opening-dates li{
   display:grid;
   grid-template-columns:auto minmax(0,1fr) auto;
   align-items:center;
   gap:13px;
-  padding:10px 14px;
-  border:1px solid #e2e5da;
-  border-radius:14px;
-  background:linear-gradient(180deg,#ffffff 0%,#fbfaf6 100%);
-  box-shadow:0 3px 10px -4px rgba(24,42,34,.05),inset 0 1px 0 #fff;
+  padding:11px 14px;
+  border:1px solid #e1e8f3;
+  border-radius:15px;
+  background:#ffffff;
+  box-shadow:0 4px 14px -6px rgba(15,23,42,.07);
   transition:border-color .16s,transform .14s;
 }
 .opening-dates li:hover{
-  border-color:#c9d3c6;
+  border-color:#c4d2ea;
   transform:translateY(-1px);
 }
 .opening-dates li.is-today-row{
-  border-color:#e4c8b6;
-  background:radial-gradient(circle at 100% 50%,rgba(166,66,50,.06),transparent 60%),linear-gradient(180deg,#fffdfb 0%,#fbf4ee 100%);
+  border-color:#a5b4fc;
+  background:linear-gradient(135deg,#ffffff 0%,#f5f7ff 100%);
 }
 
 .opening-mini-stamp{
   flex-shrink:0;
   width:42px;
   height:42px;
-  border:1px solid #e0ddd2;
-  border-radius:11px;
-  background:linear-gradient(180deg,#faf9f4 0%,#f0ede3 100%);
-  box-shadow:inset 0 1px 0 #fff;
+  border-radius:12px;
+  background:#f1f5f9;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -300,24 +284,24 @@
 }
 .opening-mini-stamp em{
   font-style:normal;
-  font-size:.6rem;
-  font-weight:650;
-  color:#6c7569;
+  font-size:.62rem;
+  font-weight:700;
+  color:#475569;
 }
 .opening-mini-stamp b{
-  font:750 .98rem/1 Georgia,"Noto Serif SC",serif;
-  color:#23382e;
+  font:750 1rem/1 Georgia,"Noto Serif SC",serif;
+  color:#0f172a;
   font-variant-numeric:tabular-nums;
 }
-.opening-dates li.kind-anniversary .opening-mini-stamp{border-color:#e4d3bc;background:linear-gradient(180deg,#fcfaf5 0%,#f6ecdd 100%)}
+.opening-dates li.kind-anniversary .opening-mini-stamp{background:#ffeddf}
 .opening-dates li.kind-anniversary .opening-mini-stamp em,
-.opening-dates li.kind-anniversary .opening-mini-stamp b{color:#7c4e24}
-.opening-dates li.kind-birthday .opening-mini-stamp{border-color:#e7cbc3;background:linear-gradient(180deg,#fdf9f8 0%,#f9e9e5 100%)}
+.opening-dates li.kind-anniversary .opening-mini-stamp b{color:#9a3412}
+.opening-dates li.kind-birthday .opening-mini-stamp{background:#f5e8ff}
 .opening-dates li.kind-birthday .opening-mini-stamp em,
-.opening-dates li.kind-birthday .opening-mini-stamp b{color:#8f382b}
-.opening-dates li.kind-countdown .opening-mini-stamp{border-color:#cce0d6;background:linear-gradient(180deg,#f7fbf9 0%,#e9f3ee 100%)}
+.opening-dates li.kind-birthday .opening-mini-stamp b{color:#7e22ce}
+.opening-dates li.kind-countdown .opening-mini-stamp{background:#dff6f5}
 .opening-dates li.kind-countdown .opening-mini-stamp em,
-.opening-dates li.kind-countdown .opening-mini-stamp b{color:#155347}
+.opening-dates li.kind-countdown .opening-mini-stamp b{color:#0f766e}
 
 .opening-date-main{
   min-width:0;
@@ -327,43 +311,43 @@
 .opening-dates strong{
   font-size:.9rem;
   font-weight:650;
-  color:#1d3027;
+  color:#0f172a;
   overflow-wrap:anywhere;
 }
 .opening-dates small{
   font-size:.75rem;
-  color:#6c7b70;
+  color:#64748b;
   font-weight:400;
 }
 
 .opening-distance{
   flex-shrink:0;
   padding:5px 11px;
-  border-radius:9px;
-  background:#f2f4ed;
-  color:#3c4f44;
+  border-radius:999px;
+  background:#eef2ff;
+  color:#3730a3;
   font-size:.76rem;
   font-variant-numeric:tabular-nums;
   white-space:nowrap;
 }
 .opening-distance b{
-  font:750 .95rem/1 Georgia,"Noto Serif SC",serif;
-  color:#1d3027;
+  font:750 .94rem/1 Georgia,"Noto Serif SC",serif;
+  color:inherit;
   margin-inline:2px;
 }
 .opening-distance.is-today{
-  background:#fbeae4;
-  color:#9c3829;
+  background:linear-gradient(120deg,#0d9488,#0284c7);
+  color:#ffffff;
   font-weight:700;
 }
 
 .opening-muted{
   margin:6px 2px;
-  color:#6a786e;
+  color:#64748b;
   font-size:.82rem;
 }
 
-/* Grounded Footer Tray */
+/* Pure-White Grounded Footer */
 .opening-footer{
   flex-shrink:0;
   display:flex;
@@ -371,39 +355,39 @@
   justify-content:space-between;
   gap:10px;
   padding:14px 24px;
-  border-top:1px solid #e4e0d4;
-  background:#f4f1e8;
+  border-top:1px solid #e2e8f0;
+  background:#ffffff;
 }
 .opening-preference{
   min-width:0;
-  color:#47594c;
+  color:#475569;
   font-size:.8rem;
 }
 .opening-preference label{
   display:inline-flex;
   align-items:center;
   gap:8px;
-  min-height:44px;
+  min-height:40px;
   cursor:pointer;
 }
-.opening-preference small:not(:empty){display:block;color:#913e30}
+.opening-preference small:not(:empty){display:block;color:#be123c}
 .opening-footer .btn{
   flex-shrink:0;
-  border-radius:10px;
+  border-radius:11px!important;
   min-height:38px;
   padding:0 24px;
-  background:linear-gradient(135deg,#1c5b4f 0%,#14453c 100%);
-  border-color:#14453c;
-  color:#fff;
-  font-weight:600;
-  box-shadow:0 4px 12px rgba(20,69,60,.2);
+  background:linear-gradient(126deg,#0d6963 0%,#0284c7 100%)!important;
+  border:0!important;
+  color:#fff!important;
+  font-weight:650;
+  box-shadow:0 6px 16px -4px rgba(2,132,199,.36);
 }
-.opening-footer .btn:hover{filter:brightness(1.06)}
+.opening-footer .btn:hover{filter:brightness(1.07)}
 
 @media(max-width:520px){
-  .opening-heading{padding:18px 48px 16px 18px!important}
+  .sd-dialog.modal.opening-reminder .opening-heading{padding:18px 54px 16px 18px!important}
   .opening-content{padding:16px}
   .opening-footer{padding:12px 16px}
   .opening-date-tile{width:48px;height:48px;border-radius:13px}
-  .opening-dates li{gap:10px;padding:9px 11px}
+  .opening-dates li{gap:10px;padding:10px 12px}
 }

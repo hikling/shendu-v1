@@ -55,27 +55,18 @@
 .auth-paper-shell .link-button:hover{text-decoration:underline;text-underline-offset:4px}
 .auth-paper-shell :focus-visible,.connection-screen :focus-visible,.legacy-dialog :focus-visible{outline:2px solid #48634b;outline-offset:3px}
 
-/* Explicit opt-in only: specialized workspace/verification Dialogs stay intact. */
-.sd-dialog.modal.legacy-dialog{width:min(640px,calc(100vw - 32px));padding:27px 29px;border:1px solid var(--legacy-line);border-radius:24px;background:linear-gradient(145deg,#fffef9 48%,#edf3e7);box-shadow:0 25px 70px #162b2633}
-.legacy-dialog .modal-head{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 132px;align-items:center;gap:16px;margin:0 0 21px;padding:0 18px 18px 0;border-bottom:1px solid var(--legacy-line);min-width:0}
+/* Legacy dialogs defer geometry and chromatic surface theming to the modal studio layer. */
+.sd-dialog.modal.legacy-dialog{width:min(580px,calc(100vw - 24px));border-radius:24px;background:var(--modal-surface,#f2f5fb);box-shadow:0 32px 84px -16px rgba(10,18,38,.42)}
+.legacy-dialog .modal-head{position:relative;display:flex;align-items:center;gap:16px;margin:0;padding:22px 26px 20px;border:0;min-width:0}
 .legacy-dialog .modal-head>div{min-width:0}
-.legacy-dialog .modal-head h2{margin:0;font:900 clamp(1.45rem,3vw,1.85rem)/1.5 "SimSun","宋体","Noto Serif SC",serif;color:var(--legacy-ink);letter-spacing:.025em;overflow-wrap:anywhere}
-.legacy-dialog .modal-head p{margin:11px 0 0;font-size:.72rem;line-height:1.9;color:var(--legacy-muted);overflow-wrap:anywhere}
-.legacy-dialog .modal-head .legacy-kicker{margin-bottom:7px}
-.legacy-dialog-art{width:132px;align-self:center;justify-self:end;pointer-events:none}
-.legacy-dialog .modal-close{position:absolute;right:-10px;top:-9px;display:grid;place-items:center;width:36px;height:36px;min-width:36px;min-height:36px;background:#fffefa;border:1px solid #cbd5c2;border-radius:50%;color:#53664c;box-shadow:none}
-.legacy-dialog .lock-summary{margin:0 0 19px;padding:15px 17px;border:1px solid #d0dac5;border-radius:13px;background:#f2f5e9;color:#435b44;font-size:.73rem;line-height:1.95;overflow-wrap:anywhere}
-.legacy-dialog .backup-notice{margin:0 0 18px;padding:14px 16px;border:1px solid #dcbfa8;border-radius:13px;background:#fff5e9;color:#80512e;font-size:.72rem;line-height:1.9;overflow-wrap:anywhere}
-.legacy-dialog .modal-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:20px;padding-top:18px;border-top:1px solid var(--legacy-line)}
-.legacy-dialog .btn-ghost{background:#fffefa;border-color:#cbd7c2;color:#465849}
-.legacy-dialog .btn-ghost:hover{background:#fffefa;text-decoration:underline;text-underline-offset:4px}
-.legacy-dialog .btn.btn-red{background:linear-gradient(135deg,#b5382f,#8e231c);border-color:#8e231c;color:#fff;box-shadow:0 6px 14px rgba(142,35,28,.22)}
-.legacy-dialog .btn.btn-red:hover{background:linear-gradient(135deg,#a32e25,#7c1d17);border-color:#7c1d17;text-decoration:none}
-.legacy-dialog .btn.btn-danger{background:#fff2eb;border-color:#d4b3a6;color:#963b2d}
-.legacy-dialog .btn.btn-danger:hover{background:#ffe8dd;border-color:#b27561;text-decoration:none}
-.legacy-dialog .field input[readonly]{background:#f1f4ea;color:#596956;border-color:#d5ddcb}
-.legacy-reauth .modal-head{padding-right:0}
-.legacy-reauth #reauth-form>.field:first-child{margin-bottom:17px}
+.legacy-dialog .modal-head h2{margin:0;font:800 1.36rem/1.3 "Noto Sans SC","Microsoft YaHei",sans-serif;color:#fff;overflow-wrap:anywhere}
+.legacy-dialog .modal-head p{margin:5px 0 0;font-size:.81rem;line-height:1.58;color:rgba(255,255,255,.86);overflow-wrap:anywhere}
+.legacy-dialog .modal-head .legacy-kicker{margin-bottom:6px;color:rgba(255,255,255,.85)}
+.legacy-dialog-art{width:62px;align-self:center;justify-self:end;pointer-events:none}
+.legacy-dialog .modal-close{position:absolute;right:18px;top:18px;display:grid;place-items:center;width:34px;height:34px;min-width:34px;min-height:34px;border-radius:50%}
+.legacy-dialog .field input[readonly]{background:#eef3f9;color:#475569;border-color:#d5dfed}
+.legacy-reauth .modal-head{padding-right:26px!important}
+.legacy-reauth #reauth-form>.field:first-child{margin-bottom:14px}
 
 /* Boot and connection errors use the same identity without an interactive shell. */
 .connection-screen{display:grid;place-items:center;min-height:100dvh;padding:32px 20px;background:radial-gradient(ellipse at 30% 15%,#edf3e4 0%,transparent 58%),#faf9f2}
@@ -125,16 +116,15 @@
   .auth-form-head>.legacy-kicker{margin-bottom:8px;font-size:.59rem}
   .auth-form-head>p{font-size:.66rem}
   .auth-paper-shell .field input:not([type="checkbox"]){font-size:.75rem}
-  .sd-dialog.modal.legacy-dialog{width:calc(100vw - 24px);max-width:calc(100vw - 24px);padding:22px 17px;border-radius:20px}
-  .legacy-dialog .modal-head{grid-template-columns:minmax(0,1fr) 88px;gap:10px;padding:0 8px 16px 0;margin-bottom:18px}
-  .legacy-dialog .modal-head h2{font-size:1.4rem;line-height:1.55}
-  .legacy-dialog .modal-head p{font-size:.67rem;line-height:1.85;margin-top:8px}
-  .legacy-dialog-art{width:88px}
-  .legacy-dialog .modal-close{width:32px;height:32px;min-width:32px;min-height:32px;top:-7px;right:-7px}
-  .legacy-dialog .modal-head .legacy-kicker{font-size:.53rem;letter-spacing:.025em}
-  .legacy-dialog .lock-summary,.legacy-dialog .backup-notice{font-size:.68rem;padding:12px 13px}
-  .legacy-dialog .modal-actions{gap:8px;margin-top:18px;padding-top:15px}
-  .legacy-dialog .modal-actions .btn{font-size:.68rem;padding:10px 12px}
+  .sd-dialog.modal.legacy-dialog{width:calc(100vw - 16px);max-width:calc(100vw - 16px);padding:0;border-radius:20px}
+  .legacy-dialog .modal-head{padding:18px 54px 16px 18px}
+  .legacy-dialog .modal-head h2{font-size:1.25rem;line-height:1.4}
+  .legacy-dialog .modal-head p{font-size:.76rem;line-height:1.6;margin-top:6px}
+  .legacy-dialog-art{display:none}
+  .legacy-dialog .modal-close{width:34px;height:34px;min-width:34px;min-height:34px;top:14px;right:14px}
+  .legacy-dialog .modal-head .legacy-kicker{font-size:.6rem;letter-spacing:.04em}
+  .legacy-dialog .modal-actions{gap:8px}
+  .legacy-dialog .modal-actions .btn{font-size:.78rem;padding:0 14px}
   .connection-screen{padding:24px 16px}
   .connection-card{padding:24px 21px 29px;border-radius:21px}
   .connection-art{width:190px}

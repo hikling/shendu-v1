@@ -395,3 +395,26 @@ test('较早的保存请求不会覆盖已经更换的弹窗或列表', async t 
   assert.equal(f.$('.date-mark-card h3').textContent, existing.title);
   assert.deepEqual(f.notices, []);
 });
+
+test('卡片右上角只显示填写的关系标签，圆形区域渲染卡通头像且编辑回填关系', async t => {
+  const f = fixture(t, async options => options.method === 'PUT'
+    ? {revision: 'saved-rel', entries: options.body.entries}
+    : {revision: 'init', entries: [existing]});
+  await settle();
+  assert.equal(f.$('.date-mark-card .date-mark-pill'), null, '未填关系时不显示类型或今天标签');
+  const existingAvatar = f.$('.date-mark-card .date-mark-stamp img');
+  assert.ok(existingAvatar, '圆形区域应渲染卡通头像图片');
+  assert.match(existingAvatar.getAttribute('src'), /^\/assets\/date-marks\/avatars\/avatar-\d{2}\.webp/);
+  assert.equal(f.$('.date-mark-card .date-mark-stamp span'), null, '圆形区域不渲染公历月日文本');
+
+  f.click('[data-date-action="create"][data-mark-kind="birthday"]');
+  f.$('#date-mark-title').value = '父亲';
+  f.$('#date-mark-relation').value = '  家人  ';
+  f.$('#date-mark-date').value = dateMarksToday();
+  f.submit('#date-mark-form');
+  await settle();
+  const birthdayCard = f.$('.is-birthday .date-mark-card');
+  assert.equal(birthdayCard.querySelector('.date-mark-pill')?.textContent, '家人');
+  f.click('.is-birthday [data-date-action="edit"]');
+  assert.equal(f.$('#date-mark-relation').value, '家人');
+});
