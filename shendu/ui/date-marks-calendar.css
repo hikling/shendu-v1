@@ -9,16 +9,16 @@
 .date-marks-calendar-agenda .date-marks-calendar-add {
   min-height: 40px;
   color: var(--date-accent);
-  border: 1px solid var(--date-line);
-  border-radius: 9px;
-  background: var(--date-paper);
-  box-shadow: none;
+  border: 1px solid rgba(255,255,255,.84);
+  border-radius: 11px;
+  background: rgba(255,255,255,.72);
+  box-shadow: inset 0 1px 0 #fff, 0 4px 10px -4px rgba(15,34,58,.12), 0 0 0 1px rgba(15,34,58,.06);
 }
 
 .date-marks-calendar .date-marks-calendar-today:hover,
 .date-marks-calendar-agenda .date-marks-calendar-add:hover {
   border-color: var(--date-accent);
-  background: var(--date-soft);
+  background: rgba(255,255,255,.92);
 }
 
 .date-marks-calendar-grid.sd-calendar .rdp-month_grid {
@@ -50,15 +50,15 @@
   min-width: 40px;
   width: 40px;
   height: 40px;
-  border-color: var(--date-line);
+  border-color: rgba(255,255,255,.86);
   color: var(--date-accent);
-  background: var(--date-paper);
-  box-shadow: none;
+  background: rgba(255,255,255,.76);
+  box-shadow: inset 0 1px 0 #fff, 0 4px 10px -4px rgba(15,34,58,.12), 0 0 0 1px rgba(15,34,58,.06);
 }
 
 .date-marks-calendar-grid.sd-calendar .rdp-nav button:not([aria-disabled="true"]):hover {
   border-color: var(--date-accent);
-  background: var(--date-soft);
+  background: rgba(255,255,255,.94);
 }
 
 .date-marks-calendar-grid.sd-calendar .rdp-weekday {
@@ -68,7 +68,7 @@
 
 .date-marks-calendar-grid.sd-calendar .rdp-day {
   height: clamp(54px, 5.4vw, 64px);
-  border-top: 1px solid #ecedf5;
+  border-top: 1px solid rgba(148,163,184,.18);
 }
 
 .date-marks-calendar-grid.sd-calendar .rdp-day button {
@@ -345,19 +345,20 @@
   width:auto!important;
   min-height:34px!important;
   padding:5px 15px!important;
-  border-radius:7px!important;
-  border:1px solid var(--date-line)!important;
-  background:#fff!important;
+  border-radius:10px!important;
+  border:1px solid rgba(255,255,255,.86)!important;
+  background:rgba(255,255,255,.74)!important;
+  box-shadow:inset 0 1px 0 #fff,0 4px 10px -4px rgba(15,34,58,.12),0 0 0 1px rgba(15,34,58,.06)!important;
   color:var(--date-accent)!important;
   font-size:.79rem!important;
   font-weight:600!important;
 }
 .date-marks-calendar-add:hover{
-  background:var(--date-soft)!important;
+  background:rgba(255,255,255,.94)!important;
   border-color:var(--date-accent)!important;
 }
 .date-marks-calendar-today{
-  border-radius:7px!important;
+  border-radius:10px!important;
   min-height:30px!important;
   padding:4px 12px!important;
   font-size:.75rem!important;
