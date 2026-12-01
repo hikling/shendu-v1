@@ -1,7 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dateMarksToday,dateMarkDetails,sortDateMarks,upcomingDateMarks,dateMarksInMonth,formatMarkDate} from '../public/date-marks-domain.js';
+import {readFileSync} from 'node:fs';
+import {dateMarksToday,dateMarkDetails,sortDateMarks,upcomingDateMarks,dateMarksInMonth,formatMarkDate,dateMarkAvatar,isDateMarkAvatar} from '../public/date-marks-domain.js';
 import {dateMarkLunar} from '../ui/lunar-calendar.js';
+
+test('allowed illustrations have local assets, saved choices win, and defaults are stable within each occasion',()=>{
+  for(const [prefix,count] of [['avatar',8],['anniversary',12],['countdown',12]]){
+    for(let number=1;number<=count;number++){
+      const avatar=prefix+'-'+String(number).padStart(2,'0');
+      assert.equal(isDateMarkAvatar(avatar),true);
+      assert.equal(dateMarkAvatar({avatar,kind:'birthday'}),avatar);
+      const image=readFileSync(new URL('../public/assets/date-marks/avatars/'+avatar+'.webp',import.meta.url));
+      assert.equal(image.toString('ascii',8,12),'WEBP');
+    }
+    assert.equal(isDateMarkAvatar(prefix+'-'+String(count+1).padStart(2,'0')),false);
+  }
+  for(const [kind,prefix] of [['birthday','avatar'],['countdown','countdown'],['anniversary','anniversary']]){
+    assert.equal(dateMarkAvatar({kind,id:'0000001c-abcd'}),prefix+'-05');
+    assert.equal(dateMarkAvatar({kind,id:'0000001c-abcd',avatar:'avatar-08'}),'avatar-08');
+  }
+});
 
 test('the calendar advances at Beijing midnight regardless of the local time zone',()=>{
   assert.equal(dateMarksToday(new Date('2026-11-29T15:59:59.999Z')),'2026-11-29');

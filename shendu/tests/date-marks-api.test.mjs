@@ -16,8 +16,8 @@ const root=mkdtempSync(join(tempParent,'shendu-date-marks-'));
 const password='date-marks-login-'+randomUUID(),backupPassword='date-marks-backup-'+randomUUID();
 const ownerName='date_marks_owner',memberName='date_marks_member';
 const mark={id:randomUUID(),kind:'anniversary',title:'首次旅行',date:'2000-02-29',note:'留一张纪念卡'};
-const countdown={id:randomUUID(),kind:'countdown',title:'读书计划',date:'2099-11-29',note:''};
-const lunarAnniversary={id:randomUUID(),kind:'anniversary',title:'团聚纪念',date:'2025-07-25',note:'',calendar:'lunar'};
+const countdown={id:randomUUID(),kind:'countdown',title:'读书计划',date:'2099-11-29',note:'',avatar:'countdown-09'};
+const lunarAnniversary={id:randomUUID(),kind:'anniversary',title:'团聚纪念',date:'2025-07-25',note:'',calendar:'lunar',avatar:'anniversary-12'};
 const lunarBirthday={id:randomUUID(),kind:'birthday',title:'农历生日',date:'2023-03-22',note:'',calendar:'lunar',avatar:'avatar-04'};
 const solarBirthday={id:randomUUID(),kind:'birthday',title:'公历生日',date:'2000-02-29',note:'',calendar:'solar'};
 let server,base,owner,member;
@@ -125,6 +125,7 @@ test('日期记录验证日期、类型、历法、关系、长度、编号和�
     [{...mark,kind:'unknown'}],[{...mark,title:' '}],[{...mark,title:'字'.repeat(61)}],
     [{...mark,relation:'字'.repeat(21)}],[{...mark,relation:123}],[{...mark,relation:['家人']}],
     [{...mark,avatar:'avatar-09'}],[{...mark,avatar:'../avatar-01'}],[{...mark,avatar:null}],[{...mark,avatar:['avatar-01']}],
+    [{...mark,avatar:'anniversary-13'}],[{...mark,avatar:'countdown-00'}],[{...mark,avatar:'constructor'}],
     [{...lunarBirthday,calendar:'gregorian'}],[{...lunarBirthday,calendar:null}],[{...lunarAnniversary,calendar:['lunar']}],
     [{...countdown,calendar:'lunar'}],[{...lunarBirthday,date:'2026-02-30'}],
     [{...mark,note:'字'.repeat(241)}],[{...mark,id:[mark.id]}],[mark,{...mark,id:mark.id.toUpperCase()}],
@@ -140,7 +141,7 @@ test('日期记录验证日期、类型、历法、关系、长度、编号和�
 });
 
 test('个人备份支持日期条目合并、替换与旧备份保留',async()=>{
-  const entries=[mark,lunarBirthday];
+  const entries=[mark,lunarBirthday,lunarAnniversary,countdown];
   const original=await put(entries);
   assert.equal((await api('/api/backup/password',{method:'POST',body:{password:backupPassword}})).status,200);
   const backup=await api('/api/backup/export',{method:'POST',body:{}});

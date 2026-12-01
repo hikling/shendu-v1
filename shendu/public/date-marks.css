@@ -844,13 +844,44 @@
   padding:0 4px;
   font-size:.79rem;
   font-weight:700;
-  color:#334155;
+  color:var(--route-ink,#334155);
 }
+.date-mark-avatar-toolbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:4px 12px;
+  margin:2px 0 8px;
+}
+.date-mark-avatar-groups{display:flex;gap:4px;flex-wrap:wrap}
+.date-mark-avatar-groups button{
+  min-height:32px;
+  border:1px solid transparent;
+  border-radius:8px;
+  padding:4px 9px;
+  background:transparent;
+  color:var(--route-muted,#475569);
+  font:inherit;
+  font-size:.78rem;
+  cursor:pointer;
+}
+.date-mark-avatar-groups button:hover,
+.date-mark-avatar-groups button[aria-pressed="true"]{
+  background:var(--route-soft,var(--modal-accent-soft));
+  color:var(--route-deep,var(--modal-accent));
+}
+.date-mark-avatar-groups button[aria-pressed="true"]{border-color:currentColor;font-weight:700}
+.date-mark-avatar-groups button:focus-visible{outline:2px solid var(--route-deep,var(--modal-accent));outline-offset:2px}
+.date-mark-avatar-toolbar [data-avatar-current]{color:var(--route-muted,#475569);font-size:.76rem}
 .date-mark-avatar-options{
   display:grid;
-  grid-template-columns:repeat(8,minmax(0,1fr));
+  grid-template-columns:repeat(6,minmax(0,1fr));
   gap:6px;
   justify-items:center;
+}
+@media(min-width:541px){
+  .date-mark-avatars:has([data-avatar-group="birthday"][aria-pressed="true"]) .date-mark-avatar-options{grid-template-columns:repeat(8,minmax(0,1fr))}
 }
 .date-mark-avatar-option{
   display:block;
@@ -861,7 +892,7 @@
   border-radius:50%;
   padding:2px;
   background:rgba(255,255,255,.78);
-  box-shadow:0 4px 10px -4px rgba(15,23,42,.14),0 0 0 1px rgba(148,163,184,.25);
+  box-shadow:0 4px 10px -4px rgba(15,23,42,.14),0 0 0 1px var(--route-line,rgba(148,163,184,.25));
   cursor:pointer;
 }
 .date-mark-avatar-option img{
@@ -880,7 +911,7 @@
   opacity:0;
   cursor:inherit;
 }
-.date-mark-avatar-option:has(:checked){border-color:#2e4ae2}
+.date-mark-avatar-option:has(:checked){border-color:var(--route-accent,var(--modal-accent))}
 .date-mark-avatar-option:has(:checked)::after{
   content:"✓";
   position:absolute;
@@ -892,12 +923,12 @@
   height:16px;
   border:1px solid #fff;
   border-radius:50%;
-  background:#2e4ae2;
+  background:var(--route-deep,var(--modal-accent));
   color:#fff;
   font:bold 12px/1 system-ui,sans-serif;
   pointer-events:none;
 }
-.date-mark-avatar-option:has(:focus-visible){outline:2px solid #0f172a;outline-offset:2px}
+.date-mark-avatar-option:has(:focus-visible){outline:2px solid var(--route-deep,var(--modal-accent));outline-offset:2px}
 .date-mark-avatar-option:has(:disabled){opacity:.65;cursor:default}
 @media(max-width:540px){
   .date-mark-avatar-options{grid-template-columns:repeat(4,minmax(0,1fr))}

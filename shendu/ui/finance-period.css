@@ -1,7 +1,7 @@
-.finance-period-control{display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:0;border:0;border-radius:99px;background:transparent;box-shadow:none;color:var(--workspace-ink,#1c3f35)}
+.finance-period-control{display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:0;border:0;border-radius:99px;background:transparent;box-shadow:none;color:var(--route-deep,var(--workspace-ink,#1c3f35))}
 .finance-period-control .finance-period-arrow{display:grid;place-items:center;width:34px;min-height:36px;padding:0;border:0;background:transparent;box-shadow:none;color:inherit;border-radius:99px}
 .finance-period-trigger{display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;min-width:128px;padding:4px 10px;border:0;background:transparent;box-shadow:none;border-radius:99px;color:inherit;font:600 17px/1.3 "Noto Serif SC","Songti SC",serif;letter-spacing:.01em}
-.finance-period-trigger small{font-size:13px;font-weight:400;margin-left:1px;color:var(--muted-foreground,#6e7d73)}
+.finance-period-trigger small{font-size:13px;font-weight:400;margin-left:1px;color:var(--route-muted,var(--muted-foreground,#6e7d73))}
 .finance-period-control button:focus-visible,.finance-day-trigger:focus-visible{outline:2px solid var(--ring,#176b67);outline-offset:2px}
 .finance-period-control button:disabled{opacity:.4}
 .finance-period-control button:not(:disabled):hover,.finance-day-trigger:not(:disabled):hover{background:var(--accent,#e9efea)}
@@ -13,7 +13,7 @@
 .finance-period-menu [role="menuitem"][data-highlighted]{background:var(--accent,#e9efea);color:var(--accent-foreground,#244b43);outline:none}
 .finance-period-months>[aria-current="date"]{background:var(--primary,#176b67);color:var(--primary-foreground,#fff)}
 .finance-period-menu .finance-period-today{justify-content:center;min-height:38px;padding:7px;border-top:1px solid var(--border,#e5e9df);border-radius:0;margin-top:10px;font-size:14px;color:var(--primary,#176b67)}
-.finance-day-trigger{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:6px 8px;border:0;border-radius:7px;background:transparent;box-shadow:none;color:var(--foreground,#314b3b);font:500 14px/1.5 "Noto Sans SC","Microsoft YaHei",sans-serif;white-space:nowrap}
+.finance-day-trigger{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:6px 8px;border:0;border-radius:7px;background:transparent;box-shadow:none;color:var(--route-deep,var(--foreground,#314b3b));font:500 14px/1.5 "Noto Sans SC","Microsoft YaHei",sans-serif;white-space:nowrap}
 .finance-day-menu{z-index:110;width:max-content;max-width:calc(100vw - 24px);padding:10px;border:1px solid rgba(255,255,255,.90);border-radius:16px;background:rgba(255,255,255,.86);backdrop-filter:blur(28px) saturate(165%);-webkit-backdrop-filter:blur(28px) saturate(165%);color:var(--popover-foreground,#28473b);box-shadow:inset 0 1.5px 1px #fff,0 18px 42px -12px rgba(15,23,42,.20),0 0 0 1px rgba(15,23,42,.08)}
 .finance-day-menu [data-slot="calendar"]{--cell-size:34px;padding:0}.finance-day-menu .rdp-root{margin:0}.finance-day-menu .rdp-month_caption{height:36px;justify-content:center}.finance-day-menu .rdp-caption_label{font-size:14px}.finance-day-menu button{min-width:0}.finance-day-menu .rdp-month_grid{width:100%}
 .finance-day-menu .rdp-day_button{width:var(--cell-size);height:var(--cell-size);padding:0;border:0;border-radius:7px;background:transparent;color:inherit;box-shadow:none;font:400 14px/1.4 "Noto Sans SC","Microsoft YaHei",sans-serif}

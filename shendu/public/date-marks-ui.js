@@ -1,4 +1,4 @@
-import {DATE_MARK_AVATARS, dateMarkAvatar, dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.0.0-portraits1';
+import {DATE_MARK_AVATAR_GROUPS, DATE_MARK_AVATARS, dateMarkAvatar, dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.0.0-date-art1';
 
 const API = '/api/date-marks';
 const UPCOMING_PREVIEW_LIMIT = 5;
@@ -27,7 +27,48 @@ function originalDate(entry, lunarDates) {
 }
 
 const PALETTE_COUNT = 10;
-const avatarSrc = avatar => `/assets/date-marks/avatars/${avatar}.webp?v=1.0.0-portraits1`;
+const avatarSrc = avatar => `/assets/date-marks/avatars/${avatar}.webp?v=1.0.0-date-art1`;
+
+function bindAvatarPicker(form, draft, render) {
+  const selected = form.elements.namedItem('avatar');
+  selected.value = dateMarkAvatar(draft);
+  let pinned = draft.avatarPinned ?? Boolean(draft.avatar);
+  let group = draft.avatarGroup || Object.keys(DATE_MARK_AVATAR_GROUPS).find(key => Object.hasOwn(DATE_MARK_AVATAR_GROUPS[key], selected.value));
+  const filters = form.querySelectorAll('[data-avatar-group]');
+  const grid = form.querySelector('.date-mark-avatar-options');
+  const summary = form.querySelector('[data-avatar-current]');
+  function showGroup(nextGroup) {
+    group = nextGroup;
+    for (const button of filters) button.setAttribute('aria-pressed', String(button.dataset.avatarGroup === group));
+    summary.textContent = `已选 · ${DATE_MARK_AVATARS[selected.value]}`;
+    render(grid, Object.entries(DATE_MARK_AVATAR_GROUPS[group]).map(([id, label]) => `
+      <label class="date-mark-avatar-option" title="${label}">
+        <input type="radio" name="avatarChoice" value="${id}" aria-label="${label}"${id === selected.value ? ' checked' : ''}>
+        <img src="${avatarSrc(id)}" alt="" width="48" height="48" draggable="false">
+      </label>`).join(''));
+  }
+  for (const button of filters) button.addEventListener('click', () => {
+    if (button.dataset.avatarGroup !== group) showGroup(button.dataset.avatarGroup);
+  });
+  function selectAvatar(event) {
+    const input = event.target;
+    if (!input.matches('input[name="avatarChoice"]:checked')) return;
+    pinned = true;
+    selected.value = input.value;
+    summary.textContent = `已选 · ${DATE_MARK_AVATARS[selected.value]}`;
+  }
+  // A click on the suggested, already-checked radio also makes it an explicit choice.
+  grid.addEventListener('click', selectAvatar);
+  grid.addEventListener('change', selectAvatar);
+  showGroup(group);
+  return {
+    setKind(kind) {
+      if (!pinned) selected.value = dateMarkAvatar({kind, id: draft.id});
+      showGroup(kind);
+    },
+    draftState: () => ({avatarGroup: group, avatarPinned: pinned}),
+  };
+}
 const EDIT_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const DELETE_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>';
 
@@ -337,7 +378,6 @@ export function mountDateMarksPage(container, {request, render, openModal, close
 
   function edit(entry, draft = entry || {kind: 'countdown', date: today}) {
     const initialKind = KINDS[draft.kind];
-    const selectedAvatar = dateMarkAvatar(draft);
     let id = draft.id || entry?.id;
     openModal(`<div class="modal-head"><div><span class="modal-kicker">DATE ARCHIVE</span><h2>${entry ? '编辑日期' : '新建日期'}</h2><p>${entry ? '修改名称、关系、日期或备注，保存后同步更新。' : '写下重要日程与人物关系；纪念日与生日将按年循环提醒。'}</p></div><button class="modal-close" type="button" data-close aria-label="关闭弹窗">×</button></div>
       <form id="date-mark-form" novalidate>
@@ -364,13 +404,15 @@ export function mountDateMarksPage(container, {request, render, openModal, close
             </div>
           </div>
           <fieldset class="date-mark-panel date-mark-avatars">
-            <legend>人物头像</legend>
-            <div class="date-mark-avatar-options">${Object.entries(DATE_MARK_AVATARS).map(([avatar, label]) => `
-              <label class="date-mark-avatar-option" title="${label}">
-                <input type="radio" name="avatar" value="${avatar}" aria-label="${label}"${avatar === selectedAvatar ? ' checked' : ''}>
-                <img src="${avatarSrc(avatar)}" alt="" width="48" height="48" draggable="false">
-              </label>`).join('')}
+            <legend>日期插画</legend>
+            <input type="hidden" name="avatar">
+            <div class="date-mark-avatar-toolbar">
+              <div class="date-mark-avatar-groups" role="group" aria-label="插画分类">
+                ${Object.keys(DATE_MARK_AVATAR_GROUPS).map(kind => `<button type="button" data-avatar-group="${kind}" aria-controls="date-mark-avatar-options">${KINDS[kind].label}</button>`).join('')}
+              </div>
+              <span data-avatar-current></span>
             </div>
+            <div class="date-mark-avatar-options" id="date-mark-avatar-options"></div>
           </fieldset>
           <div class="date-mark-panel is-schedule">
             <div class="field date-mark-date-field" data-date-solar>
@@ -401,6 +443,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     const form = doc.querySelector('#modal-root #date-mark-form');
     if (!form) return;
     const field = name => form.elements.namedItem(name);
+    const avatarPicker = bindAvatarPicker(form, draft, render);
     const title = field('title');
     const relation = field('relation');
     const date = field('date');
@@ -478,7 +521,10 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       form.querySelector('[data-date-lunar-legend]').textContent = `农历${meta.dateLabel}`;
       title.placeholder = meta.placeholder;
     }
-    kind.addEventListener('change', () => updateMode());
+    kind.addEventListener('change', () => {
+      avatarPicker.setKind(kind.value);
+      updateMode();
+    });
     calendar.addEventListener('change', () => updateMode());
     year.addEventListener('input', () => {
       if (year.checkValidity()) updateMonths(Number(month.value), Number(day.value));
@@ -527,10 +573,10 @@ export function mountDateMarksPage(container, {request, render, openModal, close
         }
         return marksMatch(entry, updated)
           ? '已载入最新列表，可以继续保存。'
-          : `最新记录为「${updated.title}」${updated.relation ? `（${updated.relation}）` : ''}，头像为${DATE_MARK_AVATARS[dateMarkAvatar(updated)]}，${calendarOf(updated) === 'lunar' ? '按农历重复，' : ''}${formatMarkDate(updated.date)}${updated.note ? `，备注「${updated.note}」` : ''}。保存将使用本次填写的内容。`;
+          : `最新记录为「${updated.title}」${updated.relation ? `（${updated.relation}）` : ''}，插画为${DATE_MARK_AVATARS[dateMarkAvatar(updated)]}，${calendarOf(updated) === 'lunar' ? '按农历重复，' : ''}${formatMarkDate(updated.date)}${updated.note ? `，备注「${updated.note}」` : ''}。保存将使用本次填写的内容。`;
       },
       reauth() {
-        const value = {...formValues(), id, initialValues};
+        const value = {...formValues(), ...avatarPicker.draftState(), id, initialValues};
         return () => edit(entry, value);
       },
     });
