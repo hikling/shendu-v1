@@ -145,7 +145,7 @@ body:has(.history-page, .actions-page, #finance-workspace, #date-marks-workspace
 body:has(.actions-page) .sd-dialog.modal.verification-dialog,
 body:has(#date-marks-workspace) .sd-dialog.modal.date-marks-dialog:not(:has(#date-mark-delete-form)),
 body:has(#finance-workspace) .sd-dialog.modal:is(.finance-dialog, .finance-image-dialog) {
-  --modal-head-bg: linear-gradient(140deg, color-mix(in srgb, var(--route-soft) 72%, rgba(255,255,255,.64)) 0%, rgba(255,255,255,.52) 100%);
+  --modal-head-bg: linear-gradient(140deg, color-mix(in srgb, var(--route-soft) 55%, var(--glass-bg-strong)) 0%, var(--glass-bg) 100%);
   --modal-btn-bg: var(--route-gradient);
   --modal-accent: var(--route-accent);
   --modal-accent-soft: var(--route-soft);

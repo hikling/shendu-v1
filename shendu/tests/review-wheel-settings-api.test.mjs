@@ -111,3 +111,18 @@ test('whole-site backup restores separate wheel values and old settings use the 
   assert.equal((await theme(disabled.cookie)).reviewWheelNavigation,true);assert.equal((await theme(disabled.cookie)).reduceMotion,true);assert.equal((await theme(enabled.cookie)).reviewWheelNavigation,true);
   assert.equal(db.prepare("SELECT value FROM schema_meta WHERE key='schema_version'").get().value,'9');
 });
+
+test('glassOpacity defaults to 42, normalizes bounds 10..90, and persists across logins and backups',async()=>{
+  const member=await account();
+  assert.equal((await theme(member.cookie)).glassOpacity,42);
+  for(const [raw,expected] of [[5,10],[18,18],[28.6,29],[140,90],['invalid',42]]){
+    const saved=await api('/api/settings',{method:'PUT',auth:member.cookie,body:{theme:{preset:'保留旧配色',primary:'#123456',secondary:'#234567',tertiary:'#345678',reduceMotion:false,reviewWheelNavigation:true,glassOpacity:raw}}});
+    assert.equal(saved.status,200,saved.text);
+    assert.equal(saved.value.theme.glassOpacity,expected);
+  }
+  const saved24=await api('/api/settings',{method:'PUT',auth:member.cookie,body:{theme:{preset:'保留旧配色',primary:'#123456',secondary:'#234567',tertiary:'#345678',reduceMotion:true,reviewWheelNavigation:false,glassOpacity:24}}});
+  assert.equal(saved24.status,200);
+  const afterLogin=await theme(await login(member.username));
+  assert.equal(afterLogin.glassOpacity,24);
+  assert.equal((await theme(ownerCookie)).glassOpacity,42);
+});

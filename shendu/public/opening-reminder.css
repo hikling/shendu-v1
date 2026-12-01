@@ -29,7 +29,7 @@
   margin:0!important;
   border:0!important;
   border-bottom:1px solid rgba(255,255,255,.78)!important;
-  background:linear-gradient(140deg,rgba(224,242,254,.54) 0%,rgba(236,253,245,.56) 54%,rgba(255,255,255,.60) 100%)!important;
+  background:linear-gradient(140deg,color-mix(in srgb,#38bdf8 12%,var(--glass-bg-strong)) 0%,color-mix(in srgb,#2dd4bf 10%,var(--glass-bg)) 54%,var(--glass-bg) 100%)!important;
   box-shadow:inset 0 1.5px 0 rgba(255,255,255,.96),inset 0 -1px 0 rgba(255,255,255,.42)!important;
 }
 

@@ -441,10 +441,11 @@ const defaultStage = () => ({
   ],
   reviewTemplates: freshReviewTemplates(), actionTemplate: {...ACTION_TEMPLATE_DEFAULTS}
 });
-const defaultTheme = () => ({ preset: '潮汐青', primary: '#176B67', secondary: '#A86436', tertiary: '#536C9C', reduceMotion: false, reviewWheelNavigation: true });
+const defaultTheme = () => ({ preset: '潮汐青', primary: '#176B67', secondary: '#A86436', tertiary: '#536C9C', reduceMotion: false, reviewWheelNavigation: true, glassOpacity: 42 });
 const normalizeTheme = value => {
   const defaults=defaultTheme(),source=isPlainObject(value)?value:{},color=(key)=>/^#[0-9a-f]{6}$/i.test(String(source[key]||''))?String(source[key]).toUpperCase():defaults[key];
-  return {preset:templateText(source.preset,defaults.preset,40),primary:color('primary'),secondary:color('secondary'),tertiary:color('tertiary'),reduceMotion:source.reduceMotion===true,reviewWheelNavigation:source.reviewWheelNavigation!==false};
+  const rawGlass=Number(source.glassOpacity),glassOpacity=Number.isFinite(rawGlass)?Math.min(90,Math.max(10,Math.round(rawGlass))):defaults.glassOpacity;
+  return {preset:templateText(source.preset,defaults.preset,40),primary:color('primary'),secondary:color('secondary'),tertiary:color('tertiary'),reduceMotion:source.reduceMotion===true,reviewWheelNavigation:source.reviewWheelNavigation!==false,glassOpacity};
 };
 const recordOut = r => {
   const titleScope=dataScope('record',r.user_id,r.id,'title'),dataValueScope=dataScope('record',r.user_id,r.id,'data'),verificationScope=dataScope('record',r.user_id,r.id,'verification');

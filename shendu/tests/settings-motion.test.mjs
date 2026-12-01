@@ -21,11 +21,18 @@ test('legacy custom colors retain the approved brand while reduced motion still 
     assert.equal(document.documentElement.style.getPropertyValue(`--${key}`),value);
     assert.equal(document.documentElement.style.getPropertyValue(`--${key}-contrast`),'#fff');
   }
+  assert.equal(document.documentElement.style.getPropertyValue('--glass-bg'),'rgba(255,255,255,0.42)');
   assert.equal(document.body.classList.contains('reduce-motion'),false);
-  apply({...theme,reduceMotion:true});
+  apply({...theme,reduceMotion:true,glassOpacity:20});
+  assert.equal(document.documentElement.style.getPropertyValue('--glass-bg'),'rgba(255,255,255,0.2)');
   assert.equal(document.body.classList.contains('reduce-motion'),true);
   assert.equal(canceled,1);
+  apply({...theme,glassOpacity:5});
+  assert.equal(document.documentElement.style.getPropertyValue('--glass-bg'),'rgba(255,255,255,0.1)');
+  apply({...theme,glassOpacity:120});
+  assert.equal(document.documentElement.style.getPropertyValue('--glass-bg'),'rgba(255,255,255,0.9)');
   apply();
+  assert.equal(document.documentElement.style.getPropertyValue('--glass-bg'),'rgba(255,255,255,0.42)');
   assert.equal(document.body.classList.contains('reduce-motion'),false);
   assert.equal(theme.primary,'#FFFFFF');
   dom.window.close();
@@ -55,14 +62,14 @@ test('settings saves both interaction preferences through the existing API and p
   checkbox.checked=true;submit();submit();
   assert.equal(calls.length,1);
   assert.equal(calls[0].path,'/api/settings');assert.equal(calls[0].method,'PUT');
-  assert.deepEqual(calls[0].body,{theme:{...original,reduceMotion:true,reviewWheelNavigation:true}});
+  assert.deepEqual(calls[0].body,{theme:{...original,reduceMotion:true,reviewWheelNavigation:true,glassOpacity:42}});
   assert.equal(original.reduceMotion,false);
   assert.equal(form.getAttribute('aria-busy'),'true');
   assert.equal($('fieldset',form).disabled,true);
   assert.equal(state.saving,true);
   assert.equal($('#modal-root').childElementCount,0,'settings is a page, not a dialog');
   finish({theme:calls[0].body.theme});await flush();
-  assert.deepEqual(state.theme,{...original,reduceMotion:true,reviewWheelNavigation:true});
+  assert.deepEqual(state.theme,{...original,reduceMotion:true,reviewWheelNavigation:true,glassOpacity:42});
   assert.equal(applied[0],state.theme);assert.deepEqual(notices,[['偏好已保存']]);
   assert.equal(form.isConnected,true);assert.equal(form.hasAttribute('aria-busy'),false);
   assert.equal($('fieldset',form).disabled,false);assert.equal($('#modal-root').dataset.persistent,'0');
@@ -131,4 +138,22 @@ test('wheel off persists alongside independent reduced motion, survives failure 
   f.submit();finish({theme:f.calls[1].body.theme});await flush();assert.equal(f.state.theme.reviewWheelNavigation,false);assert.equal(f.state.theme.reduceMotion,true);assert.equal(f.state.dirty,false);
   const reopened=settingsFixture(async body=>({theme:body.theme}),f.state.theme);assert.equal(reopened.form.elements.reviewWheelNavigation.checked,false);assert.equal(reopened.checkbox.checked,true);
   f.dom.window.close();reopened.dom.window.close();
+});
+
+test('glassOpacity slider previews live, marks dirty only when changed, resets to 42, and persists',async()=>{
+  let finish;
+  const f=settingsFixture(()=>new Promise(resolve=>{finish=resolve})),slider=f.form.elements.glassOpacity,reset=f.$('[data-glass-opacity-reset]',f.form),out=f.$('[data-glass-opacity-value]',f.form);
+  assert.equal(slider.value,'42');assert.equal(out.textContent,'42%');
+  slider.value='24';slider.dispatchEvent(new f.dom.window.Event('input',{bubbles:true}));
+  assert.equal(out.textContent,'24%');assert.equal(f.state.dirty,true);
+  assert.equal(f.applied.at(-1).glassOpacity,24);
+  reset.click();
+  assert.equal(slider.value,'42');assert.equal(out.textContent,'42%');assert.equal(f.state.dirty,false);
+  assert.equal(f.applied.at(-1).glassOpacity,42);
+  slider.value='68';slider.dispatchEvent(new f.dom.window.Event('input',{bubbles:true}));
+  f.submit();
+  assert.equal(f.calls[0].body.theme.glassOpacity,68);
+  finish({theme:f.calls[0].body.theme});await flush();
+  assert.equal(f.state.theme.glassOpacity,68);assert.equal(f.state.dirty,false);
+  f.dom.window.close();
 });

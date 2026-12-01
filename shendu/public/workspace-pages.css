@@ -173,18 +173,25 @@
 .workspace-setting-enter{display:flex;align-items:center;gap:17px;margin-top:16px;color:#566a4b;font-size:.6rem;font-weight:650}
 .workspace-setting-enter>span{font-size:.95rem}
 .workspace-setting-art{width:100px;align-self:center}
-.workspace-settings-menu [data-settings-target="stage"]{--workspace-tone:#345585}
-.workspace-settings-menu [data-settings-target="guide"]{--workspace-tone:#15584e;grid-column:1/-1;min-height:112px}
+.workspace-settings-menu [data-settings-target="stage"]{--workspace-tone:#2563eb;--setting-tint:rgba(191,219,254,.42)}
+.workspace-settings-menu [data-settings-target="activity"]{--workspace-tone:#7c3aed;--setting-tint:rgba(221,214,254,.42)}
+.workspace-settings-menu [data-settings-target="guide"]{--workspace-tone:#db2777;--setting-tint:rgba(251,207,232,.40);grid-column:1/-1;min-height:112px}
+.workspace-settings.workspace-page .settings-menu-item{background:linear-gradient(142deg,var(--setting-tint,rgba(224,242,254,.36)) 0%,transparent 72%),var(--glass-sheen)}
 .workspace-dialog .workspace-form{min-width:0}
-.workspace-motion-form{margin-top:16px;padding:17px 20px;border:1px solid var(--glass-border);border-radius:20px;background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);box-shadow:var(--glass-shadow)}
+.workspace-motion-form{--workspace-tone:#0284c7;margin-top:16px;padding:17px 20px;border:1px solid var(--glass-border);border-radius:20px;background:var(--glass-sheen);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);box-shadow:var(--glass-shadow);accent-color:#0284c7}
 .workspace-motion-form fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:0;min-width:0;margin:0;padding:0;border:0}
 .workspace-preference-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px;padding:18px 0}
 .workspace-preference-row:first-child{padding-top:0}
-.workspace-preference-row+.workspace-preference-row{border-top:1px solid var(--workspace-line,#d8decf)}
-.workspace-preferences-actions{display:flex;justify-content:flex-end;padding-top:4px}
+.workspace-preference-row+.workspace-preference-row{border-top:1px solid var(--workspace-line,rgba(255,255,255,.55))}
+.workspace-preferences-actions{display:flex;justify-content:flex-end;padding-top:8px}
 .workspace-motion-copy{min-width:0}
 .workspace-motion-copy label{color:var(--workspace-ink);font:900 1rem/1.6 "SimSun","宋体","Noto Serif SC",serif;cursor:pointer}
 .workspace-motion-copy p{margin:5px 0 0;color:var(--workspace-muted);font-size:.66rem;line-height:1.8;overflow-wrap:anywhere}
+.workspace-range-control{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.workspace-range-control input[type="range"]{width:184px;height:6px;accent-color:var(--workspace-tone,#0284c7);cursor:pointer}
+.workspace-range-value{display:inline-flex;align-items:center;justify-content:center;min-width:54px;padding:4px 10px;border:1px solid rgba(255,255,255,.9);border-radius:999px;background:rgba(255,255,255,.76);box-shadow:var(--glass-shadow-sm);color:var(--workspace-ink);font:700 .74rem/1.3 "JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.workspace-range-reset{padding:2px 4px;border:0;background:transparent;color:var(--workspace-tone,#0284c7);font-size:.7rem;font-weight:650;cursor:pointer}
+.workspace-range-reset[hidden]{display:none}
 .workspace-motion-form .btn{min-height:40px;padding:8px 15px;white-space:normal;font-size:.7rem;box-shadow:none}
 .workspace-motion-form[aria-busy="true"]{opacity:.7}
 .workspace-dialog .modal-actions{border-top:1px solid var(--workspace-line);padding-top:17px;margin-top:20px;flex-wrap:wrap}
@@ -458,7 +465,7 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 }
 
 .sd-dialog.modal{
-  --modal-head-bg:linear-gradient(142deg,rgba(232,238,255,.72) 0%,rgba(255,255,255,.52) 100%);
+  --modal-head-bg:linear-gradient(142deg,color-mix(in srgb,var(--modal-accent) 13%,var(--glass-bg-strong)) 0%,var(--glass-bg) 100%);
   --modal-btn-bg:linear-gradient(128deg,#2c3e8c 0%,#3e54ba 56%,#4f67d8 100%);
   --modal-surface:rgba(255,255,255,.58);
   --modal-accent:#3649cf;
@@ -480,35 +487,35 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 .sd-dialog.modal.verification-dialog{width:min(688px,calc(100vw - 24px))}
 .sd-dialog.modal.date-marks-dialog{
   width:min(608px,calc(100vw - 24px));
-  --modal-head-bg:linear-gradient(140deg,rgba(224,234,255,.68) 0%,rgba(232,245,255,.58) 54%,rgba(255,255,255,.54) 100%);
+  --modal-head-bg:linear-gradient(140deg,color-mix(in srgb,#3b82f6 12%,var(--glass-bg-strong)) 0%,color-mix(in srgb,#06b6d4 10%,var(--glass-bg)) 54%,var(--glass-bg) 100%);
   --modal-btn-bg:linear-gradient(124deg,#2448d6 0%,#4f46e5 56%,#0ea5e9 100%);
   --modal-surface:#eef4fc;
   --modal-accent:#2e4ae2;
   --modal-accent-soft:rgba(238,243,255,.78);
 }
 .sd-dialog.modal:is(.finance-detail-dialog,.finance-storage-dialog,.finance-import-dialog,.finance-match-dialog,.finance-image-dialog){
-  --modal-head-bg:linear-gradient(140deg,rgba(220,248,242,.68) 0%,rgba(236,253,245,.56) 56%,rgba(255,255,255,.52) 100%);
+  --modal-head-bg:linear-gradient(140deg,color-mix(in srgb,#0d9488 13%,var(--glass-bg-strong)) 0%,color-mix(in srgb,#10b981 9%,var(--glass-bg)) 56%,var(--glass-bg) 100%);
   --modal-btn-bg:linear-gradient(126deg,#0f524c 0%,#0f766e 56%,#0d9488 100%);
   --modal-surface:#ecf7f4;
   --modal-accent:#0f766e;
   --modal-accent-soft:rgba(236,253,245,.78);
 }
 .sd-dialog.modal.verification-dialog{
-  --modal-head-bg:linear-gradient(140deg,rgba(224,242,254,.72) 0%,rgba(239,246,255,.56) 56%,rgba(255,255,255,.52) 100%);
+  --modal-head-bg:linear-gradient(140deg,color-mix(in srgb,#0284c7 13%,var(--glass-bg-strong)) 0%,color-mix(in srgb,#3b82f6 9%,var(--glass-bg)) 56%,var(--glass-bg) 100%);
   --modal-btn-bg:linear-gradient(126deg,#163e6c 0%,#0369a1 56%,#0284c7 100%);
   --modal-surface:#eef5fc;
   --modal-accent:#0369a1;
   --modal-accent-soft:rgba(224,242,254,.78);
 }
 .sd-dialog.modal.legacy-reauth{
-  --modal-head-bg:linear-gradient(140deg,rgba(243,232,255,.70) 0%,rgba(248,245,255,.58) 58%,rgba(255,255,255,.52) 100%);
+  --modal-head-bg:linear-gradient(140deg,color-mix(in srgb,#7c3aed 13%,var(--glass-bg-strong)) 0%,color-mix(in srgb,#8b5cf6 9%,var(--glass-bg)) 58%,var(--glass-bg) 100%);
   --modal-btn-bg:linear-gradient(128deg,#4c1d95 0%,#6d28d9 58%,#7c3aed 100%);
   --modal-surface:#f4effb;
   --modal-accent:#6d28d9;
   --modal-accent-soft:rgba(243,232,255,.78);
 }
 .sd-dialog.modal:not(.verification-dialog):has(.btn-red,.btn-danger,#date-mark-delete-form,#apply-restore,#delete-user-form,#delete-draft-confirm,#delete-target-confirm){
-  --modal-head-bg:linear-gradient(140deg,rgba(255,232,237,.74) 0%,rgba(255,241,244,.58) 56%,rgba(255,255,255,.52) 100%);
+  --modal-head-bg:linear-gradient(140deg,color-mix(in srgb,#e11d48 13%,var(--glass-bg-strong)) 0%,color-mix(in srgb,#fb7185 9%,var(--glass-bg)) 56%,var(--glass-bg) 100%);
   --modal-btn-bg:linear-gradient(126deg,#9f1239 0%,#be123c 56%,#e11d48 100%);
   --modal-surface:#fcf0f3;
   --modal-accent:#be123c;
