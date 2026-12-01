@@ -432,9 +432,9 @@
 
 /* Per-card distinct gradient top palettes so every card stands out */
 .date-mark-card {
-  --c-a:#2c55e8;
-  --c-b:#5140db;
-  --c-c:#16a2ca;
+  --c-a:#3b82f6;
+  --c-b:#6366f1;
+  --c-c:#06b6d4;
   --c-tint:#eff5ff;
   --c-tint-deep:#dbe8fe;
   --c-tint-border:#c9dafc;
@@ -443,6 +443,7 @@
   flex:1;
   display:flex;
   flex-direction:column;
+  justify-content:flex-start;
   min-width:0;
   margin:0;
   padding:0;
@@ -462,52 +463,52 @@
   box-shadow:var(--glass-shadow-hover);
 }
 .date-mark-card[data-palette="1"] {
-  --c-a:#dc3d63;--c-b:#eb5d46;--c-c:#f4933b;
+  --c-a:#f43f5e;--c-b:#fb7185;--c-c:#fb923c;
   --c-tint:#fff2f2;--c-tint-deep:#ffe0e0;--c-tint-border:#facbcc;
   --c-ink:#a3223e;--c-dot:#f97316;
 }
 .date-mark-card[data-palette="2"] {
-  --c-a:#0c6b60;--c-b:#148c77;--c-c:#2ec29b;
+  --c-a:#059669;--c-b:#10b981;--c-c:#22d3ee;
   --c-tint:#ecfdf6;--c-tint-deep:#d1fae8;--c-tint-border:#b7f0d7;
   --c-ink:#0f5d52;--c-dot:#10b981;
 }
 .date-mark-card[data-palette="3"] {
-  --c-a:#6832d1;--c-b:#963ec7;--c-c:#dc528f;
+  --c-a:#7c3aed;--c-b:#a855f7;--c-c:#ec4899;
   --c-tint:#f8f1ff;--c-tint-deep:#eedcfe;--c-tint-border:#dfc4fc;
   --c-ink:#5b259c;--c-dot:#d946ef;
 }
 .date-mark-card[data-palette="4"] {
-  --c-a:#1467dd;--c-b:#1c8fd9;--c-c:#27c0c4;
+  --c-a:#0ea5e9;--c-b:#38bdf8;--c-c:#2dd4bf;
   --c-tint:#edf7ff;--c-tint-deep:#d7ecfd;--c-tint-border:#bfe0fa;
   --c-ink:#0e4f96;--c-dot:#0ea5e9;
 }
 .date-mark-card[data-palette="5"] {
-  --c-a:#b8422b;--c-b:#d5672c;--c-c:#ea9f35;
+  --c-a:#ea580c;--c-b:#f59e0b;--c-c:#fbbf24;
   --c-tint:#fff5ed;--c-tint-deep:#fee4d1;--c-tint-border:#fad0b3;
   --c-ink:#8f311e;--c-dot:#ea580c;
 }
 .date-mark-card[data-palette="6"] {
-  --c-a:#253ca6;--c-b:#3a62cf;--c-c:#29adc0;
+  --c-a:#4f46e5;--c-b:#3b82f6;--c-c:#2dd4bf;
   --c-tint:#eef3ff;--c-tint-deep:#dae4fe;--c-tint-border:#c4d3fb;
   --c-ink:#1e3a8a;--c-dot:#06b6d4;
 }
 .date-mark-card[data-palette="7"] {
-  --c-a:#b52862;--c-b:#d6416c;--c-c:#ef7c6e;
+  --c-a:#db2777;--c-b:#ec4899;--c-c:#f472b6;
   --c-tint:#fff0f5;--c-tint-deep:#ffdbe7;--c-tint-border:#fcc2d5;
   --c-ink:#8d1c4a;--c-dot:#e11d48;
 }
 .date-mark-card[data-palette="8"] {
-  --c-a:#176b45;--c-b:#258b57;--c-c:#56b569;
+  --c-a:#0d9488;--c-b:#14b8a6;--c-c:#34d399;
   --c-tint:#effbf3;--c-tint-deep:#d6f5e1;--c-tint-border:#b7ebc9;
   --c-ink:#145338;--c-dot:#16a34a;
 }
 .date-mark-card[data-palette="9"] {
-  --c-a:#4237b5;--c-b:#6556de;--c-c:#a862da;
+  --c-a:#6366f1;--c-b:#8b5cf6;--c-c:#e879f9;
   --c-tint:#f3f1ff;--c-tint-deep:#e4dffe;--c-tint-border:#d1c8fb;
   --c-ink:#3c2e9c;--c-dot:#8b5cf6;
 }
 .date-mark-card.is-today {
-  border-color:color-mix(in srgb,var(--c-b) 40%,#fff);
+  border-color:color-mix(in srgb,var(--c-b) 42%,#fff);
 }
 
 /* Header Banner + Overlapping Medallion Seam */
@@ -520,16 +521,35 @@
   flex-direction:column;
   justify-content:space-between;
   gap:10px;
-  min-height:90px;
-  padding:12px 14px 10px 98px;
-  border-bottom:1px solid rgba(255,255,255,.78);
-  background:linear-gradient(128deg,color-mix(in srgb,var(--c-tint-deep) 68%,rgba(255,255,255,.58)) 0%,color-mix(in srgb,var(--c-tint) 60%,rgba(255,255,255,.46)) 100%);
-  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.94),inset 0 -1px 0 rgba(255,255,255,.4);
-  color:var(--c-ink);
+  min-height:92px;
+  padding:13px 14px 11px 98px;
+  border-bottom:1px solid rgba(255,255,255,.46);
+  background:linear-gradient(120deg,var(--c-a) 0%,var(--c-b) 50%,var(--c-c) 100%);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(255,255,255,.28);
+  color:#fff;
 }
 .date-mark-cover::before,
 .date-mark-cover::after {
-  content:none;
+  content:"";
+  position:absolute;
+  z-index:-1;
+  border-radius:50%;
+  pointer-events:none;
+}
+.date-mark-cover::before {
+  width:220px;
+  height:220px;
+  top:-96px;
+  right:-42px;
+  border:1.5px solid rgba(255,255,255,.24);
+  background:radial-gradient(circle,rgba(255,255,255,.26) 0%,rgba(255,255,255,0) 68%);
+}
+.date-mark-cover::after {
+  width:140px;
+  height:140px;
+  top:-52px;
+  right:-10px;
+  border:1.5px solid rgba(255,255,255,.28);
 }
 .date-marks-pill-spacer{}
 .date-mark-cover-bar {
@@ -544,16 +564,16 @@
   align-items:center;
   gap:6px;
   padding:3px 10px;
-  border:1px solid color-mix(in srgb,var(--c-b) 18%,rgba(255,255,255,.94));
+  border:1px solid rgba(255,255,255,.92);
   border-radius:999px;
-  background:rgba(255,255,255,.88);
-  backdrop-filter:blur(10px);
-  -webkit-backdrop-filter:blur(10px);
+  background:rgba(255,255,255,.86);
+  backdrop-filter:blur(10px) saturate(160%);
+  -webkit-backdrop-filter:blur(10px) saturate(160%);
   color:var(--c-ink);
   font-size:.73rem;
   font-weight:700;
   line-height:1.35;
-  box-shadow:inset 0 1px 0 #fff,0 3px 10px -4px rgba(15,23,42,.12);
+  box-shadow:inset 0 1px 0 #fff,0 4px 12px rgba(15,23,42,.15);
 }
 .date-mark-pill i {
   width:7px;
@@ -564,10 +584,10 @@
 .date-mark-card.is-today .date-mark-pill i {background:#10b981}
 .date-mark-cover h3 {
   margin:0;
-  color:var(--c-ink);
+  color:#fff;
   font:750 1.08rem/1.32 "Noto Sans SC","Microsoft YaHei",sans-serif;
   letter-spacing:.01em;
-  text-shadow:none;
+  text-shadow:0 1px 2px rgba(15,23,42,.18);
   overflow-wrap:anywhere;
 }
 

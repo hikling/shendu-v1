@@ -329,7 +329,7 @@ body.reduce-motion .workspace-page *,body.reduce-motion .workspace-dialog *{anim
 /* Operation dialogs keep their existing forms, confirmations and handlers. */
 .sd-dialog.modal:has(form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect-form,#site-restore-form,#target-form,#delete-user-form,#user-form)){
   --workspace-tone:#175c52;--workspace-soft:rgba(255,255,255,.66);--workspace-ink:#1d2e29;--workspace-muted:#52645d;--workspace-line:rgba(255,255,255,.55);
-  padding:25px 28px;border:1px solid var(--glass-border);border-radius:26px;background:rgba(255,255,255,.68);backdrop-filter:var(--glass-blur-heavy);-webkit-backdrop-filter:var(--glass-blur-heavy);color:var(--workspace-ink);font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;box-shadow:var(--glass-shadow-modal);
+  padding:25px 28px;border:1px solid var(--glass-border);border-radius:26px;background:var(--glass-sheen-strong);backdrop-filter:var(--glass-blur-heavy);-webkit-backdrop-filter:var(--glass-blur-heavy);color:var(--workspace-ink);font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;box-shadow:var(--glass-shadow-modal);
 }
 .sd-dialog.modal:has(form:is(#delete-user-form,#user-form)){--workspace-tone:#175c52;--workspace-soft:rgba(232,245,238,.66)}
 .sd-dialog.modal:has(form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect-form,#site-restore-form,#target-form,#delete-user-form,#user-form)) .modal-head{gap:18px;margin-bottom:21px;padding-bottom:18px;border-bottom:1px solid var(--workspace-line)}
@@ -459,9 +459,9 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 }
 
 .modal-backdrop{
-  background:rgba(15,23,42,.22)!important;
-  backdrop-filter:blur(22px) saturate(1.45);
-  -webkit-backdrop-filter:blur(22px) saturate(1.45);
+  background:rgba(15,23,42,.11)!important;
+  backdrop-filter:blur(5px) saturate(1.18);
+  -webkit-backdrop-filter:blur(5px) saturate(1.18);
 }
 
 .sd-dialog.modal{
