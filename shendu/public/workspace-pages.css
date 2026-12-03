@@ -477,7 +477,7 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
   border-radius:28px!important;
   padding:0!important;
   overflow:auto!important;
-  background:var(--glass-sheen-strong)!important;
+  background:linear-gradient(158deg,rgba(255,255,255,.92) 0%,rgba(255,255,255,.80) 54%,rgba(247,250,253,.88) 100%)!important;
   backdrop-filter:var(--glass-blur-heavy)!important;
   -webkit-backdrop-filter:var(--glass-blur-heavy)!important;
   box-shadow:var(--glass-shadow-modal)!important;
@@ -514,12 +514,38 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
   --modal-accent:#6d28d9;
   --modal-accent-soft:rgba(243,232,255,.78);
 }
-.sd-dialog.modal:not(.verification-dialog):has(.btn-red,.btn-danger,#date-mark-delete-form,#apply-restore,#delete-user-form,#delete-draft-confirm,#delete-target-confirm){
-  --modal-head-bg:linear-gradient(140deg,color-mix(in srgb,#e11d48 13%,var(--glass-bg-strong)) 0%,color-mix(in srgb,#fb7185 9%,var(--glass-bg)) 56%,var(--glass-bg) 100%);
-  --modal-btn-bg:linear-gradient(126deg,#9f1239 0%,#be123c 56%,#e11d48 100%);
-  --modal-surface:#fcf0f3;
+.sd-dialog.modal:not(.verification-dialog):has(#date-mark-delete-form,#apply-restore,#delete-user-form,#delete-draft-confirm,#delete-target-confirm){
+  --modal-head-bg:linear-gradient(142deg,rgba(255,243,245,.94) 0%,rgba(255,255,255,.86) 100%);
+  --modal-btn-bg:linear-gradient(128deg,#be123c 0%,#e11d48 100%);
+  --modal-surface:#fff5f7;
   --modal-accent:#be123c;
-  --modal-accent-soft:rgba(255,241,242,.78);
+  --modal-accent-soft:rgba(255,241,242,.84);
+}
+.sd-dialog.modal:has(#confirm-complete){
+  --modal-head-bg:linear-gradient(142deg,rgba(235,247,244,.94) 0%,rgba(255,255,255,.86) 100%);
+  --modal-btn-bg:linear-gradient(128deg,#15584e 0%,#1b7369 100%);
+  --modal-surface:#f3faf8;
+  --modal-accent:#17635b;
+  --modal-accent-soft:rgba(236,248,244,.86);
+}
+.sd-dialog.modal:has(#confirm-complete) #confirm-complete{
+  background:var(--modal-btn-bg)!important;
+  border-color:rgba(255,255,255,.32)!important;
+  color:#ffffff!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 8px 18px -6px rgba(21,88,78,.36)!important;
+}
+.sd-dialog.modal:has(#discard-change){
+  --modal-head-bg:linear-gradient(142deg,rgba(239,246,253,.94) 0%,rgba(255,255,255,.86) 100%);
+  --modal-btn-bg:linear-gradient(128deg,#225587 0%,#2e6da4 100%);
+  --modal-surface:#f3f8fc;
+  --modal-accent:#245c8f;
+  --modal-accent-soft:rgba(239,246,255,.86);
+}
+.sd-dialog.modal:has(#discard-change) .btn-danger{
+  background:linear-gradient(150deg,rgba(255,245,246,.94),rgba(255,228,233,.86))!important;
+  border-color:rgba(244,63,94,.34)!important;
+  color:#be123c!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 6px 14px -8px rgba(190,18,60,.18)!important;
 }
 
 .sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]{
@@ -545,8 +571,8 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
   box-shadow:inset 0 1.5px 0 rgba(255,255,255,.96),inset 0 -1px 0 rgba(255,255,255,.42)!important;
   color:#14202a!important;
 }
-.sd-dialog.modal .modal-head:has(> .modal-close){
-  padding-right:64px!important;
+.sd-dialog.modal .modal-head:has(.modal-close){
+  padding-right:74px!important;
 }
 .sd-dialog.modal .modal-head::before,
 .sd-dialog.modal .modal-head::after{
@@ -594,6 +620,7 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 /* Frosted Glass Top-Right Close Button */
 .sd-dialog.modal .modal-close{
   position:absolute!important;
+  z-index:4;
   top:18px!important;
   right:18px!important;
   width:34px!important;
@@ -643,14 +670,14 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 .sd-dialog.modal .verification-dialog-art{
   position:static!important;
   flex-shrink:0;
-  width:60px!important;
-  height:60px!important;
-  border:1px solid rgba(255,255,255,.92)!important;
-  border-radius:16px!important;
-  background:rgba(255,255,255,.72)!important;
-  backdrop-filter:blur(12px);
+  width:52px!important;
+  height:52px!important;
+  border:1px solid rgba(255,255,255,.90)!important;
+  border-radius:50%!important;
+  background:rgba(255,255,255,.68)!important;
+  backdrop-filter:none;
   padding:5px;
-  box-shadow:var(--glass-shadow-sm);
+  box-shadow:inset 0 1px 0 #fff,0 4px 10px -4px rgba(15,23,42,.10);
   display:flex;
   align-items:center;
   justify-content:center;
@@ -661,7 +688,7 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
   width:100%;
   height:100%;
   object-fit:contain;
-  border-radius:11px;
+  border-radius:50%;
 }
 
 /* Body Stage & Direct Form Padding */
@@ -679,17 +706,17 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
   margin:16px 24px 0!important;
 }
 
-/* Dot-Free Modern Frosted Segmented Controls Inside Modals */
+/* Crisp High-Contrast Segmented Controls Inside Modals */
 .sd-dialog.modal .sd-choice .sd-choice-group[data-slot="radio-group"]{
   display:grid!important;
   grid-auto-flow:column;
   grid-auto-columns:minmax(0,1fr);
   padding:4px;
   gap:4px;
-  border:1px solid rgba(255,255,255,.76);
+  border:1px solid rgba(148,163,184,.24);
   border-radius:13px;
-  background:rgba(255,255,255,.40);
-  box-shadow:inset 0 2px 5px rgba(15,23,42,.06);
+  background:rgba(15,23,42,.055);
+  box-shadow:inset 0 1.5px 3px rgba(15,23,42,.06),0 1px 0 rgba(255,255,255,.92);
 }
 .sd-dialog.modal .sd-choice .sd-choice-item[data-slot="radio-group-item"]{
   width:100%!important;
@@ -700,21 +727,26 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
   background:transparent!important;
   color:#475569!important;
   font-size:.82rem!important;
-  font-weight:500!important;
+  font-weight:550!important;
   justify-content:center!important;
   text-align:center!important;
   box-shadow:none!important;
+}
+.sd-dialog.modal .sd-choice .sd-choice-item:not([data-state="checked"]):not(:disabled):hover{
+  background:rgba(255,255,255,.68)!important;
+  color:var(--modal-accent)!important;
 }
 .sd-dialog.modal .sd-choice .sd-choice-item::before{
   display:none!important;
   content:none!important;
 }
-.sd-dialog.modal .sd-choice .sd-choice-item[data-state="checked"]{
-  border-color:rgba(255,255,255,.94)!important;
-  background:rgba(255,255,255,.88)!important;
-  color:var(--modal-accent)!important;
+.sd-dialog.modal .sd-choice .sd-choice-item[data-state="checked"],
+.sd-dialog.modal .sd-choice .sd-choice-item[data-state="checked"]:not(:disabled):hover{
+  border-color:rgba(255,255,255,.32)!important;
+  background:var(--modal-btn-bg,var(--modal-accent))!important;
+  color:#ffffff!important;
   font-weight:700!important;
-  box-shadow:inset 0 1px 0 #fff,0 4px 12px -2px rgba(15,23,42,.14)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 4px 12px -3px color-mix(in srgb,var(--modal-accent) 44%,transparent)!important;
 }
 
 /* Crisp Frosted Inputs Inside Modal */

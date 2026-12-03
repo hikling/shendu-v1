@@ -880,17 +880,17 @@
   display:inline-flex;
   gap:4px;
   flex-wrap:wrap;
-  padding:3px;
-  border:1px solid rgba(255,255,255,.82);
+  padding:4px;
+  border:1px solid rgba(148,163,184,.22);
   border-radius:12px;
-  background:rgba(255,255,255,.46);
-  box-shadow:var(--glass-shadow-well);
+  background:rgba(15,23,42,.055);
+  box-shadow:inset 0 1.5px 3px rgba(15,23,42,.06),0 1px 0 rgba(255,255,255,.92);
 }
 .date-mark-avatar-groups button{
   min-height:30px;
   border:1px solid transparent;
   border-radius:9px;
-  padding:4px 11px;
+  padding:4px 12px;
   background:transparent;
   color:var(--route-muted,#475569);
   font:inherit;
@@ -905,11 +905,11 @@
   color:var(--route-deep,var(--modal-accent));
 }
 .date-mark-avatar-groups button[aria-pressed="true"]{
-  background:rgba(255,255,255,.90);
-  border-color:color-mix(in srgb,var(--route-accent,var(--modal-accent)) 28%,rgba(255,255,255,.9));
-  color:var(--route-deep,var(--modal-accent));
+  background:var(--modal-btn-bg,var(--route-accent));
+  border-color:rgba(255,255,255,.32);
+  color:#ffffff;
   font-weight:700;
-  box-shadow:0 3px 10px -4px rgba(15,23,42,.14),inset 0 1px 0 #fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.36),0 4px 10px -3px color-mix(in srgb,var(--route-accent,var(--modal-accent)) 40%,transparent);
 }
 .date-mark-avatar-groups button:focus-visible{outline:2px solid var(--route-deep,var(--modal-accent));outline-offset:2px}
 .date-mark-avatar-options{
@@ -1010,7 +1010,7 @@
   border-radius:11px;
   background:rgba(255,255,255,.68);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.92);
-  color:#1d4ed8;
+  color:var(--route-deep,#823c5b);
   font-size:.79rem;
   font-weight:600;
 }
@@ -1053,6 +1053,191 @@
   line-height:1.65;
 }
 .date-marks-delete-latest:empty{display:none}
+.date-mark-lunar-sub{
+  margin-left:2px;
+  color:var(--date-muted,#64748b);
+  font-size:.86em;
+  font-weight:500;
+}
+.date-mark-date-native-sync{
+  position:absolute!important;
+  width:1px!important;
+  min-width:0!important;
+  height:1px!important;
+  min-height:0!important;
+  padding:0!important;
+  margin:0!important;
+  border:0!important;
+  overflow:hidden!important;
+  clip-path:inset(50%);
+  white-space:nowrap;
+  opacity:0;
+  pointer-events:none;
+}
+.date-mark-solar-picker{position:relative;min-width:0}
+.date-mark-solar-trigger{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  min-height:42px;
+  padding:8px 13px;
+  border:1px solid rgba(198,213,230,.85);
+  border-radius:12px;
+  background:rgba(255,255,255,.78);
+  box-shadow:var(--glass-shadow-well);
+  color:#172133;
+  text-align:left;
+  cursor:pointer;
+  transition:border-color .16s,background .16s,box-shadow .16s;
+}
+.date-mark-solar-trigger:hover:not(:disabled){
+  background:rgba(255,255,255,.94);
+  border-color:color-mix(in srgb,var(--route-accent,#a65477) 52%,white);
+}
+.date-mark-solar-trigger[aria-expanded="true"],
+.date-mark-solar-trigger:focus-visible{
+  outline:none;
+  background:rgba(255,255,255,.96);
+  border-color:var(--modal-accent,var(--route-accent,#a65477));
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--modal-accent,var(--route-accent,#a65477)) 18%,transparent);
+}
+.date-mark-solar-trigger[aria-invalid="true"]{
+  border-color:#be123c;
+  box-shadow:0 0 0 3px rgba(190,18,60,.14);
+}
+.date-mark-solar-readout{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px 8px;
+  min-width:0;
+}
+.date-mark-solar-readout>strong{
+  font:650 .88rem/1.35 "Noto Sans SC","Microsoft YaHei",sans-serif;
+  color:#172133;
+  font-variant-numeric:tabular-nums;
+}
+.date-mark-solar-lunar{
+  display:inline-flex;
+  align-items:center;
+  padding:2px 9px;
+  border:1px solid color-mix(in srgb,var(--modal-accent,var(--route-accent,#a65477)) 22%,rgba(255,255,255,.92));
+  border-radius:999px;
+  background:color-mix(in srgb,var(--modal-accent,var(--route-accent,#a65477)) 10%,rgba(255,255,255,.86));
+  color:var(--route-deep,var(--modal-accent,#823c5b));
+  font-size:.73rem;
+  font-weight:650;
+  line-height:1.4;
+}
+.date-mark-solar-placeholder{color:#64748b;font-size:.84rem}
+.date-mark-solar-icon{flex-shrink:0;color:var(--modal-accent,var(--route-accent,#a65477));opacity:.82}
+.sd-solar-picker-popover{
+  margin-top:8px;
+  padding:12px 13px 11px;
+  border:1px solid rgba(255,255,255,.94);
+  border-radius:18px;
+  background:rgba(255,255,255,.88);
+  box-shadow:var(--glass-shadow);
+  --almanac-muted:var(--route-muted,#64748b);
+  --almanac-term:#9a5420;
+  --almanac-festival:#a64b71;
+  --almanac-size:.58rem;
+}
+.date-mark-solar-ym{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-bottom:8px;
+}
+.sd-dialog.modal .date-mark-solar-ym select[data-date-native]{
+  flex:1 1 0;
+  min-width:0;
+  height:32px!important;
+  min-height:32px!important;
+  padding:3px 10px!important;
+  border-radius:10px;
+  font-size:.78rem!important;
+  font-weight:600;
+}
+.date-mark-solar-today{
+  flex-shrink:0;
+  min-height:32px!important;
+  padding:4px 12px!important;
+  border:1px solid rgba(198,213,230,.85)!important;
+  border-radius:10px!important;
+  background:rgba(255,255,255,.82)!important;
+  color:var(--route-deep,var(--modal-accent,#823c5b))!important;
+  font-size:.76rem!important;
+  font-weight:650!important;
+}
+.date-mark-solar-today:hover{background:#fff!important;border-color:var(--modal-accent,#a65477)!important}
+.sd-solar-picker-popover .rdp-month_caption{height:34px;margin-bottom:6px;padding:0 38px}
+.sd-solar-picker-popover .rdp-nav{height:34px}
+.sd-solar-picker-popover .rdp-caption_label{font-size:.88rem;font-weight:750;color:#172133}
+.sd-solar-picker-popover :is(.rdp-button_previous,.rdp-button_next){
+  width:30px;height:30px;min-width:30px;
+  background:rgba(255,255,255,.82);border-color:rgba(198,213,230,.75);color:var(--route-deep,#823c5b);
+}
+.sd-solar-picker-popover .rdp-day{height:44px}
+.sd-solar-picker-popover .rdp-day button.calendar-almanac-day{
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  width:min(100%,44px);
+  height:42px;
+  padding:2px 0;
+  gap:1px;
+  border-radius:10px;
+  border:1px solid rgba(255,255,255,.86);
+  background:rgba(255,255,255,.70);
+  color:#1e293b;
+  font-size:.78rem;
+  font-variant-numeric:tabular-nums;
+  line-height:1.1;
+}
+.sd-solar-picker-popover .rdp-day button.calendar-almanac-day:hover{
+  background:color-mix(in srgb,var(--modal-accent,#a65477) 10%,white);
+  border-color:color-mix(in srgb,var(--modal-accent,#a65477) 32%,white);
+}
+.sd-solar-picker-popover .rdp-today button.calendar-almanac-day{
+  outline:1.5px solid var(--modal-accent,#a65477);
+  outline-offset:-1.5px;
+  color:var(--modal-accent,#a65477);
+}
+.sd-solar-picker-popover .rdp-selected button.calendar-almanac-day{
+  background:var(--modal-btn-bg,var(--route-accent,#a65477));
+  border-color:rgba(255,255,255,.35);
+  color:#ffffff;
+  --almanac-muted:rgba(255,255,255,.92);
+  --almanac-term:#ffffff;
+  --almanac-festival:#ffffff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 10px -2px color-mix(in srgb,var(--modal-accent,#a65477) 38%,transparent);
+}
+.sd-solar-picker-popover .rdp-today.rdp-selected button.calendar-almanac-day{outline-color:#ffffff;outline-offset:-3px}
+.date-mark-solar-foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-top:8px;
+  padding-top:8px;
+  border-top:1px solid rgba(148,163,184,.22);
+  color:var(--route-muted,#64748b);
+  font-size:.73rem;
+}
+.date-mark-solar-close{
+  padding:3px 10px!important;
+  min-height:26px!important;
+  border:1px solid rgba(198,213,230,.8)!important;
+  border-radius:8px!important;
+  background:rgba(255,255,255,.8)!important;
+  color:var(--route-deep,#823c5b)!important;
+  font-size:.73rem!important;
+  font-weight:600;
+  cursor:pointer;
+}
 
 /* Responsive */
 @media(max-width:1040px){

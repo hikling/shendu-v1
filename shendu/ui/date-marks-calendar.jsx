@@ -146,3 +146,113 @@ export function showDateMarksCalendar(container, {agendaHost, isCurrent, ...opti
   return mountComponent(container, <DateMarksCalendar {...options} agendaHost={agendaHost}
     isCurrent={() => container.isConnected && agendaHost.isConnected && (isCurrent?.() ?? true)}/>, {owner: agendaHost});
 }
+
+function validMarkIso(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) && value >= '1900-01-01' && value <= '9999-12-31';
+}
+
+function SolarDatePicker({value, today, disabled, onSelect}) {
+  const safeToday = validMarkIso(today) ? today : '2026-01-01';
+  const currentIso = validMarkIso(value) ? value : '';
+  const initialMonth = `${(currentIso || safeToday).slice(0, 7)}-01`;
+  const [open, setOpen] = React.useState(false);
+  const [visible, setVisible] = React.useState(initialMonth);
+  const popoverRef = React.useRef(null);
+  const dateLib = React.useMemo(() => calendarDateLibrary(safeToday), [safeToday]);
+
+  React.useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
+
+  React.useEffect(() => {
+    if (currentIso) setVisible(`${currentIso.slice(0, 7)}-01`);
+  }, [currentIso]);
+
+  React.useEffect(() => {
+    if (open && popoverRef.current) {
+      requestAnimationFrame(() => popoverRef.current?.scrollIntoView({block: 'nearest', behavior: 'smooth'}));
+    }
+  }, [open]);
+
+  const lunar = React.useMemo(() => {
+    if (!currentIso) return null;
+    try { return lunarDateLabel(currentIso); } catch { return null; }
+  }, [currentIso]);
+  const observances = lunar ? [...new Set([...lunar.festivals, lunar.solarTerm].filter(Boolean))] : [];
+
+  const visibleYear = Number(visible.slice(0, 4));
+  const visibleMonth = Number(visible.slice(5, 7));
+  const minYear = Math.min(1950, visibleYear);
+  const maxYear = Math.max(2060, visibleYear);
+  const years = React.useMemo(() => {
+    const list = [];
+    for (let y = minYear; y <= maxYear; y++) list.push(y);
+    return list;
+  }, [minYear, maxYear]);
+
+  function setYearMonth(nextYear, nextMonth) {
+    const y = Math.min(9999, Math.max(1900, Number(nextYear)));
+    const m = Math.min(12, Math.max(1, Number(nextMonth)));
+    setVisible(`${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-01`);
+  }
+
+  return <div className="date-mark-solar-widget">
+    <button type="button" className="date-mark-solar-trigger" data-solar-picker-trigger aria-expanded={open} disabled={disabled}
+      onClick={() => { if (!disabled) setOpen(prev => !prev); }}>
+      <span className="date-mark-solar-readout">
+        {currentIso ? <>
+          <strong>{formatMarkDate(currentIso)}</strong>
+          {lunar && <span className="date-mark-solar-lunar">农历{lunar.monthName}{lunar.dayName}{observances.length ? ` · ${observances[0]}` : ''}</span>}
+        </> : <span className="date-mark-solar-placeholder">请选择日期（公历 / 农历对照）</span>}
+      </span>
+      <svg className="date-mark-solar-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+      </svg>
+    </button>
+    {open && !disabled && <div ref={popoverRef} className="sd-surface sd-calendar sd-solar-picker-popover" role="region" aria-label="公历与农历对照日历">
+      <div className="date-mark-solar-ym">
+        <select data-date-native aria-label="选择年份" value={visibleYear} onChange={e => setYearMonth(e.target.value, visibleMonth)}>
+          {years.map(y => <option key={y} value={y}>{y}年</option>)}
+        </select>
+        <select data-date-native aria-label="选择月份" value={visibleMonth} onChange={e => setYearMonth(visibleYear, e.target.value)}>
+          {Array.from({length: 12}, (_, i) => i + 1).map(m => <option key={m} value={m}>{m}月</option>)}
+        </select>
+        <Button type="button" variant="ghost" className="date-mark-solar-today" onClick={() => {
+          setVisible(`${safeToday.slice(0, 7)}-01`);
+          onSelect(safeToday);
+          setOpen(false);
+        }}>今天</Button>
+      </div>
+      <AlmanacCalendar mode="single" fixedWeeks showOutsideDays={false}
+        month={calendarDate(visible)} selected={currentIso ? calendarDate(currentIso) : undefined}
+        today={calendarDate(safeToday)} dateLib={dateLib} locale={zhCN} weekStartsOn={1}
+        startMonth={firstMonth} endMonth={lastMonth}
+        onMonthChange={d => setVisible(`${calendarValue(d).slice(0, 7)}-01`)}
+        onSelect={d => {
+          if (!d) return;
+          onSelect(calendarValue(d));
+          setOpen(false);
+        }}
+        components={{DayButton: CalendarAlmanacDayButton}}
+        labels={{
+          labelNav: () => '切换月份',
+          labelNext: () => '下个月',
+          labelPrevious: () => '上个月',
+          labelGrid: monthName,
+          labelWeekday: weekdayName,
+          labelDayButton(date, modifiers) {
+            return `${formatMarkDate(calendarValue(date))} ${weekdayName(date)}${modifiers.today ? '，今天' : ''}${modifiers.selected ? '，已选择' : ''}`;
+          },
+        }}
+        formatters={{formatCaption: monthName, formatWeekdayName: date => weekdays[date.getDay()]}}/>
+      <div className="date-mark-solar-foot">
+        <span>{lunar ? lunar.fullLabel : '点击日历中的任意日期（含农历与节气）'}</span>
+        <button type="button" className="date-mark-solar-close" onClick={() => setOpen(false)}>收起</button>
+      </div>
+    </div>}
+  </div>;
+}
+
+export function showDateMarkSolarPicker(container, options) {
+  return mountComponent(container, <SolarDatePicker {...options}/>);
+}

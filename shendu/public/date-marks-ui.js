@@ -20,8 +20,16 @@ const marksMatch = (left, right) => !!left && !!right && calendarOf(left) === ca
   ['id', 'kind', 'title', 'date', 'note'].every(key => left[key] === right[key]);
 
 function originalDate(entry, lunarDates) {
-  if (entry.kind === 'countdown') return `<span>目标日期</span> ${dated(entry.date)}`;
-  if (calendarOf(entry) === 'solar') return `<span>公历</span> ${dated(entry.date)}`;
+  if (entry.kind === 'countdown') {
+    const lunar = lunarDates?.fromSolar?.(entry.date);
+    const lunarText = lunar ? ` · 农历${lunarDates.format(lunar.month, lunar.day)}` : '';
+    return `<span>目标日期</span> ${dated(entry.date)}${lunarText ? `<small class="date-mark-lunar-sub">${esc(lunarText)}</small>` : ''}`;
+  }
+  if (calendarOf(entry) === 'solar') {
+    const lunar = lunarDates?.fromSolar?.(entry.date);
+    const lunarText = lunar ? ` · 农历${lunarDates.format(lunar.month, lunar.day)}` : '';
+    return `<span>公历</span> ${dated(entry.date)}${lunarText ? `<small class="date-mark-lunar-sub">${esc(lunarText)}</small>` : ''}`;
+  }
   const {year, month, day} = lunarDates.fromSolar(entry.date);
   return `<span>农历</span> <time datetime="${esc(entry.date)}">${year}年${esc(lunarDates.format(month, day))}</time>`;
 }
@@ -165,7 +173,7 @@ function upcomingSection(entries, expanded) {
   </section>`;
 }
 
-export function mountDateMarksPage(container, {request, render, openModal, closeModal, toast, writeTask, lunarDates, showCalendar, reviewRecords = [], isCurrent = () => true}) {
+export function mountDateMarksPage(container, {request, render, openModal, closeModal, toast, writeTask, lunarDates, showCalendar, showSolarPicker, reviewRecords = [], isCurrent = () => true}) {
   const doc = container.ownerDocument;
   const win = doc.defaultView;
   let active = true;
@@ -379,7 +387,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
   function edit(entry, draft = entry || {kind: 'countdown', date: today}) {
     const initialKind = KINDS[draft.kind];
     let id = draft.id || entry?.id;
-    openModal(`<div class="modal-head"><div><span class="modal-kicker">DATE ARCHIVE</span><h2>${entry ? '编辑日期' : '新建日期'}</h2><p>${entry ? '修改名称、关系、日期或备注，保存后同步更新。' : '写下重要日程与人物关系；纪念日与生日将按年循环提醒。'}</p></div><button class="modal-close" type="button" data-close aria-label="关闭弹窗">×</button></div>
+    openModal(`<div class="modal-head"><div><h2>${entry ? '编辑日期' : '新建日期'}</h2><p>${entry ? '修改名称、关系、日期或备注，保存后同步更新。' : '写下重要日程与人物关系；纪念日与生日将按年循环提醒。'}</p></div><button class="modal-close" type="button" data-close aria-label="关闭弹窗">×</button></div>
       <form id="date-mark-form" novalidate>
         <div class="date-marks-fields">
           <div class="date-mark-panel is-selectors">
@@ -420,6 +428,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
             <div class="field date-mark-date-field" data-date-solar>
               <label for="date-mark-date" data-date-field-label>${initialKind.dateLabel}</label>
               <input id="date-mark-date" name="date" type="date" min="1900-01-01" max="9999-12-31" value="${esc(draft.date)}" aria-describedby="date-mark-date-error" required>
+              <div class="date-mark-solar-picker" data-date-solar-picker data-ui-skip></div>
               <small class="date-mark-field-error" id="date-mark-date-error" role="status"></small>
             </div>
             <fieldset class="date-mark-lunar-field" data-date-lunar hidden>
@@ -456,16 +465,44 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     const day = field('lunarDay');
     const lunarSurface = form.querySelector('[data-date-lunar]');
     const solarSurface = form.querySelector('[data-date-solar]');
+    const solarPickerHost = form.querySelector('[data-date-solar-picker]');
     const calendarSurface = form.querySelector('[data-date-calendar-field]');
     const conversion = form.querySelector('[data-date-conversion]');
     const note = field('note');
     const save = form.querySelector('button[type="submit"]');
+    let solarPickerControl = null;
     let isLunar = false;
     let availableMonths = [];
     let monthListYear;
+    if (showSolarPicker && solarPickerHost) {
+      date.classList.add('date-mark-date-native-sync');
+      date.tabIndex = -1;
+      date.setAttribute('aria-hidden', 'true');
+    }
+    function syncSolarPicker() {
+      if (!showSolarPicker || !solarPickerHost) return;
+      solarPickerControl = showSolarPicker(solarPickerHost, {
+        value: date.value,
+        today,
+        disabled: date.disabled,
+        onSelect(nextDate) {
+          if (date.disabled) return;
+          date.value = nextDate;
+          fieldError(date, '');
+          date.dispatchEvent(new Event('input', {bubbles: true}));
+          date.dispatchEvent(new Event('change', {bubbles: true}));
+          syncSolarPicker();
+        },
+      });
+      const trigger = solarPickerHost.querySelector('[data-solar-picker-trigger]');
+      if (trigger) trigger.setAttribute('aria-invalid', String(date.getAttribute('aria-invalid') === 'true'));
+    }
     function fieldError(input, message) {
       form.querySelector(`#${input.id}-error`).textContent = message;
       input.setAttribute('aria-invalid', String(Boolean(message)));
+      if (input === date) {
+        solarPickerHost?.querySelector('[data-solar-picker-trigger]')?.setAttribute('aria-invalid', String(Boolean(message)));
+      }
     }
     function formValues() {
       return {kind: kind.value, title: title.value, relation: relation.value, avatar: field('avatar').value, note: note.value, ...(isLunar ? {
@@ -519,6 +556,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       date.disabled = isLunar;
       fieldError(date, '');
       fieldError(year, '');
+      syncSolarPicker();
       form.querySelector('[data-date-field-label]').textContent = meta.dateLabel;
       form.querySelector('[data-date-lunar-legend]').textContent = `农历${meta.dateLabel}`;
       title.placeholder = meta.placeholder;
@@ -534,7 +572,8 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     });
     month.addEventListener('change', () => updateDays(Number(day.value)));
     day.addEventListener('change', showConversion);
-    [title, date].forEach(input => input.addEventListener('input', () => fieldError(input, '')));
+    [title, date].forEach(input => input.addEventListener('input', () => { fieldError(input, ''); if (input === date) syncSolarPicker(); }));
+    date.addEventListener('change', syncSolarPicker);
     updateMode(draft.lunar);
     const initialValues = draft.initialValues ?? JSON.stringify(formValues());
     bindOperation(form, {
@@ -555,7 +594,8 @@ export function mountDateMarksPage(container, {request, render, openModal, close
         else fieldError(date, date.checkValidity() ? '' : '请选择 1900 年至 9999 年之间的有效日期。');
         const invalid = form.querySelector('input[aria-invalid="true"]');
         if (invalid) {
-          invalid.focus();
+          if (invalid === date && solarPickerControl) solarPickerHost?.querySelector('[data-solar-picker-trigger]')?.focus();
+          else invalid.focus();
           return null;
         }
         id ||= win.crypto.randomUUID();

@@ -5,4 +5,4 @@ export * from './surfaces.jsx';
 export * from './finance-period.jsx';
 export * from './finance-pie.jsx';
 export {dateMarkLunar} from './lunar-calendar.js';
-export {showDateMarksCalendar} from './date-marks-calendar.jsx';
+export {showDateMarksCalendar,showDateMarkSolarPicker} from './date-marks-calendar.jsx';
