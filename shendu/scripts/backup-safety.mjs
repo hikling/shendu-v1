@@ -81,9 +81,26 @@ export function validateSnapshotDatabase(db, keyHex) {
     }
     const targetCols = new Set(db.prepare('PRAGMA table_info(backup_targets)').all().map(col => col.name));
     if (targetCols.has('id') && targetCols.has('user_id')) {
-      for (const row of db.prepare('SELECT id,user_id,encrypted_config FROM backup_targets').iterate()) credential(row.encrypted_config, `backup-target:${row.user_id}:${row.id}`);
+      const cols = ['id', 'user_id', 'encrypted_config', ...(targetCols.has('name') ? ['name'] : []), ...(targetCols.has('last_error') ? ['last_error'] : [])];
+      for (const row of db.prepare(`SELECT ${cols.join(',')} FROM backup_targets`).iterate()) {
+        credential(row.encrypted_config, `backup-target:${row.user_id}:${row.id}`);
+        if (targetCols.has('name') && typeof row.name === 'string' && row.name.startsWith('sd1.')) content(row.name, `backup-target-name:${row.user_id}:${row.id}`);
+        if (targetCols.has('last_error') && typeof row.last_error === 'string' && row.last_error.startsWith('sd1.')) content(row.last_error, `backup-target-error:${row.user_id}:${row.id}`);
+      }
     } else {
       for (const row of db.prepare('SELECT encrypted_config FROM backup_targets').iterate()) credential(row.encrypted_config);
+    }
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='backup_runs'").get()) {
+      const runCols = new Set(db.prepare('PRAGMA table_info(backup_runs)').all().map(col => col.name));
+      if (runCols.has('id') && runCols.has('user_id')) {
+        const cols = ['id', 'user_id', ...(runCols.has('target_name') ? ['target_name'] : []), ...(runCols.has('message') ? ['message'] : [])];
+        if (cols.length > 2) {
+          for (const row of db.prepare(`SELECT ${cols.join(',')} FROM backup_runs`).iterate()) {
+            if (runCols.has('target_name') && typeof row.target_name === 'string' && row.target_name.startsWith('sd1.')) content(row.target_name, `backup-run-target:${row.user_id}:${row.id}`);
+            if (runCols.has('message') && typeof row.message === 'string' && row.message.startsWith('sd1.')) content(row.message, `backup-run-message:${row.user_id}:${row.id}`);
+          }
+        }
+      }
     }
     // Older snapshots predate finance. Authenticate every field when its table
     // exists, using the same owner/identity AAD as the live ledger and receipts.

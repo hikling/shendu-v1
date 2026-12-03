@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createCipheriv, randomBytes, randomUUID } from 'node:crypto';
+import { createCipheriv, createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import net from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { runInNewContext } from 'node:vm';
@@ -47,7 +47,7 @@ async function startServer(name, envExtra = {}) {
   child.stderr.on('data', chunk => { logs += chunk; });
   const url = `http://127.0.0.1:${port}`;
   for (let attempt = 0; attempt < 150; attempt++) {
-    try { if ((await fetch(url + '/healthz')).ok) return { url, dir }; } catch {}
+    try { if ((await fetch(url + '/healthz')).ok) return { url, dir, child }; } catch {}
     if (child.exitCode !== null) break;
     await new Promise(resolve => setTimeout(resolve, 20));
   }
@@ -354,5 +354,220 @@ test('receipt JPEG header parser handles truncated/padding 0xFF bytes without Ra
   ];
   for (const buf of malformed) {
     assert.throws(() => inspectReceiptImage(buf, 'image/jpeg'), err => !(err instanceof RangeError) && /格式/.test(err.message));
+  }
+});
+
+async function stopServerProcess(child) {
+  if (child && child.exitCode === null) {
+    const stopped = once(child, 'exit');
+    child.kill('SIGTERM');
+    await stopped;
+  }
+}
+
+function readDbFamilyBytes(dir) {
+  let combined = '';
+  for (const suffix of ['', '-wal', '-shm', '-journal']) {
+    const file = join(dir, 'shendu.db' + suffix);
+    if (existsSync(file)) combined += readFileSync(file).toString('latin1');
+  }
+  return combined;
+}
+
+test('startup migrates legacy unsalted finance hashes, encrypts backup metadata, sanitizes endpoints, and scrubs free pages', async () => {
+  const first = await startServer('legacy-scrub');
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date());
+  const reg = await api('/api/auth/register', { url: first.url, method: 'POST', cookie: '', body: { username: 'LegacyOwner', password } });
+  assert.equal(reg.status, 201);
+  const cookie = reg.cookie;
+  const userId = reg.value.user.id;
+
+  const entryBody = { id: randomUUID(), date: today, kind: 'expense', expression: '88', purpose: '私有餐饮明细', categoryId: 'food', note: '内网测试', receiptIds: [] };
+  const createdEntry = await api('/api/finance/entries', { url: first.url, method: 'POST', cookie, body: entryBody });
+  assert.equal(createdEntry.status, 201);
+
+  const createdTarget = await api('/api/backup/targets', {
+    url: first.url,
+    method: 'POST',
+    cookie,
+    body: {
+      kind: 's3',
+      name: '私有阿里云盘',
+      schedule: 'manual',
+      config: { endpoint: 'https://93.184.216.34', region: 'auto', bucket: 'receipts', directory: 'shendu', accessKey: 'ak-one', secretKey: 'sk-one', pathStyle: true }
+    }
+  });
+  assert.equal(createdTarget.status, 201);
+  const targetId = createdTarget.value.id;
+
+  await stopServerProcess(first.child);
+
+  const dbPath = join(first.dir, 'shendu.db');
+  const legacyPayload = {
+    date: entryBody.date,
+    kind: entryBody.kind,
+    expression: entryBody.expression,
+    amountCents: 8800,
+    purpose: entryBody.purpose,
+    categoryId: 'food',
+    note: entryBody.note,
+    refundOf: null,
+    receiptIds: [],
+    source: 'finance'
+  };
+  const unsaltedHash = createHash('sha256').update(JSON.stringify(legacyPayload)).digest('hex');
+  const rawEndpointLeak = 'https://secret-nas.internal.example:8443/dav';
+  const rawIpLeak = '203.0.113.55';
+  const rawBucketLeak = 'bucket.secret.example';
+  const legacyTargetName = '遗留明文目标名称';
+
+  const seededDb = new DatabaseSync(dbPath);
+  try {
+    seededDb.prepare('UPDATE finance_entries SET create_hash=? WHERE user_id=? AND id=?').run(unsaltedHash, userId, entryBody.id);
+    seededDb.prepare("DELETE FROM schema_meta WHERE key='finance_hash_keyed'").run();
+    seededDb.prepare('UPDATE backup_targets SET name=?,last_error=? WHERE id=? AND user_id=?').run(
+      legacyTargetName,
+      `连接 ${rawEndpointLeak} 或 ${rawIpLeak} 失败: getaddrinfo ENOTFOUND secret-nas.internal.example`,
+      targetId,
+      userId
+    );
+    seededDb.prepare(
+      "INSERT INTO backup_runs(id,target_id,user_id,status,message,created_at,operation,target_name,target_kind,trigger_kind) VALUES(?,?,?,'error',?,?,'backup',?,'s3','manual')"
+    ).run(randomUUID(), targetId, userId, `上传 https://${rawBucketLeak}/backup.enc 失败`, new Date().toISOString(), legacyTargetName);
+  } finally {
+    seededDb.close();
+  }
+
+  const second = await startServer('legacy-scrub');
+  const masterKey = Buffer.from(readFileSync(join(second.dir, 'backup-master.key'), 'utf8').trim(), 'hex');
+  const login = await api('/api/auth/login', { url: second.url, method: 'POST', cookie: '', body: { username: 'LegacyOwner', password } });
+  assert.equal(login.status, 200);
+  const nextCookie = login.cookie;
+
+  const replay = await api('/api/finance/entries', { url: second.url, method: 'POST', cookie: nextCookie, body: entryBody });
+  assert.equal(replay.status, 200);
+  assert.equal(replay.value.duplicate, true);
+
+  const targetsView = await api('/api/backup/targets', { url: second.url, cookie: nextCookie });
+  assert.equal(targetsView.status, 200);
+  assert.equal(targetsView.value.targets[0].name, legacyTargetName);
+  assert.equal(targetsView.value.targets[0].last_error.includes(rawEndpointLeak), false);
+  assert.equal(targetsView.value.targets[0].last_error.includes(rawIpLeak), false);
+  assert.equal(targetsView.value.targets[0].last_error.includes('secret-nas.internal.example'), false);
+  assert.match(targetsView.value.targets[0].last_error, /\[已脱敏地址\]/);
+  assert.equal(targetsView.value.runs[0].target_name, legacyTargetName);
+  assert.equal(targetsView.value.runs[0].message.includes(rawBucketLeak), false);
+  assert.match(targetsView.value.runs[0].message, /\[已脱敏地址\]/);
+
+  await stopServerProcess(second.child);
+
+  const verifyDb = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    const entryRow = verifyDb.prepare('SELECT create_hash FROM finance_entries WHERE user_id=? AND id=?').get(userId, entryBody.id);
+    const expectedHmac = createHmac('sha256', masterKey).update(`finance-create-hash:${userId}:${JSON.stringify(legacyPayload)}`).digest('hex');
+    assert.equal(entryRow.create_hash, expectedHmac);
+    assert.notEqual(entryRow.create_hash, unsaltedHash);
+    assert.equal(verifyDb.prepare("SELECT value FROM schema_meta WHERE key='finance_hash_keyed'").get().value, 'v1');
+
+    const targetRow = verifyDb.prepare('SELECT name,last_error FROM backup_targets WHERE id=?').get(targetId);
+    assert.match(targetRow.name, /^sd1\./);
+    assert.match(targetRow.last_error, /^sd1\./);
+    const runRow = verifyDb.prepare('SELECT target_name,message FROM backup_runs WHERE target_id=?').get(targetId);
+    assert.match(runRow.target_name, /^sd1\./);
+    assert.match(runRow.message, /^sd1\./);
+    validateSnapshotDatabase(verifyDb, masterKey.toString('hex'));
+  } finally {
+    verifyDb.close();
+  }
+
+  const rawBytes = readDbFamilyBytes(second.dir);
+  for (const leaked of [unsaltedHash, rawIpLeak, 'secret-nas.internal.example', rawBucketLeak]) {
+    assert.equal(rawBytes.includes(leaked), false, `database bytes still retain ${leaked}`);
+  }
+  const utf8Bytes = readFileSync(dbPath).toString('utf8');
+  assert.equal(utf8Bytes.includes(legacyTargetName), false);
+});
+
+test('deleting backup targets and accounts scrubs residual plaintext from SQLite and WAL files', async () => {
+  const started = await startServer('delete-scrub');
+  const reg = await api('/api/auth/register', { url: started.url, method: 'POST', cookie: '', body: { username: 'DeleteScrubOwner', password } });
+  assert.equal(reg.status, 201);
+  const owner = reg.cookie;
+
+  const targetUserMarker = 'scrub_marker_user_7788';
+  const createdUser = await api('/api/admin/users', { url: started.url, method: 'POST', cookie: owner, body: { username: targetUserMarker, password, role: 'member' } });
+  assert.equal(createdUser.status, 201);
+  const memberLogin = await api('/api/auth/login', { url: started.url, method: 'POST', cookie: '', body: { username: targetUserMarker, password } });
+  assert.equal(memberLogin.status, 200);
+  const memberIdToDelete = memberLogin.value.user.id;
+
+  const targetNameMarker = 'scrub_marker_target_9922';
+  const targetRes = await api('/api/backup/targets', {
+    url: started.url,
+    method: 'POST',
+    cookie: memberLogin.cookie,
+    body: {
+      kind: 'webdav',
+      name: targetNameMarker,
+      schedule: 'manual',
+      config: { url: 'https://93.184.216.34/dav', username: 'dav_user', password: 'dav_secret_password', directory: 'shendu' }
+    }
+  });
+  assert.equal(targetRes.status, 201);
+  assert.equal((await api(`/api/backup/targets/${targetRes.value.id}`, { url: started.url, method: 'DELETE', cookie: memberLogin.cookie })).status, 200);
+  assert.equal((await api(`/api/admin/users/${memberIdToDelete}`, { url: started.url, method: 'DELETE', cookie: owner, body: { currentPassword: password, confirmationUsername: targetUserMarker } })).status, 200);
+
+  await stopServerProcess(started.child);
+  const raw = readDbFamilyBytes(started.dir);
+  assert.equal(raw.includes(targetUserMarker), false);
+  assert.equal(raw.includes(targetNameMarker), false);
+});
+
+test('rate limit map evicts saturated attacker buckets cleanly and snapshot validation authenticates encrypted target metadata', () => {
+  const source = readFileSync(join(appDir, 'server.mjs'), 'utf8');
+  const rateCode = source.slice(source.indexOf('const rateMap ='), source.indexOf('function exportPayload('));
+  const { rateMap, recordLimit } = runInNewContext(`${rateCode}; ({ rateMap, recordLimit })`, { net, TRUST_PROXY: false });
+  for (let i = 0; i < 10050; i++) {
+    const key = `login:203.0.113.${i}`;
+    assert.equal(recordLimit(key, 1, 60000), false);
+    assert.equal(recordLimit(key, 1, 60000), true);
+  }
+  assert.ok(rateMap.size <= 10000);
+  assert.equal(recordLimit('login:legit-client', 5, 60000), false);
+
+  const key = randomBytes(32);
+  const sealEnvelope = (aad, value) => {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    cipher.setAAD(Buffer.from(aad));
+    const encrypted = Buffer.concat([cipher.update(JSON.stringify(value)), cipher.final()]);
+    return `sd1.${iv.toString('base64url')}.${cipher.getAuthTag().toString('base64url')}.${encrypted.toString('base64url')}`;
+  };
+  const snapDb = new DatabaseSync(':memory:');
+  try {
+    snapDb.exec(`
+      CREATE TABLE schema_meta(key TEXT PRIMARY KEY,value TEXT);
+      INSERT INTO schema_meta VALUES('data_encryption','AES-256-GCM');
+      CREATE TABLE records(id TEXT,user_id TEXT,title TEXT,data TEXT,verification TEXT);
+      CREATE TABLE user_settings(user_id TEXT,key TEXT,value TEXT);
+      CREATE TABLE backup_targets(id TEXT,user_id TEXT,name TEXT,last_error TEXT,encrypted_config TEXT);
+      CREATE TABLE backup_runs(id TEXT,user_id TEXT,target_name TEXT,message TEXT);
+    `);
+    const badTargetEnvelope = sealEnvelope('shendu:data:v1:backup-target-name:owner:wrong-target', 'tampered');
+    const okTargetName = sealEnvelope('shendu:data:v1:backup-target-name:owner:target', 'ok');
+    const badRunEnvelope = sealEnvelope('shendu:data:v1:backup-run-message:owner:wrong-run', 'tampered');
+    const secIv = randomBytes(12);
+    const secCipher = createCipheriv('aes-256-gcm', key, secIv);
+    secCipher.setAAD(Buffer.from('shendu:secret:v2:backup-target:owner:target'));
+    const secEnc = Buffer.concat([secCipher.update(JSON.stringify({ url: 'https://93.184.216.34' })), secCipher.final()]);
+    const okSecret = JSON.stringify({ v: 2, iv: secIv.toString('base64'), tag: secCipher.getAuthTag().toString('base64'), data: secEnc.toString('base64') });
+    snapDb.prepare('INSERT INTO backup_targets(id,user_id,name,last_error,encrypted_config) VALUES(?,?,?,?,?)').run('target', 'owner', badTargetEnvelope, null, okSecret);
+    assert.throws(() => validateSnapshotDatabase(snapDb, key.toString('hex')), /密钥与快照数据库不匹配/);
+
+    snapDb.prepare('UPDATE backup_targets SET name=? WHERE id=?').run(okTargetName, 'target');
+    snapDb.prepare('INSERT INTO backup_runs(id,user_id,target_name,message) VALUES(?,?,?,?)').run('run1', 'owner', 'ok', badRunEnvelope);
+    assert.throws(() => validateSnapshotDatabase(snapDb, key.toString('hex')), /密钥与快照数据库不匹配/);
+  } finally {
+    snapDb.close();
   }
 });

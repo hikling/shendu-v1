@@ -198,8 +198,47 @@ const encryptedContentRows = () => {
     for(const row of db.prepare(`SELECT user_id,${identity} AS identity,data FROM ${table}`).all())if(isEncryptedData(row.data))rows.push({value:row.data,scope:dataScope(scope,row.user_id,row.identity)});
   }
   if(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='finance_receipts'").get())for(const row of db.prepare('SELECT user_id,id,data FROM finance_receipts').all())if(isEncryptedData(row.data))rows.push({value:row.data,scope:dataScope('finance-receipt',row.user_id,row.id,'data')});
+  const targetCols = new Set(db.prepare(`PRAGMA table_info(backup_targets)`).all().map(col => col.name));
+  if (targetCols.has('id') && targetCols.has('user_id')) {
+    const cols = ['id', 'user_id', ...(targetCols.has('name') ? ['name'] : []), ...(targetCols.has('last_error') ? ['last_error'] : [])];
+    if (cols.length > 2) {
+      for (const row of db.prepare(`SELECT ${cols.join(',')} FROM backup_targets`).all()) {
+        if (targetCols.has('name') && isEncryptedData(row.name)) rows.push({ value: row.name, scope: dataScope('backup-target-name', row.user_id, row.id) });
+        if (targetCols.has('last_error') && isEncryptedData(row.last_error)) rows.push({ value: row.last_error, scope: dataScope('backup-target-error', row.user_id, row.id) });
+      }
+    }
+  }
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='backup_runs'").get()) {
+    const runCols = new Set(db.prepare(`PRAGMA table_info(backup_runs)`).all().map(col => col.name));
+    if (runCols.has('id') && runCols.has('user_id')) {
+      const cols = ['id', 'user_id', ...(runCols.has('target_name') ? ['target_name'] : []), ...(runCols.has('message') ? ['message'] : [])];
+      if (cols.length > 2) {
+        for (const row of db.prepare(`SELECT ${cols.join(',')} FROM backup_runs`).all()) {
+          if (runCols.has('target_name') && isEncryptedData(row.target_name)) rows.push({ value: row.target_name, scope: dataScope('backup-run-target', row.user_id, row.id) });
+          if (runCols.has('message') && isEncryptedData(row.message)) rows.push({ value: row.message, scope: dataScope('backup-run-message', row.user_id, row.id) });
+        }
+      }
+    }
+  }
   return rows;
 };
+const maybeDecryptText = (value, scope, fallback = '') => {
+  if (typeof value !== 'string' || !value) return fallback;
+  if (!isEncryptedData(value)) return value;
+  return String(decryptData(value, scope) ?? fallback);
+};
+const safeErrorText = value => safeText(String(value || '')
+  .replace(/\bhttps?:\/\/[^\s"'<>]+/gi, '[已脱敏地址]')
+  .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/g, '[已脱敏地址]')
+  .replace(/\[[0-9a-f:]{3,}\](?::\d+)?/gi, '[已脱敏地址]')
+  .replace(/(\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ECONNRESET)\s+)[^\s]+/gi, '$1[已脱敏主机]'), 300);
+const hashFinanceEntry = (payload, userId) => createHmac('sha256', requireMasterKey()).update(dataScope('finance-create-hash', userId, payload)).digest('hex');
+function scrubDatabaseFreePages() {
+  db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  db.exec('VACUUM');
+  db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  try { chmodSync(DATABASE_PATH, 0o600); } catch {}
+}
 const persistMasterKey = key => {
   mkdirSync(dirname(MASTER_KEY_PATH), { recursive: true });
   atomicWriteFile(MASTER_KEY_PATH, `${key.toString('hex')}\n`);
@@ -580,19 +619,38 @@ function migrateSensitiveData() {
       }
     }
     const updateTarget = db.prepare(`UPDATE backup_targets SET encrypted_config=? WHERE id=? AND user_id=?`);
-    for (const row of db.prepare(`SELECT id,user_id,encrypted_config FROM backup_targets`).all()) {
-      if (!row.encrypted_config) continue;
-      const envelope = JSON.parse(row.encrypted_config);
-      if (envelope.v !== 2) {
-        const scope = dataScope('backup-target', row.user_id, row.id);
-        updateTarget.run(encryptSecret(decryptSecret(row.encrypted_config, scope), scope), row.id, row.user_id);
+    const updateTargetMeta = db.prepare(`UPDATE backup_targets SET name=?,last_error=? WHERE id=? AND user_id=?`);
+    for (const row of db.prepare(`SELECT id,user_id,name,last_error,encrypted_config FROM backup_targets`).all()) {
+      if (row.encrypted_config) {
+        const envelope = JSON.parse(row.encrypted_config);
+        if (envelope.v !== 2) {
+          const scope = dataScope('backup-target', row.user_id, row.id);
+          updateTarget.run(encryptSecret(decryptSecret(row.encrypted_config, scope), scope), row.id, row.user_id);
+          migrated = true;
+        }
+      }
+      const nextName = isEncryptedData(row.name) ? row.name : encryptData(safeText(row.name, 80), dataScope('backup-target-name', row.user_id, row.id));
+      const cleanLastError = row.last_error && !isEncryptedData(row.last_error) ? safeErrorText(row.last_error) : row.last_error;
+      const nextLastError = !cleanLastError ? null : isEncryptedData(cleanLastError) ? cleanLastError : encryptData(cleanLastError, dataScope('backup-target-error', row.user_id, row.id));
+      if (nextName !== row.name || nextLastError !== row.last_error) {
+        updateTargetMeta.run(nextName, nextLastError, row.id, row.user_id);
+        migrated = true;
+      }
+    }
+    const updateRunMeta = db.prepare(`UPDATE backup_runs SET target_name=?,message=? WHERE id=? AND user_id=?`);
+    for (const row of db.prepare(`SELECT id,user_id,target_name,message FROM backup_runs`).all()) {
+      const nextTargetName = isEncryptedData(row.target_name) ? row.target_name : encryptData(safeText(row.target_name, 80), dataScope('backup-run-target', row.user_id, row.id));
+      const cleanMessage = !isEncryptedData(row.message) ? safeErrorText(row.message) : row.message;
+      const nextMessage = isEncryptedData(cleanMessage) ? cleanMessage : encryptData(cleanMessage, dataScope('backup-run-message', row.user_id, row.id));
+      if (nextTargetName !== row.target_name || nextMessage !== row.message) {
+        updateRunMeta.run(nextTargetName, nextMessage, row.id, row.user_id);
         migrated = true;
       }
     }
     db.prepare(`INSERT INTO schema_meta(key,value) VALUES('schema_version','9') ON CONFLICT(key) DO UPDATE SET value='9'`).run();
     db.prepare(`INSERT INTO schema_meta(key,value) VALUES('data_encryption','AES-256-GCM') ON CONFLICT(key) DO UPDATE SET value='AES-256-GCM'`).run();
     db.exec('COMMIT');
-    if(migrated){db.exec('PRAGMA wal_checkpoint(TRUNCATE)');db.exec('VACUUM');db.exec('PRAGMA wal_checkpoint(TRUNCATE)');try{chmodSync(DATABASE_PATH,0o600)}catch{}}
+    if (migrated) scrubDatabaseFreePages();
   } catch (error) {
     try{db.exec('ROLLBACK')}catch{}
     throw new Error(`敏感数据加密迁移失败：${error.message}`);
@@ -600,8 +658,21 @@ function migrateSensitiveData() {
 }
 migrateSensitiveData();
 
-const financeReceipts=createFinanceReceipts({db,setting,putSetting,encryptData,decryptData,dataScope,now,readJson,json,error,assertPublicHttps,s3Request,normalizeBackupConfig,sessionUser,withActivity,isReceiptUsed:(userId,id)=>financeLedger.hasUsedReceipt(userId,[id]),getS3Targets:userId=>db.prepare("SELECT id,name FROM backup_targets WHERE user_id=? AND kind='s3' ORDER BY name,id").all(userId),getS3TargetConfig:(userId,id)=>{const target=db.prepare("SELECT encrypted_config FROM backup_targets WHERE user_id=? AND id=? AND kind='s3'").get(userId,id);return target?decryptSecret(target.encrypted_config,dataScope('backup-target',userId,id)):null}});
-const financeLedger=createFinanceLedger({db,encryptData,decryptData,dataScope,now,readJson,json,today:todayDate,withActivity,verifyReceipts:(userId,ids)=>ids.every(id=>financeReceipts.hasReadyReceipt(userId,id))});
+const financeReceipts=createFinanceReceipts({db,setting,putSetting,encryptData,decryptData,dataScope,now,readJson,json,error,assertPublicHttps,s3Request,normalizeBackupConfig,sessionUser,withActivity,isReceiptUsed:(userId,id)=>financeLedger.hasUsedReceipt(userId,[id]),getS3Targets:userId=>db.prepare("SELECT id,name FROM backup_targets WHERE user_id=? AND kind='s3'").all(userId).map(row=>({id:row.id,name:maybeDecryptText(row.name,dataScope('backup-target-name',userId,row.id),'')})).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id)),getS3TargetConfig:(userId,id)=>{const target=db.prepare("SELECT encrypted_config FROM backup_targets WHERE user_id=? AND id=? AND kind='s3'").get(userId,id);return target?decryptSecret(target.encrypted_config,dataScope('backup-target',userId,id)):null}});
+const financeLedger=createFinanceLedger({db,encryptData,decryptData,dataScope,now,readJson,json,today:todayDate,withActivity,verifyReceipts:(userId,ids)=>ids.every(id=>financeReceipts.hasReadyReceipt(userId,id)),digestEntry:hashFinanceEntry});
+if (masterKey && db.prepare(`SELECT value FROM schema_meta WHERE key='finance_hash_keyed'`).get()?.value !== 'v1') {
+  db.exec('BEGIN IMMEDIATE');
+  let rekeyed = 0;
+  try {
+    rekeyed = financeLedger.migrateCreateHashes();
+    db.prepare(`INSERT INTO schema_meta(key,value) VALUES('finance_hash_keyed','v1') ON CONFLICT(key) DO UPDATE SET value='v1'`).run();
+    db.exec('COMMIT');
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw new Error(`财务哈希密钥化迁移失败：${error.message}`);
+  }
+  if (rekeyed > 0) scrubDatabaseFreePages();
+}
 
 const rateMap = new Map();
 const clientAddress = req => {
@@ -624,7 +695,12 @@ const recordLimit = (key, max, windowMs) => {
         if (entryKey !== key && entry.count < entry.max) rateMap.delete(entryKey);
       }
     }
-    if (rateMap.size > 10000) return true;
+    if (rateMap.size > 9000) {
+      for (const entryKey of rateMap.keys()) {
+        if (rateMap.size <= 9000) break;
+        if (entryKey !== key) rateMap.delete(entryKey);
+      }
+    }
   }
   return x.count > max;
 };
@@ -1013,6 +1089,7 @@ function applyBackup(userId, parsed, mode) {
     if(accountRecordBytes(userId)>MAX_ACCOUNT_CONTENT_BYTES)throw new Error('恢复后的复盘内容超过账户存储上限');
     appendActivity(userId,'data_imported');
     db.exec('COMMIT');
+    if (mode === 'replace') scrubDatabaseFreePages();
     return restored;
   } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
@@ -1035,10 +1112,14 @@ function siteBackupPayload() {
       .map(({user_id})=>({user_id,entries:readDateMarks(user_id).entries}));
     const records=db.prepare(`SELECT * FROM records ORDER BY user_id,updated_at,id`).all().map(recordOut);
     const targets=db.prepare(`SELECT * FROM backup_targets ORDER BY user_id,created_at,id`).all().map(row=>({
-      id:row.id,user_id:row.user_id,name:row.name,kind:row.kind,config:decryptSecret(row.encrypted_config,dataScope('backup-target',row.user_id,row.id)),...normalizeBackupSchedule(row),schedule_anchor_at:row.schedule_anchor_at,last_scheduled_slot:row.last_scheduled_slot,
-      enabled:Number(row.enabled),last_run_at:row.last_run_at,last_success_at:row.last_success_at,last_error:row.last_error,created_at:row.created_at,updated_at:row.updated_at
+      id:row.id,user_id:row.user_id,name:maybeDecryptText(row.name,dataScope('backup-target-name',row.user_id,row.id),''),kind:row.kind,config:decryptSecret(row.encrypted_config,dataScope('backup-target',row.user_id,row.id)),...normalizeBackupSchedule(row),schedule_anchor_at:row.schedule_anchor_at,last_scheduled_slot:row.last_scheduled_slot,
+      enabled:Number(row.enabled),last_run_at:row.last_run_at,last_success_at:row.last_success_at,last_error:row.last_error?maybeDecryptText(row.last_error,dataScope('backup-target-error',row.user_id,row.id),''):null,created_at:row.created_at,updated_at:row.updated_at
     }));
-    const runs=db.prepare(`SELECT id,target_id,user_id,status,message,created_at,operation,target_name,target_kind,trigger_kind AS 'trigger' FROM backup_runs ORDER BY created_at,id`).all();
+    const runs=db.prepare(`SELECT id,target_id,user_id,status,message,created_at,operation,target_name,target_kind,trigger_kind AS 'trigger' FROM backup_runs ORDER BY created_at,id`).all().map(row=>({
+      ...row,
+      message:maybeDecryptText(row.message,dataScope('backup-run-message',row.user_id,row.id),''),
+      target_name:maybeDecryptText(row.target_name,dataScope('backup-run-target',row.user_id,row.id),'')
+    }));
     const payload={
       format:'shendu-site-data',version:1,createdAt:now(),
       schemaVersion:Number(db.prepare(`SELECT value FROM schema_meta WHERE key='schema_version'`).get()?.value||9),
@@ -1187,7 +1268,13 @@ function applySiteBackup(payload) {
     }
     for(const user of payload.users)if(accountRecordBytes(user.id)>MAX_ACCOUNT_CONTENT_BYTES)throw new Error('整站备份中的单个账户内容超过存储上限');
     const insertTarget=db.prepare(`INSERT INTO backup_targets(id,user_id,name,kind,encrypted_config,schedule,schedule_time,schedule_weekday,schedule_anchor_at,last_scheduled_slot,enabled,last_run_at,last_success_at,last_error,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
-    for(const target of payload.targets){const plan=normalizeBackupSchedule(target),cleanConfig=normalizeBackupConfig(target.kind,target.config);insertTarget.run(target.id,target.user_id,safeText(target.name,80),target.kind,encryptSecret(cleanConfig,dataScope('backup-target',target.user_id,target.id)),plan.schedule,plan.scheduleTime,plan.scheduleWeekday,validTime(target.schedule_anchor_at)?new Date(target.schedule_anchor_at).toISOString():now(),validTime(target.last_scheduled_slot)?new Date(target.last_scheduled_slot).toISOString():null,target.enabled===0?0:1,validTime(target.last_run_at)?target.last_run_at:null,validTime(target.last_success_at)?target.last_success_at:null,safeText(target.last_error,300)||null,validTime(target.created_at)?target.created_at:now(),validTime(target.updated_at)?target.updated_at:now());}
+    for(const target of payload.targets){
+      const plan=normalizeBackupSchedule(target),cleanConfig=normalizeBackupConfig(target.kind,target.config);
+      const encryptedName=encryptData(safeText(target.name,80),dataScope('backup-target-name',target.user_id,target.id));
+      const cleanLastError=target.last_error?safeErrorText(target.last_error):'';
+      const encryptedLastError=cleanLastError?encryptData(cleanLastError,dataScope('backup-target-error',target.user_id,target.id)):null;
+      insertTarget.run(target.id,target.user_id,encryptedName,target.kind,encryptSecret(cleanConfig,dataScope('backup-target',target.user_id,target.id)),plan.schedule,plan.scheduleTime,plan.scheduleWeekday,validTime(target.schedule_anchor_at)?new Date(target.schedule_anchor_at).toISOString():now(),validTime(target.last_scheduled_slot)?new Date(target.last_scheduled_slot).toISOString():null,target.enabled===0?0:1,validTime(target.last_run_at)?target.last_run_at:null,validTime(target.last_success_at)?target.last_success_at:null,encryptedLastError,validTime(target.created_at)?target.created_at:now(),validTime(target.updated_at)?target.updated_at:now());
+    }
     const insertRun=db.prepare(`INSERT INTO backup_runs(id,target_id,user_id,status,message,created_at,operation,target_name,target_kind,trigger_kind) VALUES(?,?,?,?,?,?,?,?,?,?)`);
     const targetsById=new Map(payload.targets.map(target=>[target.id,target]));
     const historyCutoff=backupHistoryCutoff();
@@ -1195,7 +1282,8 @@ function applySiteBackup(payload) {
       const metadata=backupRunMetadata(run,targetsById.get(run.target_id));
       if(metadata.operation!=='backup'||!['success','error'].includes(run.status))continue;
       const stamp=validTime(run.created_at)?new Date(run.created_at).toISOString():now();if(stamp<historyCutoff)continue;
-      insertRun.run(run.id,run.target_id,run.user_id,run.status,safeText(run.message,300),stamp,'backup',metadata.target_name,metadata.target_kind,metadata.trigger);
+      const cleanMsg=safeErrorText(run.message);
+      insertRun.run(run.id,run.target_id,run.user_id,run.status,encryptData(cleanMsg,dataScope('backup-run-message',run.user_id,run.id)),stamp,'backup',encryptData(metadata.target_name,dataScope('backup-run-target',run.user_id,run.id)),metadata.target_kind,metadata.trigger);
     }
     const insertActivity=db.prepare(`INSERT INTO activity_events(id,user_id,action,record_type,period,target_kind,created_at) VALUES(?,?,?,?,?,?,?)`);
     for(const event of payload.activity||[])insertActivity.run(event.id,event.user_id,event.action,event.record_type,event.period,event.target_kind,new Date(event.created_at).toISOString());
@@ -1203,6 +1291,7 @@ function applySiteBackup(payload) {
     const restoredOwner=payload.users.find(user=>user.role==='superadmin');appendActivity(restoredOwner.id,'site_imported');
     db.prepare(`INSERT INTO schema_meta(key,value) VALUES('public_registration',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`).run(payload.publicRegistration===true?'true':'false');
     db.exec('COMMIT');
+    scrubDatabaseFreePages();
     return siteBackupPreview(payload);
   }catch(error){try{db.exec('ROLLBACK')}catch{}throw error}
 }
@@ -1417,10 +1506,12 @@ function backupRunMetadata(run,target){
   return {operation,target_name:safeText(run.target_name||target?.name||'',80),target_kind:['s3','webdav'].includes(run.target_kind)?run.target_kind:target?.kind||'',trigger:['manual','scheduled'].includes(run.trigger)?run.trigger:run.message==='定时备份成功'?'scheduled':known?'manual':'unknown'};
 }
 function pruneBackupRuns(stamp=new Date()){
-  db.prepare(`DELETE FROM backup_runs WHERE created_at<? OR operation!='backup' OR status NOT IN ('success','error')`).run(backupHistoryCutoff(stamp));
+  return db.prepare(`DELETE FROM backup_runs WHERE created_at<? OR operation!='backup' OR status NOT IN ('success','error')`).run(backupHistoryCutoff(stamp)).changes;
 }
 function safeBackupTarget(target){
-  const result={id:target.id,name:target.name,kind:target.kind,...normalizeBackupSchedule(target),enabled:target.enabled,last_run_at:target.last_run_at,last_success_at:target.last_success_at,last_error:target.last_error,created_at:target.created_at};
+  const name=maybeDecryptText(target.name,dataScope('backup-target-name',target.user_id,target.id),'');
+  const lastError=target.last_error?maybeDecryptText(target.last_error,dataScope('backup-target-error',target.user_id,target.id),''):null;
+  const result={id:target.id,name,kind:target.kind,...normalizeBackupSchedule(target),enabled:target.enabled,last_run_at:target.last_run_at,last_success_at:target.last_success_at,last_error:lastError,created_at:target.created_at};
   try{
     const config=decryptSecret(target.encrypted_config,dataScope('backup-target',target.user_id,target.id));
     result.config=target.kind==='s3'?{endpoint:config.endpoint,region:config.region,bucket:config.bucket,directory:config.directory,pathStyle:config.pathStyle===true}:{url:config.url,username:config.username,directory:config.directory};
@@ -1428,22 +1519,37 @@ function safeBackupTarget(target){
   return result;
 }
 function saveBackupOutcome(target,status,message,trigger='manual',scheduled=null) {
-  const stamp=now(),cleanMessage=safeText(message,300),success=status==='success';
+  const stamp=now(),success=status==='success';
+  const sanitized=String(message||'')
+    .replace(/\bhttps?:\/\/[^\s"'<>]+/gi,'[已脱敏地址]')
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/g,'[已脱敏地址]')
+    .replace(/\[[0-9a-f:]{3,}\](?::\d+)?/gi,'[已脱敏地址]')
+    .replace(/(\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ECONNRESET)\s+)[^\s]+/gi,'$1[已脱敏主机]');
+  const cleanMessage=safeText(sanitized,300);
+  const canSeal=typeof encryptData==='function'&&typeof decryptData==='function'&&typeof dataScope==='function'&&typeof isEncryptedData==='function'&&typeof masterKey!=='undefined'&&Boolean(masterKey);
+  const targetName=safeText(canSeal&&isEncryptedData(target.name)?String(decryptData(target.name,dataScope('backup-target-name',target.user_id,target.id))||''):target.name,80);
+  const storedError=success?null:(canSeal?encryptData(cleanMessage,dataScope('backup-target-error',target.user_id,target.id)):cleanMessage);
+  const runId=randomUUID();
+  const storedRunMessage=canSeal?encryptData(cleanMessage,dataScope('backup-run-message',target.user_id,runId)):cleanMessage;
+  const storedTargetName=canSeal?encryptData(targetName,dataScope('backup-run-target',target.user_id,runId)):targetName;
+  let pruned=0;
   db.exec('BEGIN IMMEDIATE');
   try{
     const fields=success?'last_run_at=?,last_success_at=?,last_error=NULL':'last_run_at=?,last_error=?';
-    const values=success?[stamp,stamp]:[stamp,cleanMessage];
+    const values=success?[stamp,stamp]:[stamp,storedError];
     const leaseFields=scheduled?',last_scheduled_slot=?,schedule_claim_token=NULL,schedule_claim_until=NULL':'';
     if(scheduled)values.push(scheduled.slot);
     values.push(target.id,target.user_id,target.kind,target.encrypted_config);
     if(scheduled)values.push(scheduled.claimToken);
     const updated=db.prepare(`UPDATE backup_targets SET ${fields}${leaseFields} WHERE id=? AND user_id=? AND kind=? AND encrypted_config=?${scheduled?' AND schedule_claim_token=?':''}`).run(...values);
     if(updated.changes!==1){db.exec('ROLLBACK');return false}
-    db.prepare(`INSERT INTO backup_runs(id,target_id,user_id,status,message,created_at,operation,target_name,target_kind,trigger_kind) VALUES(?,?,?,?,?,?,'backup',?,?,?)`).run(randomUUID(),target.id,target.user_id,status,cleanMessage,stamp,safeText(target.name,80),target.kind,trigger);
-    pruneBackupRuns(new Date(stamp));
+    db.prepare(`INSERT INTO backup_runs(id,target_id,user_id,status,message,created_at,operation,target_name,target_kind,trigger_kind) VALUES(?,?,?,?,?,?,'backup',?,?,?)`).run(runId,target.id,target.user_id,status,storedRunMessage,stamp,storedTargetName,target.kind,trigger);
+    pruned=Number(pruneBackupRuns(new Date(stamp))||0);
     appendActivity(target.user_id,success?'backup_success':'backup_failed',{targetKind:target.kind},stamp);
-    db.exec('COMMIT');return true;
+    db.exec('COMMIT');
   }catch(error){try{db.exec('ROLLBACK')}catch{}throw error}
+  if(pruned>0&&typeof scrubDatabaseFreePages==='function')scrubDatabaseFreePages();
+  return true;
 }
 
 function staticFile(req, res, pathname) {
@@ -1608,6 +1714,7 @@ async function api(req, res, url) {
     if(body.version!==row.version)return error(res,409,'这条草稿已在其他设备更新，请刷新后再删除','version_conflict');
     const deleted=withActivity(user.id,'draft_deleted',{recordType:row.type,period:row.period},()=>db.prepare(`DELETE FROM records WHERE id=? AND user_id=? AND status='draft' AND version=?`).run(id,user.id,body.version));
     if(deleted.changes!==1)return error(res,409,'这条草稿状态已变化，请刷新后再试','version_conflict');
+    scrubDatabaseFreePages();
     return json(res,200,{ok:true});
   }
   if (path === '/api/records' && method === 'PUT') {
@@ -1682,6 +1789,7 @@ async function api(req, res, url) {
     return json(res,200,{record:recordOut(db.prepare(`SELECT * FROM records WHERE id=?`).get(id))});
   }
   if (path === '/api/backup/password' && method === 'POST') {
+    if (limitedUser(user.id,'backup-password',20,3600000)) return error(res,429,'设置备份密码过于频繁，请稍后再试');
     const body=await readJson(req); if(!checkPasswordShape(body.password))return error(res,400,'备份密码需为 15–128 个字符'); withActivity(user.id,'backup_password_updated',{},()=>putSetting(user.id,'backup_secret',encryptSecret({password:body.password,createdAt:now()},dataScope('backup-secret',user.id)))); return json(res,200,{ok:true});
   }
   if (path === '/api/backup/status' && method === 'GET') return json(res,200,getBackupStatus(user.id));
@@ -1749,20 +1857,28 @@ async function api(req, res, url) {
     }catch(e){return error(res,e.status||400,e.message||'无法恢复整站备份',e.code||'site_backup_restore_failed')}
   }
   if (path === '/api/backup/targets' && method === 'GET') {
-    pruneBackupRuns();const targets=db.prepare(`SELECT * FROM backup_targets WHERE user_id=? ORDER BY created_at DESC`).all(user.id).map(safeBackupTarget);const runs=db.prepare(`SELECT id,target_id,status,message,created_at,target_name,target_kind,trigger_kind AS 'trigger',operation FROM backup_runs WHERE user_id=? AND operation='backup' AND status IN ('success','error') AND created_at>=? AND created_at<=? ORDER BY created_at DESC,id DESC`).all(user.id,backupHistoryCutoff(),now());return json(res,200,{targets,runs});
+    if(pruneBackupRuns()>0)scrubDatabaseFreePages();
+    const targets=db.prepare(`SELECT * FROM backup_targets WHERE user_id=? ORDER BY created_at DESC`).all(user.id).map(safeBackupTarget);
+    const runs=db.prepare(`SELECT id,target_id,status,message,created_at,target_name,target_kind,trigger_kind AS 'trigger',operation FROM backup_runs WHERE user_id=? AND operation='backup' AND status IN ('success','error') AND created_at>=? AND created_at<=? ORDER BY created_at DESC,id DESC`).all(user.id,backupHistoryCutoff(),now()).map(row=>({
+      ...row,
+      message:maybeDecryptText(row.message,dataScope('backup-run-message',user.id,row.id),''),
+      target_name:maybeDecryptText(row.target_name,dataScope('backup-run-target',user.id,row.id),'')
+    }));
+    return json(res,200,{targets,runs});
   }
   if (path === '/api/backup/targets' && method === 'POST') {
     const body=await readJson(req); if(!['webdav','s3'].includes(body.kind))return error(res,400,'目标类型不正确'); if(db.prepare(`SELECT COUNT(*) AS n FROM backup_targets WHERE user_id=?`).get(user.id).n>=8)return error(res,400,'最多设置 8 个外部目标');
     const name=safeText(body.name,80).trim();if(!name)return error(res,400,'请填写备份目标名称');
     let config;try{config=normalizeBackupConfig(body.kind,body.config)}catch(validationError){return error(res,400,validationError.message,'backup_target_invalid')}
     let plan;try{plan=normalizeBackupSchedule(body)}catch(validationError){return error(res,400,validationError.message,'backup_schedule_invalid')}
-    const id=randomUUID(),stamp=now();withActivity(user.id,'backup_target_created',{targetKind:body.kind},()=>db.prepare(`INSERT INTO backup_targets(id,user_id,name,kind,encrypted_config,schedule,schedule_time,schedule_weekday,schedule_anchor_at,enabled,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(id,user.id,name,body.kind,encryptSecret(config,dataScope('backup-target',user.id,id)),plan.schedule,plan.scheduleTime,plan.scheduleWeekday,stamp,body.enabled===false?0:1,stamp,stamp));return json(res,201,{id});
+    const id=randomUUID(),stamp=now();withActivity(user.id,'backup_target_created',{targetKind:body.kind},()=>db.prepare(`INSERT INTO backup_targets(id,user_id,name,kind,encrypted_config,schedule,schedule_time,schedule_weekday,schedule_anchor_at,enabled,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(id,user.id,encryptData(name,dataScope('backup-target-name',user.id,id)),body.kind,encryptSecret(config,dataScope('backup-target',user.id,id)),plan.schedule,plan.scheduleTime,plan.scheduleWeekday,stamp,body.enabled===false?0:1,stamp,stamp));return json(res,201,{id});
   }
   if (/^\/api\/backup\/targets\/[^/]+$/.test(path) && method === 'PATCH') {
     const id=path.split('/')[4], body=await readJson(req), target=db.prepare(`SELECT * FROM backup_targets WHERE id=? AND user_id=?`).get(id,user.id); if(!target)return error(res,404,'备份目标不存在');
     const kind=['webdav','s3'].includes(body.kind)?body.kind:target.kind;
     let plan;try{plan=normalizeBackupSchedule(body,target)}catch(validationError){return error(res,400,validationError.message,'backup_schedule_invalid')}
-    const name=safeText(body.name||target.name,80).trim();if(!name)return error(res,400,'请填写备份目标名称');
+    const existingName=maybeDecryptText(target.name,dataScope('backup-target-name',user.id,id),'');
+    const name=safeText(body.name||existingName,80).trim();if(!name)return error(res,400,'请填写备份目标名称');
     if(kind!==target.kind&&!body.config)return error(res,400,'切换目标类型时必须重新填写连接配置');
     let encryptedConfig=target.encrypted_config;
     if(body.config){try{encryptedConfig=encryptSecret(normalizeBackupConfig(kind,body.config),dataScope('backup-target',user.id,id))}catch(validationError){return error(res,400,validationError.message,'backup_target_invalid')}}
@@ -1772,9 +1888,9 @@ async function api(req, res, url) {
     const resetLease=changed||changedConfig||enabled!==target.enabled;
     const leaseFields=resetLease?',schedule_claim_token=NULL,schedule_claim_until=NULL':'';
     const outcomeFields=changedConfig?',last_run_at=NULL,last_success_at=NULL,last_error=NULL':'';
-    withActivity(user.id,'backup_target_updated',{targetKind:kind},()=>db.prepare(`UPDATE backup_targets SET name=?,kind=?,encrypted_config=?,schedule=?,schedule_time=?,schedule_weekday=?,schedule_anchor_at=?,enabled=?,updated_at=?${leaseFields}${outcomeFields} WHERE id=? AND user_id=?`).run(name,kind,encryptedConfig,plan.schedule,plan.scheduleTime,plan.scheduleWeekday,changed?stamp:target.schedule_anchor_at,enabled,stamp,id,user.id));return json(res,200,{ok:true});
+    withActivity(user.id,'backup_target_updated',{targetKind:kind},()=>db.prepare(`UPDATE backup_targets SET name=?,kind=?,encrypted_config=?,schedule=?,schedule_time=?,schedule_weekday=?,schedule_anchor_at=?,enabled=?,updated_at=?${leaseFields}${outcomeFields} WHERE id=? AND user_id=?`).run(encryptData(name,dataScope('backup-target-name',user.id,id)),kind,encryptedConfig,plan.schedule,plan.scheduleTime,plan.scheduleWeekday,changed?stamp:target.schedule_anchor_at,enabled,stamp,id,user.id));return json(res,200,{ok:true});
   }
-  if (/^\/api\/backup\/targets\/[^/]+$/.test(path) && method === 'DELETE') { const id=path.split('/')[4];const target=db.prepare(`SELECT kind FROM backup_targets WHERE id=? AND user_id=?`).get(id,user.id);if(target)withActivity(user.id,'backup_target_deleted',{targetKind:target.kind},()=>db.prepare(`DELETE FROM backup_targets WHERE id=? AND user_id=?`).run(id,user.id));return json(res,200,{ok:true}); }
+  if (/^\/api\/backup\/targets\/[^/]+$/.test(path) && method === 'DELETE') { const id=path.split('/')[4];const target=db.prepare(`SELECT kind FROM backup_targets WHERE id=? AND user_id=?`).get(id,user.id);if(target){withActivity(user.id,'backup_target_deleted',{targetKind:target.kind},()=>db.prepare(`DELETE FROM backup_targets WHERE id=? AND user_id=?`).run(id,user.id));scrubDatabaseFreePages();}return json(res,200,{ok:true}); }
   if (/^\/api\/backup\/targets\/[^/]+\/(test|run)$/.test(path) && method === 'POST') {
     const [,,, ,id,action]=path.split('/'); const target=db.prepare(`SELECT * FROM backup_targets WHERE id=? AND user_id=?`).get(id,user.id); if(!target)return error(res,404,'备份目标不存在');
     if(typeof limitedUser==='function'?limitedUser(user.id,'backup-run',12,3600000):limited(req,'backup-run',12,3600000))return error(res,429,'外部备份操作过多，请稍后再试','backup_rate_limited');
@@ -1839,6 +1955,7 @@ async function api(req, res, url) {
       try{db.exec('ROLLBACK')}catch{}
       throw deleteError;
     }
+    scrubDatabaseFreePages();
     return json(res,200,{ok:true,deleted:{username:target.username,displayName:target.display_name}});
   }
   if (path === '/api/admin/registration' && method === 'PUT') {
@@ -1874,7 +1991,7 @@ const server = http.createServer(async (req,res) => {
 });
 
 const cleanup = () => {
-  pruneBackupRuns();
+  if(pruneBackupRuns()>0)scrubDatabaseFreePages();
   db.prepare(`DELETE FROM sessions WHERE expires_at<?`).run(now());
   const stamp=Date.now();for(const [key,value] of rateMap)if(value.until<stamp)rateMap.delete(key);
 };

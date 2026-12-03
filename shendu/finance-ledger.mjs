@@ -22,7 +22,7 @@ export function normalizeFinanceDraft(value){
 }
 export const financeDraftPending=value=>Boolean(value&&(text(value.text,6000)||text(value.expression,200)||text(value.purpose,160)||text(value.note,1000)||(Array.isArray(value.receiptIds)&&value.receiptIds.length)));
 
-export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,readJson,json,today,withActivity,verifyReceipts=()=>true}){
+export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,readJson,json,today,withActivity,verifyReceipts=()=>true,digestEntry=null}){
   db.exec(`
     CREATE TABLE IF NOT EXISTS finance_entries (
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,id TEXT NOT NULL,date TEXT NOT NULL,
@@ -39,6 +39,8 @@ export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,re
       version INTEGER NOT NULL,updated_at TEXT NOT NULL,PRIMARY KEY(user_id,date)
     );
   `);
+  const createPayload=value=>({date:value.date,kind:value.kind,expression:value.expression,amountCents:value.amountCents,purpose:value.purpose,categoryId:value.categoryId,note:value.note,refundOf:value.refundOf,receiptIds:value.receiptIds,source:value.source});
+  const hashCreate=(userId,value)=>{const payload=createPayload(value);return digestEntry?digestEntry(canonical(payload),userId):digest(payload)};
   const decodeEntry=row=>row?{id:row.id,...decryptData(row.data,dataScope('finance-entry',row.user_id,row.id)),version:row.version,createdAt:row.created_at,updatedAt:row.updated_at,deletedAt:row.deleted_at}:null;
   const find=(userId,id)=>db.prepare('SELECT * FROM finance_entries WHERE user_id=? AND id=?').get(userId,id);
   const categories=userId=>{
@@ -184,13 +186,13 @@ export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,re
     }
     if(path==='/api/finance/entries'&&method==='POST'){
       const body=await readJson(req);if(!validId(body.id))throw problem('账目编号无效');
-      const existing=find(user.id,body.id),value=entryData(body,user.id,{allowArchived:Boolean(existing),allowAutomatic:true}),hash=digest(value);
+      const existing=find(user.id,body.id),value=entryData(body,user.id,{allowArchived:Boolean(existing),allowAutomatic:true}),hash=hashCreate(user.id,value);
       if(existing){
         const entry=decodeEntry(existing);
         if(existing.create_hash!==hash){
           // The original automatic choice can differ from today's suggestion.
           const automatic=body.categoryId==null||typeof body.categoryId==='string'&&!body.categoryId.trim();
-          if(!automatic||existing.create_hash!==digest({...value,categoryId:entry.categoryId}))throw problem('这笔账的编号已被使用，请刷新后再试','finance_id_conflict',409);
+          if(!automatic||existing.create_hash!==hashCreate(user.id,{...value,categoryId:entry.categoryId}))throw problem('这笔账的编号已被使用，请刷新后再试','finance_id_conflict',409);
         }
         json(res,200,{entry,duplicate:true});return true;
       }
@@ -285,7 +287,7 @@ export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,re
     for(const item of clean.entries){
       const row=find(userId,item.id),old=decodeEntry(row),{id,version:revision,createdAt,updatedAt,deletedAt,createHash,...data}=item;
       if(old){if(old.deletedAt&&!deletedAt)continue;if(old.version>revision)continue;if(old.version===revision){const {version:oldVersion,createdAt:oldCreated,updatedAt:oldUpdated,deletedAt:oldDeleted,id:oldId,...oldData}=old;if(digest(oldData)!==digest(data)||oldDeleted!==deletedAt)throw problem('账目备份与当前版本冲突','finance_import_conflict',409);continue}}
-      db.prepare('INSERT INTO finance_entries(user_id,id,date,data,create_hash,version,created_at,updated_at,deleted_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,id) DO UPDATE SET date=excluded.date,data=excluded.data,create_hash=excluded.create_hash,version=excluded.version,created_at=excluded.created_at,updated_at=excluded.updated_at,deleted_at=excluded.deleted_at').run(userId,id,data.date,encryptData(data,dataScope('finance-entry',userId,id)),createHash,revision,createdAt,updatedAt,deletedAt);
+      db.prepare('INSERT INTO finance_entries(user_id,id,date,data,create_hash,version,created_at,updated_at,deleted_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,id) DO UPDATE SET date=excluded.date,data=excluded.data,create_hash=excluded.create_hash,version=excluded.version,created_at=excluded.created_at,updated_at=excluded.updated_at,deleted_at=excluded.deleted_at').run(userId,id,data.date,encryptData(data,dataScope('finance-entry',userId,id)),hashCreate(userId,data),revision,createdAt,updatedAt,deletedAt);
     }
     for(const item of clean.days){const row=db.prepare('SELECT * FROM finance_days WHERE user_id=? AND date=?').get(userId,item.date);if(row&&row.version>item.version)continue;if(row&&row.version===item.version){if(decryptData(row.data,dataScope('finance-day',userId,item.date)).state!==item.state)throw problem('花销日期状态备份冲突','finance_import_conflict',409);continue}db.prepare('INSERT INTO finance_days(user_id,date,data,version,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(user_id,date) DO UPDATE SET data=excluded.data,version=excluded.version,updated_at=excluded.updated_at').run(userId,item.date,encryptData({state:item.state},dataScope('finance-day',userId,item.date)),item.version,item.updatedAt)}
     if(db.prepare('SELECT COUNT(*) AS n FROM finance_entries WHERE user_id=?').get(userId).n>MAX_ENTRIES)throw problem('恢复后的账目超过账户上限','finance_entry_limit',413);
@@ -294,5 +296,16 @@ export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,re
     validateImport(exportUser(userId));
     return clean.entries.length;
   }
-  return {handle,snapshot,exportUser,validateImport,importUser,categories,hasUsedReceipt};
+  function migrateCreateHashes(){
+    if(!digestEntry)return 0;
+    const update=db.prepare('UPDATE finance_entries SET create_hash=? WHERE user_id=? AND id=?');
+    let migrated=0;
+    for(const row of db.prepare('SELECT user_id,id,data,create_hash FROM finance_entries').all()){
+      const core=decryptData(row.data,dataScope('finance-entry',row.user_id,row.id));
+      const next=hashCreate(row.user_id,core);
+      if(row.create_hash!==next){update.run(next,row.user_id,row.id);migrated++}
+    }
+    return migrated;
+  }
+  return {handle,snapshot,exportUser,validateImport,importUser,categories,hasUsedReceipt,migrateCreateHashes};
 }
