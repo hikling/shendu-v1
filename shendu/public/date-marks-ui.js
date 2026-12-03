@@ -190,7 +190,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       </div>
       <div class="history-hero-art date-marks-hero-art" aria-hidden="true">
         <span class="history-hero-orbit"></span>
-        <img src="/assets/date-marks/calendar.webp?v=1.0.0-morandi1" alt="" width="760" height="570" draggable="false">
+        <img src="/assets/date-marks/calendar.webp?v=1.0.0-morandi2" alt="" width="760" height="570" draggable="false">
       </div>
     </header>
     <div class="date-marks-resume" data-date-resume></div>

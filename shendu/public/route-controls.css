@@ -1,23 +1,23 @@
 /* Match the live workspace, including its body-level Radix menus and dialogs. */
 body:has(.history-page) {
-  --route-accent: #66548c;
-  --route-deep: #483967;
-  --route-soft: #eeebf5;
+  --route-accent: #675ca8;
+  --route-deep: #4e4488;
+  --route-soft: #f2f0fa;
 }
 body:has(.actions-page) {
-  --route-accent: #82532e;
-  --route-deep: #604025;
-  --route-soft: #f5ebdf;
+  --route-accent: #a66a46;
+  --route-deep: #824f31;
+  --route-soft: #faf3ec;
 }
 body:has(#finance-workspace) {
-  --route-accent: #315f85;
-  --route-deep: #254867;
-  --route-soft: #e8f1f8;
+  --route-accent: #3673a6;
+  --route-deep: #275882;
+  --route-soft: #eef5fc;
 }
 body:has(#date-marks-workspace) {
-  --route-accent: #934b67;
-  --route-deep: #70364e;
-  --route-soft: #f8eaf0;
+  --route-accent: #a65477;
+  --route-deep: #823c5b;
+  --route-soft: #faf0f5;
 }
 
 body:has(.history-page, .actions-page, #finance-workspace, #date-marks-workspace) {
@@ -48,8 +48,11 @@ body:has(.history-page, .actions-page, #finance-workspace, #date-marks-workspace
   }
   & .header-link.active { --nav-color: var(--route-accent); }
   & .sd-menu[data-slot="dropdown-menu-content"] {
-    border-color: var(--route-line);
-    background: var(--route-paper);
+    border-color: var(--glass-border);
+    background: color-mix(in srgb, var(--route-soft) 16%, rgba(255,255,255,.84));
+    box-shadow: var(--glass-shadow-modal);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
   }
   & .sd-menu .header-menu-caption { color: var(--route-muted); border-color: var(--route-line); }
   & .sd-menu .header-menu-item { color: var(--route-ink); }
@@ -94,8 +97,9 @@ body:has(.history-page, .actions-page, #finance-workspace, #date-marks-workspace
 .actions-page :is(.action-record-open, .action-reading h4) { color: var(--route-accent); }
 .history-page .history-filters,
 .actions-page .actions-pending-surface {
-  border-color: rgba(255,255,255,.88);
-  background: linear-gradient(142deg, color-mix(in srgb, var(--route-soft) 32%, rgba(255,255,255,.68)), color-mix(in srgb, var(--route-soft) 22%, rgba(255,255,255,.38)));
+  border-color: var(--glass-border);
+  background: linear-gradient(138deg, color-mix(in srgb, var(--route-soft) 14%, rgba(255,255,255,.72)) 0%, rgba(255,255,255,.22) 44%, color-mix(in srgb, var(--route-soft) 10%, rgba(255,255,255,.48)) 100%);
+  box-shadow: var(--glass-shadow);
 }
 .history-page .history-search,
 .history-page .history-filter-select .sd-select > [data-slot="select-trigger"] {
@@ -123,9 +127,10 @@ body:has(.history-page, .actions-page, #finance-workspace, #date-marks-workspace
   --date-line: var(--route-line);
 }
 .date-marks-page .date-marks-dashboard,
-.date-marks-page .date-marks-sidebar { border-color: var(--date-line); }
+.date-marks-page .date-marks-sidebar { border-color: var(--glass-border); }
 .date-marks-page .date-marks-sidebar {
-  background: color-mix(in srgb, var(--date-soft) 34%, transparent);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--date-soft) 16%, rgba(255,255,255,.64)) 0%, rgba(255,255,255,.22) 58%, rgba(255,255,255,.46) 100%);
+  box-shadow: var(--glass-shadow-sm);
 }
 .date-marks-page :is(.date-marks-today span, .date-marks-upcoming h2)::before {
   background: var(--date-accent);
@@ -145,7 +150,7 @@ body:has(.history-page, .actions-page, #finance-workspace, #date-marks-workspace
 body:has(.actions-page) .sd-dialog.modal.verification-dialog,
 body:has(#date-marks-workspace) .sd-dialog.modal.date-marks-dialog:not(:has(#date-mark-delete-form)),
 body:has(#finance-workspace) .sd-dialog.modal:is(.finance-dialog, .finance-image-dialog) {
-  --modal-head-bg: linear-gradient(140deg, color-mix(in srgb, var(--route-soft) 55%, var(--glass-bg-strong)) 0%, var(--glass-bg) 100%);
+  --modal-head-bg: linear-gradient(140deg, color-mix(in srgb, var(--route-soft) 22%, var(--glass-bg-strong)) 0%, rgba(255,255,255,.26) 56%, var(--glass-bg) 100%);
   --modal-btn-bg: var(--route-gradient);
   --modal-accent: var(--route-accent);
   --modal-accent-soft: var(--route-soft);
