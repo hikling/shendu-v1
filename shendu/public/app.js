@@ -2,7 +2,7 @@ import {showOpeningReminder} from './opening-reminder.js?v=1.0.0-glass6';
 import {backupScheduleLabel} from './backup-schedule.js?v=1.0.0-backups1';
 import {normalizeReviewMetricIds,reconcileReviewMetrics} from './review-metrics.js?v=1.0.0-custom1';
 import {reviewQuestions,reviewDisabledFields} from './review-schema.js?v=1.0.0-finance1';
-import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar,showDateMarksCalendar,showDateMarkSolarPicker} from './ui/shadcn.js?v=1.0.0-glass7';
+import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar,showDateMarksCalendar,showDateMarkSolarPicker} from './ui/shadcn.js?v=1.0.0-glass8';
 import {overviewRecordAppearances,overviewVerifiedRecords,overviewRecordExcerpt,overviewLoopMetrics,overviewRecordTitle,overviewDateParts} from './overview-reel.js?v=1.0.0-audit1';
 import {DAILY_STEPS,dailyStepIssues,dailyPrompts,dailyPromptIssues,dailyPromptNeighbor,dailyPromptOwner} from './daily-flow.js?v=1.0.0-finance-audit1';
 import {dailyCalendarModel,dailyCalendarDateLabel} from './daily-calendar.js?v=1.0.0-art1';
@@ -234,7 +234,7 @@ function overviewRecordCard(record,appearance,duplicate=false,index=0){
   return `<button type="button" class="overview-record-card type-${record.type} record-layout-${layout} ${day?'record-has-weekday':''} ${day&&title?'record-has-title':''}" ${duplicate?'aria-hidden="true" tabindex="-1"':''} style="--reel-order:${index}" data-tone="${index%5}" data-overview-record="${esc(record.id)}">
     <span class="overview-record-surface">
       <span class="overview-record-top"><span class="overview-record-category">${esc(TYPES[record.type].label)}</span><span class="overview-record-status"><i aria-hidden="true"></i>${STATUS[record.status]}</span></span>
-      <span class="overview-record-content"><span class="overview-record-copy">${copy}</span><span class="overview-record-art" aria-hidden="true"><img src="/assets/reel-emotions/${appearance.art}.webp?v=1.0.0-glass7" alt="" width="120" height="120"></span></span>
+      <span class="overview-record-content"><span class="overview-record-copy">${copy}</span><span class="overview-record-art" aria-hidden="true"><img src="/assets/reel-emotions/${appearance.art}.webp?v=1.0.0-glass8" alt="" width="120" height="120"></span></span>
       <span class="overview-record-summary">${esc(summary)}</span>
       <span class="overview-record-footer" aria-hidden="true"><span>${esc(TYPES[record.type].position)}</span><span class="overview-record-open">翻开这页 <span class="mobile-action-arrow" aria-hidden="true">↗</span></span></span>
     </span>

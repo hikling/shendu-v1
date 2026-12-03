@@ -484,7 +484,9 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       solarPickerControl = showSolarPicker(solarPickerHost, {
         value: date.value,
         today,
+        kind: kind.value,
         disabled: date.disabled,
+        ariaInvalid: date.getAttribute('aria-invalid') === 'true',
         onSelect(nextDate) {
           if (date.disabled) return;
           date.value = nextDate;
@@ -494,15 +496,11 @@ export function mountDateMarksPage(container, {request, render, openModal, close
           syncSolarPicker();
         },
       });
-      const trigger = solarPickerHost.querySelector('[data-solar-picker-trigger]');
-      if (trigger) trigger.setAttribute('aria-invalid', String(date.getAttribute('aria-invalid') === 'true'));
     }
     function fieldError(input, message) {
       form.querySelector(`#${input.id}-error`).textContent = message;
       input.setAttribute('aria-invalid', String(Boolean(message)));
-      if (input === date) {
-        solarPickerHost?.querySelector('[data-solar-picker-trigger]')?.setAttribute('aria-invalid', String(Boolean(message)));
-      }
+      if (input === date) syncSolarPicker();
     }
     function formValues() {
       return {kind: kind.value, title: title.value, relation: relation.value, avatar: field('avatar').value, note: note.value, ...(isLunar ? {
@@ -594,7 +592,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
         else fieldError(date, date.checkValidity() ? '' : '请选择 1900 年至 9999 年之间的有效日期。');
         const invalid = form.querySelector('input[aria-invalid="true"]');
         if (invalid) {
-          if (invalid === date && solarPickerControl) solarPickerHost?.querySelector('[data-solar-picker-trigger]')?.focus();
+          if (invalid === date && solarPickerControl) solarPickerHost?.querySelector('[data-solar-manual-input]')?.focus();
           else invalid.focus();
           return null;
         }
