@@ -1,0 +1,455 @@
+/* ==========================================================================
+   ShenDu Refractive Mineral Glass & Choreographed Motion System
+   1. Ambient caustic light pools behind surfaces so backdrop-filter refracts
+      real depth & organic color gradients instead of flat milky white.
+   2. 4-edge directional crystal bevels (lit top/left, grounded mineral bottom)
+      paired with inverted-polarity carved input wells.
+   3. Cursor-reactive optical spotlight (--mx, --my) & 3D magnetic card physics.
+   4. Spring entrance choreography for routes, cards, dialogs, and menus.
+   ========================================================================== */
+
+:root {
+  --orb-1: rgba(68, 178, 160, 0.24);
+  --orb-2: rgba(112, 168, 232, 0.22);
+  --orb-3: rgba(226, 182, 128, 0.17);
+  --orb-4: rgba(164, 152, 228, 0.16);
+  --amb-x: 0px;
+  --amb-y: 0px;
+  --spring-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --spring-bouncy: cubic-bezier(0.22, 1.14, 0.36, 1);
+}
+
+:root:has(.history-page) {
+  --orb-1: rgba(132, 114, 224, 0.23);
+  --orb-2: rgba(98, 162, 232, 0.20);
+  --orb-3: rgba(214, 152, 206, 0.17);
+  --orb-4: rgba(142, 198, 222, 0.16);
+}
+
+:root:has(.actions-page) {
+  --orb-1: rgba(224, 146, 98, 0.23);
+  --orb-2: rgba(236, 184, 122, 0.20);
+  --orb-3: rgba(124, 178, 168, 0.16);
+  --orb-4: rgba(218, 142, 142, 0.15);
+}
+
+:root:has(#finance-workspace) {
+  --orb-1: rgba(76, 156, 224, 0.24);
+  --orb-2: rgba(68, 188, 182, 0.20);
+  --orb-3: rgba(146, 168, 236, 0.17);
+  --orb-4: rgba(216, 178, 124, 0.14);
+}
+
+:root:has(#date-marks-workspace) {
+  --orb-1: rgba(224, 122, 168, 0.23);
+  --orb-2: rgba(164, 134, 232, 0.20);
+  --orb-3: rgba(238, 168, 132, 0.17);
+  --orb-4: rgba(114, 192, 212, 0.15);
+}
+
+:root:has(.workspace-page) {
+  --orb-1: rgba(96, 150, 216, 0.22);
+  --orb-2: rgba(138, 136, 220, 0.19);
+  --orb-3: rgba(88, 184, 178, 0.16);
+  --orb-4: rgba(208, 172, 136, 0.14);
+}
+
+/* Ambient Refractive Caustic Light Field Behind All Frosted Surfaces */
+body:not(:has(.daily-immersive))::before {
+  content: "";
+  position: fixed;
+  inset: -12%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(28% 26% at 18% 20%, var(--orb-1) 0%, transparent 72%),
+    radial-gradient(30% 28% at 82% 24%, var(--orb-2) 0%, transparent 74%),
+    radial-gradient(28% 26% at 74% 78%, var(--orb-3) 0%, transparent 72%),
+    radial-gradient(26% 24% at 24% 80%, var(--orb-4) 0%, transparent 72%);
+  filter: blur(42px) saturate(118%);
+  transform: translate3d(var(--amb-x, 0px), var(--amb-y, 0px), 0);
+  animation: sd-ambient-breathe 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes sd-ambient-breathe {
+  0% {
+    transform: translate3d(var(--amb-x, 0px), var(--amb-y, 0px), 0) scale(1) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(calc(var(--amb-x, 0px) + 18px), calc(var(--amb-y, 0px) - 14px), 0) scale(1.04) rotate(1.5deg);
+  }
+  100% {
+    transform: translate3d(calc(var(--amb-x, 0px) - 14px), calc(var(--amb-y, 0px) + 16px), 0) scale(1.02) rotate(-1.2deg);
+  }
+}
+
+/* 4-Edge Directional Cut-Crystal Bevel on All Primary Glass Slabs */
+:is(
+  .card,
+  .auth-card,
+  .auth-book,
+  .connection-card,
+  .overview-record-surface,
+  .overview-empty,
+  .history-page .history-filters,
+  .history-page .history-record,
+  .history-page .history-empty,
+  .actions-pending-surface,
+  .action-archive-card,
+  .actions-empty,
+  .finance-page .finance-summary,
+  .finance-page .finance-writing,
+  .finance-page .finance-insight,
+  .finance-page .finance-filters,
+  .finance-day-card,
+  .finance-day-detail,
+  .finance-annual-card,
+  .finance-annual-spread,
+  .date-marks-dashboard,
+  .date-mark-card,
+  .date-marks-resume,
+  .workspace-page .workspace-panel,
+  .workspace-dialog .workspace-panel,
+  .workspace-settings-menu .settings-menu-item,
+  .workspace-motion-form,
+  .workspace-stage .stage-settings-section,
+  .daily-date-picker,
+  .daily-editor .gauge-card,
+  .daily-answer,
+  .daily-flow-footer
+) {
+  border-style: solid;
+  border-width: 1px;
+  border-top-color: rgba(255, 255, 255, 0.88);
+  border-left-color: rgba(255, 255, 255, 0.62);
+  border-right-color: rgba(148, 163, 184, 0.18);
+  border-bottom-color: rgba(148, 163, 184, 0.26);
+  background-clip: padding-box;
+}
+
+/* Inverted-Polarity Carved Mineral Input & Search Wells */
+:is(
+  .field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  .field textarea,
+  .field select,
+  .control,
+  .history-page .history-search,
+  .history-page .history-filter-select .sd-select > [data-slot="select-trigger"],
+  .finance-page .finance-quick-form textarea,
+  .finance-page .finance-filters input[type="search"],
+  .finance-page .finance-filters [data-slot="select-trigger"],
+  .sd-select > [data-slot="select-trigger"],
+  .date-mark-solar-bar,
+  .daily-editor .daily-prompt textarea,
+  .daily-editor .action-lock input,
+  .daily-editor .risk-note input,
+  .extended-review-flow .extended-title-input,
+  .sd-dialog.modal input:not([type="checkbox"]):not([type="radio"]):not(.date-mark-solar-manual),
+  .sd-dialog.modal select,
+  .sd-dialog.modal textarea
+) {
+  border-style: solid;
+  border-width: 1px;
+  border-top-color: rgba(100, 116, 139, 0.24);
+  border-left-color: rgba(100, 116, 139, 0.18);
+  border-right-color: rgba(255, 255, 255, 0.72);
+  border-bottom-color: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 2px 4px -1px rgba(15, 23, 42, 0.055),
+    inset 0 0 0 0.5px rgba(15, 23, 42, 0.045),
+    0 1px 0 rgba(255, 255, 255, 0.86);
+  transition:
+    border-color 0.22s var(--spring-out),
+    background-color 0.22s var(--spring-out),
+    box-shadow 0.24s var(--spring-out),
+    transform 0.2s var(--spring-out);
+}
+
+:is(
+  .field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  .field textarea,
+  .field select,
+  .control,
+  .history-page .history-search,
+  .finance-page .finance-quick-form textarea,
+  .finance-page .finance-filters input[type="search"],
+  .daily-editor .daily-prompt textarea,
+  .daily-editor .action-lock input,
+  .daily-editor .risk-note input,
+  .extended-review-flow .extended-title-input
+):focus {
+  border-color: color-mix(in srgb, var(--route-accent, var(--primary)) 68%, white);
+  background: var(--glass-well-focus);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--route-accent, var(--primary)) 14%, transparent),
+    0 8px 22px -10px color-mix(in srgb, var(--route-accent, var(--primary)) 24%, rgba(15, 23, 42, 0.12)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+/* Interactive Cursor Specular Spotlight Layer on Hoverable Glass Cards */
+[data-glass-interactive] {
+  --mx: 50%;
+  --my: 0%;
+  --spot-alpha: 0;
+  --rx: 0deg;
+  --ry: 0deg;
+  --px: 0px;
+  --py: 0px;
+  position: relative;
+}
+
+[data-glass-interactive]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  opacity: var(--spot-alpha, 0);
+  background:
+    radial-gradient(
+      360px circle at var(--mx, 50%) var(--my, 0%),
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.08) 36%,
+      transparent 68%
+    );
+  transition: opacity 0.28s ease;
+}
+
+/* 3D Magnetic Perspective Tilt & Counter-Parallax Artwork on Feature Cards */
+@media (hover: hover) and (pointer: fine) {
+  :is(
+    .history-page .history-record,
+    .action-archive-card,
+    .date-mark-card,
+    .finance-day-card,
+    .finance-annual-card,
+    .workspace-settings-menu .settings-menu-item
+  )[data-glass-tilt="active"] {
+    transform: perspective(960px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-4px) scale(1.008);
+    border-top-color: #ffffff;
+    box-shadow: var(--glass-shadow-hover);
+    transition: box-shadow 0.26s var(--spring-out), border-color 0.22s ease, transform 0.08s linear;
+  }
+
+  :is(
+    .history-page .history-record,
+    .action-archive-card,
+    .workspace-settings-menu .settings-menu-item
+  )[data-glass-tilt="active"] :is(.history-record-art img, .action-archive-art img, .workspace-setting-art img) {
+    transform: translate3d(var(--px, 0px), calc(var(--py, 0px) - 3px), 0) scale(1.045);
+    transition: transform 0.12s linear, filter 0.28s ease;
+  }
+}
+
+:is(
+  .history-page .history-record,
+  .date-mark-card,
+  .finance-day-card,
+  .finance-annual-card,
+  .workspace-settings-menu .settings-menu-item
+):active:not(:disabled) {
+  transform: scale(0.986) translateY(-1px) !important;
+  transition: transform 0.1s ease !important;
+}
+
+/* Topbar Liquid-Glass Pill & Header Polish */
+.shendu-header {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.84),
+    0 12px 34px -16px rgba(15, 28, 48, 0.07);
+}
+
+.header-nav {
+  position: relative;
+  border-top-color: rgba(148, 163, 184, 0.22);
+  border-left-color: rgba(148, 163, 184, 0.16);
+  border-right-color: rgba(255, 255, 255, 0.72);
+  border-bottom-color: rgba(255, 255, 255, 0.9);
+  background: rgba(241, 245, 251, 0.48);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow:
+    inset 0 1.5px 3px rgba(15, 23, 42, 0.05),
+    0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+.header-link.active,
+.header-menu-trigger.active,
+.header-menu-trigger[aria-expanded="true"] {
+  border-top-color: #ffffff;
+  border-left-color: rgba(255, 255, 255, 0.86);
+  border-right-color: rgba(148, 163, 184, 0.16);
+  border-bottom-color: rgba(148, 163, 184, 0.24);
+  background:
+    var(--glass-noise),
+    linear-gradient(
+      165deg,
+      rgba(255, 255, 255, 0.95) 0%,
+      color-mix(in srgb, var(--nav-color) 8%, rgba(255, 255, 255, 0.84)) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 2px 6px -1px rgba(15, 23, 42, 0.06),
+    0 6px 14px -4px color-mix(in srgb, var(--nav-color) 24%, rgba(15, 23, 42, 0.08));
+}
+
+.header-brand .header-seal {
+  transition: transform 0.28s var(--spring-bouncy), box-shadow 0.28s ease;
+}
+
+.header-brand:hover .header-seal {
+  transform: rotate(-6deg) scale(1.06);
+}
+
+/* Route & Card Staggered Entrance Choreography
+   Uses 'backwards' fill-mode so completed animations leave transform:none,
+   preserving true backdrop-filter sampling on nested glass surfaces! */
+@keyframes sd-stage-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.988);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sd-hero-art-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+[data-sd-reveal] {
+  animation: sd-stage-rise 0.44s var(--spring-out) calc(var(--stagger, 0) * 42ms) backwards;
+}
+
+:is(.history-hero-art, .finance-hero-art, .date-marks-hero-art, .workspace-hero-art, .history-archive-visual) {
+  animation: sd-hero-art-float 0.56s var(--spring-out) 60ms backwards;
+}
+
+/* Spring-Physics Modal, Backdrop, Dropdown & Popover Animations */
+@keyframes sd-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sd-modal-spring-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 16px)) scale(0.945);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes sd-menu-spring-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.sd-dialog-overlay.modal-backdrop {
+  animation: sd-backdrop-in 0.22s ease-out both;
+}
+
+.sd-dialog.modal {
+  border-top-color: rgba(255, 255, 255, 0.9) !important;
+  border-left-color: rgba(255, 255, 255, 0.68) !important;
+  border-right-color: rgba(148, 163, 184, 0.22) !important;
+  border-bottom-color: rgba(148, 163, 184, 0.3) !important;
+  animation: sd-modal-spring-in 0.3s var(--spring-bouncy) both;
+}
+
+.sd-menu[data-slot="dropdown-menu-content"],
+.finance-period-menu,
+.finance-day-menu,
+.sd-solar-picker-popover {
+  border-top-color: rgba(255, 255, 255, 0.9);
+  border-left-color: rgba(255, 255, 255, 0.68);
+  border-right-color: rgba(148, 163, 184, 0.22);
+  border-bottom-color: rgba(148, 163, 184, 0.3);
+  animation: sd-menu-spring-in 0.22s var(--spring-bouncy) both;
+}
+
+/* Micro-interactions for Action Arrows & Disclosure Chevrons */
+:is(.history-write, .action-verify-button, .finance-hero-cta, .date-marks-create, .action-record-open, .history-record-open, .workspace-setting-enter) :is(.mobile-action-arrow, span[aria-hidden="true"]) {
+  display: inline-block;
+  transition: transform 0.24s var(--spring-bouncy);
+}
+
+:is(.history-write, .action-record-open, .history-record:hover .history-record-open, .workspace-settings-menu .settings-menu-item:hover .workspace-setting-enter):hover :is(.mobile-action-arrow, span[aria-hidden="true"]),
+.history-record:hover .history-record-arrow,
+.workspace-settings-menu .settings-menu-item:hover .workspace-setting-enter > span {
+  transform: translate(3px, -2px);
+}
+
+:is(.action-verify-button, .finance-hero-cta, .date-marks-create):hover:not(:disabled) span[aria-hidden="true"] {
+  transform: translateX(4px);
+}
+
+/* Overview Desktop Reel Depth-of-Field Focus & Interactive Drag Cursor */
+@media (min-width: 761px) {
+  .overview-reel-window {
+    cursor: grab;
+    user-select: none;
+  }
+  .overview-reel-window.is-dragging {
+    cursor: grabbing;
+  }
+  .overview-reel-window.is-dragging .overview-record-card {
+    pointer-events: none;
+  }
+  .overview-reel-window:has(.overview-record-card:hover) .overview-record-card {
+    animation-play-state: running;
+  }
+  .overview-reel-window:has(.overview-record-card:hover) .overview-record-card:not(:hover) .overview-record-surface {
+    opacity: 0.72;
+    transform: scale(0.975);
+    filter: saturate(0.88);
+  }
+}
+
+/* Respect Reduced Motion Preferences Completely */
+body.reduce-motion::before,
+body.reduce-motion [data-sd-reveal],
+body.reduce-motion .sd-dialog.modal,
+body.reduce-motion .sd-dialog-overlay.modal-backdrop,
+body.reduce-motion .sd-menu[data-slot="dropdown-menu-content"],
+body.reduce-motion :is(.history-hero-art, .finance-hero-art, .date-marks-hero-art, .workspace-hero-art, .history-archive-visual) {
+  animation: none !important;
+}
+
+body.reduce-motion [data-glass-interactive]::after {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  [data-sd-reveal],
+  .sd-dialog.modal,
+  .sd-dialog-overlay.modal-backdrop,
+  .sd-menu[data-slot="dropdown-menu-content"],
+  :is(.history-hero-art, .finance-hero-art, .date-marks-hero-art, .workspace-hero-art, .history-archive-visual) {
+    animation: none !important;
+  }
+  [data-glass-interactive]::after {
+    display: none !important;
+  }
+}

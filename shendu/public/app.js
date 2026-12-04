@@ -11,7 +11,7 @@ import {verificationMinimum} from './verification-policy.js?v=1.0.0-verification
 import {createBrowserNavigator} from './browser-navigation.js?v=1.0.0-remove-stage-calendar1';
 import {createReviewNavigator} from './review-navigation.js?v=1.0.0-remove-stage-calendar1';
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
-import {createReviewTransition} from './review-transition.js?v=1.0.0-transition1';
+import {createReviewTransition} from './review-transition.js?v=1.0.0-glass17';
 import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.0.0-morandi2';
 import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-glass8';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
@@ -136,16 +136,16 @@ function applyTheme(theme){
   Object.entries(DEFAULT_ACCENTS).forEach(([key,color])=>{r.style.setProperty(`--${key}`,color);r.style.setProperty(`--${key}-contrast`,contrastFor(color))});
   const rawGlass=Number(t.glassOpacity),pct=Number.isFinite(rawGlass)?Math.min(90,Math.max(10,Math.round(rawGlass))):42,a=pct/100,f=v=>Number(Math.min(.96,Math.max(.04,v)).toFixed(3));
   r.style.setProperty('--glass-bg',`rgba(255,255,255,${f(a)})`);
-  r.style.setProperty('--glass-bg-strong',`rgba(255,255,255,${f(a+.22)})`);
-  r.style.setProperty('--glass-bg-subtle',`rgba(255,255,255,${f(a-.12)})`);
-  r.style.setProperty('--glass-well',`rgba(255,255,255,${f(a+.12)})`);
-  r.style.setProperty('--glass-well-hover',`rgba(255,255,255,${f(a+.30)})`);
-  r.style.setProperty('--glass-well-focus',`rgba(255,255,255,${f(a+.48)})`);
-  r.style.setProperty('--glass-header-bg',`linear-gradient(180deg,rgba(255,255,255,${f(a+.24)}) 0%,rgba(255,255,255,${f(a+.08)}) 100%)`);
-  r.style.setProperty('--glass-modal-bg',`radial-gradient(125% 90% at 0% 0%,rgba(255,255,255,${f(a+.44)}) 0%,rgba(255,255,255,0) 58%),linear-gradient(162deg,rgba(255,255,255,${f(a+.32)}) 0%,rgba(255,255,255,${f(a+.20)}) 55%,rgba(248,251,255,${f(a+.26)}) 100%)`);
-  r.style.setProperty('--glass-sheen',`radial-gradient(115% 88% at 0% 0%,rgba(255,255,255,${f(a+.34)}) 0%,rgba(255,255,255,0) 56%),linear-gradient(162deg,rgba(255,255,255,${f(a+.14)}) 0%,rgba(255,255,255,${f(a-.02)}) 54%,rgba(255,255,255,${f(a+.05)}) 100%)`);
-  r.style.setProperty('--glass-sheen-strong',`radial-gradient(120% 90% at 0% 0%,rgba(255,255,255,${f(a+.44)}) 0%,rgba(255,255,255,0) 58%),linear-gradient(162deg,rgba(255,255,255,${f(a+.30)}) 0%,rgba(255,255,255,${f(a+.16)}) 56%,rgba(255,255,255,${f(a+.22)}) 100%)`);
-  r.style.setProperty('--glass-sheen-subtle',`radial-gradient(110% 85% at 0% 0%,rgba(255,255,255,${f(a+.22)}) 0%,rgba(255,255,255,0) 55%),linear-gradient(162deg,rgba(255,255,255,${f(a+.04)}) 0%,rgba(255,255,255,${f(a-.10)}) 55%,rgba(255,255,255,${f(a-.04)}) 100%)`);
+  r.style.setProperty('--glass-bg-strong',`rgba(255,255,255,${f(a+.18)})`);
+  r.style.setProperty('--glass-bg-subtle',`rgba(255,255,255,${f(a-.14)})`);
+  r.style.setProperty('--glass-well',`rgba(241,245,251,${f(a+.08)})`);
+  r.style.setProperty('--glass-well-hover',`rgba(248,251,255,${f(a+.24)})`);
+  r.style.setProperty('--glass-well-focus',`rgba(255,255,255,${f(Math.max(.88,a+.46))})`);
+  r.style.setProperty('--glass-header-bg',`linear-gradient(180deg,rgba(255,255,255,${f(a+.14)}) 0%,rgba(255,255,255,${f(a-.04)}) 100%)`);
+  r.style.setProperty('--glass-modal-bg',`var(--glass-noise),radial-gradient(96% 72% at 6% 3%,rgba(255,255,255,${f(a*.45+.18)}) 0%,rgba(255,255,255,0) 52%),linear-gradient(156deg,rgba(255,255,255,${f(Math.max(.56,a+.24))}) 0%,rgba(249,252,255,${f(Math.max(.44,a+.10))}) 55%,rgba(245,250,255,${f(Math.max(.50,a+.16))}) 100%)`);
+  r.style.setProperty('--glass-sheen',`var(--glass-noise),radial-gradient(92% 68% at 6% 3%,rgba(255,255,255,${f(a*.46+.12)}) 0%,rgba(255,255,255,0) 50%),radial-gradient(84% 64% at 96% 98%,rgba(255,255,255,${f(a*.30+.05)}) 0%,rgba(255,255,255,0) 48%),linear-gradient(154deg,rgba(255,255,255,${f(a+.04)}) 0%,rgba(255,255,255,${f(a-.12)}) 52%,rgba(248,252,255,${f(a-.05)}) 100%)`);
+  r.style.setProperty('--glass-sheen-strong',`var(--glass-noise),radial-gradient(96% 72% at 6% 3%,rgba(255,255,255,${f(a*.50+.16)}) 0%,rgba(255,255,255,0) 52%),linear-gradient(154deg,rgba(255,255,255,${f(a+.18)}) 0%,rgba(255,255,255,${f(a+.04)}) 54%,rgba(250,253,255,${f(a+.10)}) 100%)`);
+  r.style.setProperty('--glass-sheen-subtle',`var(--glass-noise),radial-gradient(90% 66% at 6% 3%,rgba(255,255,255,${f(a*.36+.08)}) 0%,rgba(255,255,255,0) 48%),linear-gradient(154deg,rgba(255,255,255,${f(a-.04)}) 0%,rgba(255,255,255,${f(a-.18)}) 54%,rgba(248,252,255,${f(a-.10)}) 100%)`);
   document.body.classList.toggle('reduce-motion',!!t.reduceMotion);
   if(t.reduceMotion)cancelDailyTypewriter();
 }
@@ -252,7 +252,17 @@ function bindOverviewArc(){
   const originals=$$('.overview-record-card:not([aria-hidden="true"])',track),curve=document.createElementNS('http://www.w3.org/2000/svg','path');
   const layout=()=>{
     if(!originals.length)return;
-    const width=window.clientWidth,cardWidth=originals[0].offsetWidth,cardHeight=originals[0].offsetHeight,gap=parseFloat(getComputedStyle(track).columnGap)||0,rise=Math.min(150,Math.max(78,width*.115));
+    const width=window.clientWidth,compact=width>0&&width<=760&&globalThis.matchMedia?.('(max-width: 760px)')?.matches===true;
+    if(compact){
+      $$('.overview-record-card[aria-hidden="true"]',track).forEach(card=>card.remove());
+      originals.forEach((card,index)=>card.style.setProperty('--reel-order',index));
+      track.style.setProperty('--reel-count',originals.length);
+      track.style.removeProperty('--reel-path');
+      track.style.removeProperty('--reel-duration');
+      window.style.removeProperty('--reel-height');
+      return;
+    }
+    const cardWidth=originals[0].offsetWidth,cardHeight=originals[0].offsetHeight,gap=parseFloat(getComputedStyle(track).columnGap)||0,rise=Math.min(150,Math.max(78,width*.115));
     if(width<=0||cardWidth<=0||cardHeight<=0)return;
     const style=getComputedStyle(originals[0]),scale=parseFloat(style.getPropertyValue('--record-hover-scale'))||1,lift=parseFloat(style.getPropertyValue('--record-hover-lift'))||0;
     const elapsed=originals[0].getAnimations().find(animation=>animation.animationName==='overview-flow')?.currentTime||0;
@@ -304,9 +314,10 @@ function overviewBurst(){
 function renderOverview(){
   const records=overviewRecords();
   const appearances=overviewRecordAppearances(records);
-  const categories=Object.entries(TYPES).map(([key,item])=>`<div class="overview-type-card type-${key}"><button class="overview-type-trigger" type="button" data-overview-type="${key}" data-nav="${key}" aria-label="进入${item.label}"><span class="overview-type-flip" aria-hidden="true"><span class="overview-type-mark overview-type-front"><img src="/assets/overview/${key}.svg?v=1.0.0-overview14" alt="" width="320" height="320"></span><span class="overview-type-back"><strong><span>${key==='quarterly'?'季度':item.label.slice(0,2)}</span><span>${key==='quarterly'?'复盘':item.label.slice(2)}</span></strong></span></span>${overviewBurst()}</button></div>`).join('');
+  const categories=Object.entries(TYPES).map(([key,item])=>`<div class="overview-type-card type-${key}"><button class="overview-type-trigger" type="button" data-overview-type="${key}" data-nav="${key}" aria-label="进入${item.label}"><span class="overview-type-flip" aria-hidden="true"><span class="overview-type-mark overview-type-front"><img src="/assets/overview/${key}.svg?v=1.0.0-overview14" alt="" width="320" height="320"></span><span class="overview-type-back"><strong>${esc(key==='quarterly'?'季度复盘':item.label)}</strong><small>${esc(item.position)} <span>→</span></small></span></span>${overviewBurst()}</button></div>`).join('');
   const cardSet=records.map((record,index)=>overviewRecordCard(record,appearances.get(record.id),false,index)).join('');
   const reel=records.length?`<div class="overview-reel" id="overview-reel">
+      <div class="overview-reel-head" aria-hidden="true"><span class="overview-reel-kicker">已验证的回看</span><span class="overview-reel-hint">左右滑动翻阅</span></div>
       <div class="overview-reel-window" aria-label="已验证复盘摘要"><div class="overview-reel-track" style="--reel-count:${records.length}">${cardSet}</div></div>
     </div>`:`<section class="overview-empty" aria-labelledby="overview-empty-title"><h2 id="overview-empty-title">还没有已验证的复盘</h2><p>写下行动的实际结果后，这里会出现你的回看卡片。</p><button type="button" data-nav="actions">去行动验证 <span class="mobile-action-arrow" aria-hidden="true">↗</span></button></section>`;
   shell(`<div class="overview-page">

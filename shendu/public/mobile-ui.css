@@ -1,46 +1,263 @@
 @import url('/assets/fonts/noto-serif-sc/songti-v1.css?v=1');
 
-/* The phone reel uses measured card geometry; desktop keeps its existing size. */
-@media(max-width:540px){
-  .overview-reel-track{gap:20px}
-  .overview-record-card{--record-width:200px;--record-hover-scale:1.04;--record-hover-lift:10px;height:224px;border-radius:17px}
-  .overview-record-surface,.record-layout-note .overview-record-surface{grid-template-rows:22px 72px minmax(0,1fr) 24px;padding:14px;gap:8px}
-  .record-has-weekday.record-has-title.record-layout-note .overview-record-surface{grid-template-rows:22px 84px minmax(0,1fr) 24px}
-  .overview-record-content{grid-template-columns:minmax(0,1fr) 60px;gap:7px}
-  .overview-record-art{width:60px;height:68px}
-  .overview-record-title,.overview-record-date-primary{font-size:15px;line-height:1.35}
-  .overview-record-title{margin-top:6px}
-  .overview-record-date:not(.overview-record-date-primary){font-size:10px}
-  .overview-record-category{font-size:11px;gap:5px}
-  .overview-record-glyph{width:22px;height:22px;flex-basis:22px;font-size:14px;border-radius:6px}
-  .overview-record-status{font-size:10px;gap:4px}
-  .overview-record-summary,.record-layout-note .overview-record-summary{font-size:12px;line-height:1.55;-webkit-line-clamp:2}
-  .record-layout-note .overview-record-art{right:12px;bottom:45px;width:68px;height:72px}
-  .record-has-weekday.record-has-title.record-layout-note .overview-record-art{bottom:40px;width:58px;height:56px}
-  .record-layout-note .overview-record-summary,.record-has-weekday.record-has-title.record-layout-note .overview-record-summary{width:calc(100% - 66px)}
-  .overview-record-footer{padding-top:7px;font-size:10px}
-  .overview-record-open{font-size:11px;gap:4px}
+/* Compact, calm, thumb-scrollable horizontal bookmark strip on mobile/small tablets (<=760px)
+   Prevents the verified reel from towering over the viewport or distracting from reading. */
+@media (max-width: 760px) {
+  .overview-page {
+    --overview-copy-drop: 8px;
+    min-height: auto;
+    overflow-x: clip;
+    overflow-y: visible;
+    padding-bottom: 24px;
+  }
+
+  .overview-hero {
+    top: 0;
+    padding: 16px 16px 0;
+  }
+
+  .overview-types {
+    top: 0;
+    margin-top: 18px;
+  }
+
+  .overview-types-heading h2 {
+    margin: 4px 0 14px;
+  }
+
+  .overview-reel {
+    margin-top: 26px !important;
+    padding: 0 0 14px !important;
+  }
+
+  .overview-reel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    max-width: 560px;
+    margin: 0 auto 8px;
+    padding: 0 18px;
+  }
+
+  .overview-reel-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--overview-ink);
+    font: 700 .72rem/1.3 var(--font-serif);
+    letter-spacing: .05em;
+  }
+
+  .overview-reel-kicker::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #1d6e66;
+    box-shadow: 0 0 0 3px rgba(29, 110, 102, .14);
+  }
+
+  .overview-reel-hint {
+    color: var(--overview-muted);
+    font: 500 .64rem/1.3 var(--font-sans);
+    opacity: .78;
+  }
+
+  .overview-reel-window {
+    height: auto !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    mask-image: none !important;
+    padding: 4px 16px 14px !important;
+  }
+
+  .overview-reel-window::-webkit-scrollbar {
+    display: none;
+  }
+
+  .overview-reel-track {
+    position: relative;
+    display: flex;
+    gap: 11px;
+    width: max-content;
+    height: auto !important;
+  }
+
+  .overview-record-card {
+    --record-width: clamp(218px, 66vw, 252px);
+    --record-hover-scale: 1;
+    --record-hover-lift: 0px;
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    flex: 0 0 var(--record-width);
+    width: var(--record-width);
+    height: 114px !important;
+    border-radius: 16px;
+    offset-path: none !important;
+    animation: none !important;
+    transform: none !important;
+    scroll-snap-align: start;
+    transition: transform .16s ease;
+  }
+
+  .overview-record-card[aria-hidden="true"] {
+    display: none !important;
+  }
+
+  .overview-record-card:active {
+    transform: scale(.978) !important;
+  }
+
+  .overview-record-surface,
+  .record-layout-note .overview-record-surface,
+  .record-has-weekday.record-has-title.record-layout-note .overview-record-surface {
+    position: relative;
+    display: flex !important;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 5px !important;
+    width: 100%;
+    height: 100%;
+    padding: 10px 12px !important;
+    background:
+      var(--glass-noise),
+      radial-gradient(110% 90% at 0% 0%, var(--record-tint, transparent) 0%, transparent 66%),
+      var(--glass-sheen) !important;
+  }
+
+  .overview-record-card:hover .overview-record-surface,
+  .overview-record-card:focus-visible .overview-record-surface {
+    transform: none !important;
+  }
+
+  .overview-record-top {
+    height: 20px;
+    flex: 0 0 20px;
+    gap: 6px;
+  }
+
+  .overview-record-category {
+    padding: 2px 7px;
+    border-radius: 7px;
+    font-size: 10px;
+  }
+
+  .overview-record-status {
+    padding: 2px 7px;
+    font-size: 9.5px;
+    gap: 4px;
+  }
+
+  .overview-record-content,
+  .record-layout-note .overview-record-content {
+    position: static !important;
+    display: block !important;
+    padding-right: 48px;
+    min-height: 0;
+  }
+
+  .overview-record-copy {
+    padding-top: 1px;
+  }
+
+  /* Compact 1-line heading on mobile cards so summary fits cleanly without vertical bloat */
+  .overview-record-date {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    font-size: 10.5px;
+    line-height: 1.28;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .overview-record-date span {
+    display: inline;
+  }
+
+  .overview-record-date-primary {
+    font-size: 13px !important;
+    font-weight: 750;
+    line-height: 1.3 !important;
+  }
+
+  .record-has-title .overview-record-date:not(.overview-record-date-primary),
+  .overview-record-card:has(.overview-record-title) .overview-record-date:not(.overview-record-date-primary) {
+    display: none;
+  }
+
+  .overview-record-title,
+  .record-layout-note .overview-record-title {
+    margin: 0 !important;
+    font-size: 13px !important;
+    line-height: 1.3 !important;
+    -webkit-line-clamp: 1 !important;
+  }
+
+  .overview-record-summary,
+  .record-layout-note .overview-record-summary,
+  .record-has-weekday.record-has-title.record-layout-note .overview-record-summary {
+    width: calc(100% - 48px) !important;
+    margin: 0 !important;
+    font-size: 11px !important;
+    line-height: 1.42 !important;
+    -webkit-line-clamp: 2 !important;
+  }
+
+  .overview-record-art,
+  .record-layout-note .overview-record-art,
+  .record-has-weekday.record-has-title.record-layout-note .overview-record-art {
+    position: absolute !important;
+    right: 10px !important;
+    bottom: 9px !important;
+    width: 42px !important;
+    height: 42px !important;
+  }
+
+  .overview-record-art::before,
+  .record-layout-note .overview-record-art::before {
+    inset: 4px 0 0 !important;
+  }
+
+  .overview-record-footer {
+    display: none !important;
+  }
 }
 
 /* Phones need the actual Chinese serif face: a Songti font name alone can
    fall back to system sans-serif when the device has no Chinese serif font. */
-@media(max-width:960px){
-  body.sd-surface{--mobile-songti:"Shendu Songti","Songti SC","STSong","SimSun","宋体",serif}
-  body.sd-surface :is(#app,#modal-root) :is(h1,h2,h3,h4,h5,h6),
+@media (max-width: 960px) {
+  body.sd-surface { --mobile-songti: "Shendu Songti", "Songti SC", "STSong", "Noto Serif SC", serif; }
+  body.sd-surface :is(#app, #modal-root) :is(h1, h2, h3, h4, h5, h6),
   body.sd-surface #daily-intro-text,
-  body.sd-surface :is(#app,#modal-root) :is(.header-brand,.brand-cn,.history-record-title,.history-record-copy>strong,.overview-record-title,.overview-record-date-primary,.overview-type-back strong,.workspace-settings-menu .settings-menu-item strong,.workspace-motion-copy label,.verification-dialog .field label){font-family:var(--mobile-songti)}
+  body.sd-surface :is(#app, #modal-root) :is(.header-brand, .brand-cn, .history-record-title, .history-record-copy > strong, .overview-record-title, .overview-record-date-primary, .overview-type-back strong, .workspace-settings-menu .settings-menu-item strong, .workspace-motion-copy label, .verification-dialog .field label) {
+    font-family: var(--mobile-songti);
+  }
   body.sd-surface .sd-menu.sd-menu-mobile,
-  body.sd-surface .sd-menu.sd-menu-mobile :is(.header-menu-caption,.header-menu-item){font-family:var(--mobile-songti)}
+  body.sd-surface .sd-menu.sd-menu-mobile :is(.header-menu-caption, .header-menu-item) {
+    font-family: var(--mobile-songti);
+  }
 }
 
 /* Phones render U+2197 as a color emoji on some systems. Keep the desktop
    glyph and replace only authored decorative action arrows at mobile widths. */
-@media(max-width:960px){
-  body.sd-surface .mobile-action-arrow[aria-hidden="true"]{font-size:0;line-height:0}
-  body.sd-surface .mobile-action-arrow[aria-hidden="true"]::before{
-    content:"";display:inline-block;width:1rem;height:1rem;vertical-align:middle;
-    background:currentColor;
-    -webkit-mask:url('/assets/icons/arrow-up-right.svg') center/contain no-repeat;
-    mask:url('/assets/icons/arrow-up-right.svg') center/contain no-repeat;
+@media (max-width: 960px) {
+  body.sd-surface .mobile-action-arrow[aria-hidden="true"] { font-size: 0; line-height: 0; }
+  body.sd-surface .mobile-action-arrow[aria-hidden="true"]::before {
+    content: "";
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    vertical-align: middle;
+    background: currentColor;
+    -webkit-mask: url('/assets/icons/arrow-up-right.svg') center / contain no-repeat;
+    mask: url('/assets/icons/arrow-up-right.svg') center / contain no-repeat;
   }
 }

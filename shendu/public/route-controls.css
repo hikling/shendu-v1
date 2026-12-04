@@ -71,17 +71,22 @@ body:has(.history-page, .actions-page, #finance-workspace, #date-marks-workspace
 }
 :is(.history-page, .actions-page) :is(.history-write, .action-verify-button:not(:disabled)),
 .date-marks-page .date-marks-create {
-  background: linear-gradient(180deg, rgba(255,255,255,.18) 0%, rgba(255,255,255,0) 52%), var(--route-gradient);
-  border-color: rgba(255,255,255,.32);
+  background: radial-gradient(130px circle at var(--mx, 50%) var(--my, 20%), rgba(255,255,255,.22), transparent 72%), var(--route-gradient);
+  border-color: rgba(255,255,255,.24);
+  border-bottom-color: rgba(0,0,0,.22);
   color: white;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.42), inset 0 -1px 0 rgba(15,23,42,.14), 0 10px 22px -8px color-mix(in srgb, var(--route-deep) 36%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.32), inset 0 -1.5px 0 rgba(0,0,0,.2), 0 10px 22px -8px color-mix(in srgb, var(--route-deep) 38%, transparent);
 }
 :is(.history-page, .actions-page) :is(.history-write, .action-verify-button):hover:not(:disabled),
 .date-marks-page .date-marks-create:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 52%), var(--route-gradient);
-  transform: translateY(-1px);
+  background: radial-gradient(140px circle at var(--mx, 50%) var(--my, 20%), rgba(255,255,255,.28), transparent 74%), var(--route-gradient);
+  transform: translateY(-2px) scale(1.012);
   filter: brightness(1.05);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 14px 26px -8px color-mix(in srgb, var(--route-deep) 44%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1.5px 0 rgba(0,0,0,.18), 0 15px 28px -8px color-mix(in srgb, var(--route-deep) 46%, transparent);
+}
+:is(.history-page, .actions-page) :is(.history-write, .action-verify-button):active:not(:disabled),
+.date-marks-page .date-marks-create:active:not(:disabled) {
+  transform: translateY(.5px) scale(.985);
 }
 :is(.history-page, .actions-page) :is(.history-hero h1, .archive-section-head h2, .history-empty h3),
 .actions-page .verification-times strong {
@@ -153,7 +158,7 @@ body:has(.history-page, .actions-page, #finance-workspace, #date-marks-workspace
 body:has(.actions-page) .sd-dialog.modal.verification-dialog,
 body:has(#date-marks-workspace) .sd-dialog.modal.date-marks-dialog:not(:has(#date-mark-delete-form)),
 body:has(#finance-workspace) .sd-dialog.modal:is(.finance-dialog, .finance-image-dialog) {
-  --modal-head-bg: radial-gradient(110% 90% at 0% 0%, color-mix(in srgb, var(--route-soft) 52%, transparent) 0%, transparent 65%), linear-gradient(160deg, rgba(255,255,255,.78) 0%, rgba(255,255,255,.52) 100%);
+  --modal-head-bg: radial-gradient(110% 90% at 0% 0%, color-mix(in srgb, var(--route-soft) 56%, transparent) 0%, transparent 66%), linear-gradient(160deg, rgba(255,255,255,.26) 0%, rgba(255,255,255,.04) 100%);
   --modal-btn-bg: var(--route-gradient);
   --modal-accent: var(--route-accent);
   --modal-accent-soft: var(--route-soft);

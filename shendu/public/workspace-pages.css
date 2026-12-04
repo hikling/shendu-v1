@@ -54,7 +54,7 @@
 .workspace-panel-head .workspace-panel-description{margin:8px 0 0}
 .workspace-panel-actions{justify-content:flex-start;gap:9px;flex-wrap:wrap;margin:5px 0 16px}
 .workspace-page .btn,.workspace-dialog .btn{max-width:100%;min-height:42px;height:auto;white-space:normal;overflow-wrap:anywhere;font-size:.73rem;line-height:1.55;box-shadow:none}
-.workspace-page .btn-primary,.workspace-dialog .btn-primary{background:linear-gradient(135deg,color-mix(in srgb,var(--workspace-tone) 86%,#ffffff),var(--workspace-tone) 58%,color-mix(in srgb,var(--workspace-tone) 86%,#0f172a));border-color:rgba(255,255,255,.32);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 10px 22px -8px color-mix(in srgb,var(--workspace-tone) 40%,transparent)}
+.workspace-page .btn-primary,.workspace-dialog .btn-primary{background:radial-gradient(130px circle at var(--mx,50%) var(--my,20%),rgba(255,255,255,.22),transparent 72%),linear-gradient(168deg,color-mix(in srgb,var(--workspace-tone) 90%,#ffffff),var(--workspace-tone) 58%,color-mix(in srgb,var(--workspace-tone) 84%,#0f172a));border-color:rgba(255,255,255,.24);border-bottom-color:rgba(0,0,0,.22);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.32),inset 0 -1.5px 0 rgba(0,0,0,.2),0 10px 22px -8px color-mix(in srgb,var(--workspace-tone) 40%,transparent)}
 .workspace-page .btn-soft,.workspace-dialog .btn-soft{background:color-mix(in srgb,var(--workspace-tone) 12%,rgba(255,255,255,.72));border-color:color-mix(in srgb,var(--workspace-tone) 28%,rgba(255,255,255,.85));color:var(--workspace-tone);box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
 .workspace-page .btn-ghost,.workspace-dialog .btn-ghost{background:var(--glass-bg);border-color:var(--glass-border);color:#3b4e52;box-shadow:var(--glass-shadow-sm)}
 .workspace-page .btn-ghost:hover,.workspace-dialog .btn-ghost:hover{background:var(--glass-bg-strong);text-decoration:none}
@@ -465,15 +465,17 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 }
 
 .sd-dialog.modal{
-  --modal-head-bg:radial-gradient(110% 90% at 0% 0%,color-mix(in srgb,var(--modal-accent) 14%,transparent) 0%,transparent 65%),linear-gradient(160deg,rgba(255,255,255,.78) 0%,rgba(255,255,255,.52) 100%);
+  --modal-head-bg:radial-gradient(110% 90% at 0% 0%,color-mix(in srgb,var(--modal-accent) 16%,transparent) 0%,transparent 65%),linear-gradient(160deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.04) 100%);
   --modal-btn-bg:linear-gradient(128deg,#2c3e8c 0%,#3e54ba 56%,#4f67d8 100%);
-  --modal-surface:rgba(255,255,255,.58);
+  --modal-surface:rgba(255,255,255,.48);
   --modal-accent:#3649cf;
-  --modal-accent-soft:rgba(255,255,255,.74);
-  --modal-border:rgba(255,255,255,.78);
+  --modal-accent-soft:rgba(255,255,255,.68);
+  --modal-border:rgba(255,255,255,.72);
   width:min(576px,calc(100vw - 24px));
   max-height:min(92dvh,920px);
-  border:1px solid rgba(255,255,255,.76)!important;
+  border:1px solid rgba(255,255,255,.68)!important;
+  border-top-color:rgba(255,255,255,.92)!important;
+  border-bottom-color:rgba(148,163,184,.28)!important;
   border-radius:28px!important;
   padding:0!important;
   overflow:auto!important;
@@ -487,42 +489,42 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 .sd-dialog.modal.verification-dialog{width:min(688px,calc(100vw - 24px))}
 .sd-dialog.modal.date-marks-dialog{
   width:min(608px,calc(100vw - 24px));
-  --modal-head-bg:linear-gradient(140deg,color-mix(in srgb,#3b82f6 12%,var(--glass-bg-strong)) 0%,color-mix(in srgb,#06b6d4 10%,var(--glass-bg)) 54%,var(--glass-bg) 100%);
+  --modal-head-bg:radial-gradient(110% 90% at 0% 0%,rgba(59,130,246,.14) 0%,transparent 65%),linear-gradient(160deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.04) 100%);
   --modal-btn-bg:linear-gradient(124deg,#2448d6 0%,#4f46e5 56%,#0ea5e9 100%);
   --modal-surface:#eef4fc;
   --modal-accent:#2e4ae2;
   --modal-accent-soft:rgba(238,243,255,.78);
 }
 .sd-dialog.modal:is(.finance-detail-dialog,.finance-storage-dialog,.finance-import-dialog,.finance-match-dialog,.finance-image-dialog){
-  --modal-head-bg:linear-gradient(140deg,color-mix(in srgb,#3673a6 13%,var(--glass-bg-strong)) 0%,color-mix(in srgb,#0ea5e9 9%,var(--glass-bg)) 56%,var(--glass-bg) 100%);
+  --modal-head-bg:radial-gradient(110% 90% at 0% 0%,rgba(54,115,166,.16) 0%,transparent 65%),linear-gradient(160deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.04) 100%);
   --modal-btn-bg:linear-gradient(126deg,#275882 0%,#3673a6 56%,#0ea5e9 100%);
   --modal-surface:#eef5fc;
   --modal-accent:#2e6596;
   --modal-accent-soft:rgba(224,242,254,.78);
 }
 .sd-dialog.modal.verification-dialog{
-  --modal-head-bg:linear-gradient(140deg,color-mix(in srgb,#0284c7 13%,var(--glass-bg-strong)) 0%,color-mix(in srgb,#3b82f6 9%,var(--glass-bg)) 56%,var(--glass-bg) 100%);
+  --modal-head-bg:radial-gradient(110% 90% at 0% 0%,rgba(2,132,199,.15) 0%,transparent 65%),linear-gradient(160deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.04) 100%);
   --modal-btn-bg:linear-gradient(126deg,#163e6c 0%,#0369a1 56%,#0284c7 100%);
   --modal-surface:#eef5fc;
   --modal-accent:#0369a1;
   --modal-accent-soft:rgba(224,242,254,.78);
 }
 .sd-dialog.modal.legacy-reauth{
-  --modal-head-bg:linear-gradient(140deg,color-mix(in srgb,#7c3aed 13%,var(--glass-bg-strong)) 0%,color-mix(in srgb,#8b5cf6 9%,var(--glass-bg)) 58%,var(--glass-bg) 100%);
+  --modal-head-bg:radial-gradient(110% 90% at 0% 0%,rgba(124,58,237,.15) 0%,transparent 65%),linear-gradient(160deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.04) 100%);
   --modal-btn-bg:linear-gradient(128deg,#4c1d95 0%,#6d28d9 58%,#7c3aed 100%);
   --modal-surface:#f4effb;
   --modal-accent:#6d28d9;
   --modal-accent-soft:rgba(243,232,255,.78);
 }
 .sd-dialog.modal:not(.verification-dialog):has(#date-mark-delete-form,#apply-restore,#delete-user-form,#delete-draft-confirm,#delete-target-confirm){
-  --modal-head-bg:linear-gradient(142deg,rgba(255,243,245,.94) 0%,rgba(255,255,255,.86) 100%);
+  --modal-head-bg:radial-gradient(110% 90% at 0% 0%,rgba(244,63,94,.14) 0%,transparent 65%),linear-gradient(160deg,rgba(255,245,247,.38) 0%,rgba(255,255,255,.06) 100%);
   --modal-btn-bg:linear-gradient(128deg,#be123c 0%,#e11d48 100%);
   --modal-surface:#fff5f7;
   --modal-accent:#be123c;
   --modal-accent-soft:rgba(255,241,242,.84);
 }
 .sd-dialog.modal:has(#confirm-complete){
-  --modal-head-bg:linear-gradient(142deg,color-mix(in srgb,var(--modal-accent) 12%,var(--glass-bg-strong)) 0%,var(--glass-bg) 100%);
+  --modal-head-bg:radial-gradient(110% 90% at 0% 0%,color-mix(in srgb,var(--modal-accent) 16%,transparent) 0%,transparent 65%),linear-gradient(160deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.04) 100%);
   --modal-btn-bg:linear-gradient(128deg,#1f3f7a 0%,#2d57a4 100%);
   --modal-surface:#f2f6fc;
   --modal-accent:#254997;
@@ -555,7 +557,7 @@ body:has(.extended-review-flow.type-decision) .sd-dialog.modal:has(#confirm-comp
   box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 8px 18px -6px color-mix(in srgb,var(--modal-accent) 40%,transparent)!important;
 }
 .sd-dialog.modal:has(#discard-change){
-  --modal-head-bg:linear-gradient(142deg,rgba(239,246,253,.94) 0%,rgba(255,255,255,.86) 100%);
+  --modal-head-bg:radial-gradient(110% 90% at 0% 0%,rgba(36,92,143,.15) 0%,transparent 65%),linear-gradient(160deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.04) 100%);
   --modal-btn-bg:linear-gradient(128deg,#225587 0%,#2e6da4 100%);
   --modal-surface:#f3f8fc;
   --modal-accent:#245c8f;
@@ -733,12 +735,14 @@ body:has(.extended-review-flow.type-decision) .sd-dialog.modal:has(#confirm-comp
   grid-auto-columns:minmax(0,1fr);
   padding:4px;
   gap:4px;
-  border:1px solid rgba(148,163,184,.2);
+  border:1px solid rgba(148,163,184,.22);
+  border-top-color:rgba(100,116,139,.24);
+  border-bottom-color:rgba(255,255,255,.9);
   border-radius:13px;
-  background:rgba(255,255,255,.48);
+  background:rgba(241,245,251,.52);
   backdrop-filter:blur(12px);
   -webkit-backdrop-filter:blur(12px);
-  box-shadow:inset 0 1px 2px rgba(15,23,42,.045),0 1px 0 rgba(255,255,255,.88);
+  box-shadow:inset 0 1.5px 3px rgba(15,23,42,.055),0 1px 0 rgba(255,255,255,.88);
 }
 .sd-dialog.modal .sd-choice .sd-choice-item[data-slot="radio-group-item"]{
   width:100%!important;
@@ -753,6 +757,11 @@ body:has(.extended-review-flow.type-decision) .sd-dialog.modal:has(#confirm-comp
   justify-content:center!important;
   text-align:center!important;
   box-shadow:none!important;
+  transition:transform .22s cubic-bezier(.22,1.14,.36,1),background .18s ease,color .16s ease,box-shadow .2s ease!important;
+}
+.sd-dialog.modal .sd-choice .sd-choice-item:not(:disabled):active{
+  transform:scale(.97)!important;
+  transition-duration:.08s!important;
 }
 .sd-dialog.modal .sd-choice .sd-choice-item:not([data-state="checked"]):not(:disabled):hover{
   background:rgba(255,255,255,.68)!important;
@@ -764,11 +773,12 @@ body:has(.extended-review-flow.type-decision) .sd-dialog.modal:has(#confirm-comp
 }
 .sd-dialog.modal .sd-choice .sd-choice-item[data-state="checked"],
 .sd-dialog.modal .sd-choice .sd-choice-item[data-state="checked"]:not(:disabled):hover{
-  border-color:rgba(255,255,255,.32)!important;
+  border-color:rgba(255,255,255,.28)!important;
+  border-bottom-color:rgba(0,0,0,.22)!important;
   background:var(--modal-btn-bg,var(--modal-accent))!important;
   color:#ffffff!important;
   font-weight:700!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 4px 12px -3px color-mix(in srgb,var(--modal-accent) 44%,transparent)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.34),inset 0 -1.5px 0 rgba(0,0,0,.18),0 5px 14px -3px color-mix(in srgb,var(--modal-accent) 44%,transparent)!important;
 }
 
 /* Crisp Frosted Inputs Inside Modal */
@@ -864,9 +874,9 @@ body:has(.extended-review-flow.type-decision) .sd-dialog.modal:has(#confirm-comp
   gap:10px;
   margin:20px 0 0!important;
   padding:14px 24px 18px!important;
-  border-top:1px solid rgba(15,23,42,.055)!important;
-  background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,.58))!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.9)!important;
+  border-top:1px solid rgba(15,23,42,.06)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.22))!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.72)!important;
 }
 .sd-dialog.modal:not(.opening-reminder) form .modal-actions,
 .sd-dialog.modal:not(.opening-reminder) form .finance-form-actions,
@@ -878,9 +888,9 @@ body:has(.extended-review-flow.type-decision) .sd-dialog.modal:has(#confirm-comp
   gap:10px;
   margin:20px -24px -22px!important;
   padding:14px 24px 18px!important;
-  border-top:1px solid rgba(15,23,42,.055)!important;
-  background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,.58))!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.9)!important;
+  border-top:1px solid rgba(15,23,42,.06)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.22))!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.72)!important;
 }
 .sd-dialog.modal:not(.opening-reminder) form .finance-storage-actions{
   justify-content:space-between;
