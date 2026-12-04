@@ -136,15 +136,16 @@ function applyTheme(theme){
   Object.entries(DEFAULT_ACCENTS).forEach(([key,color])=>{r.style.setProperty(`--${key}`,color);r.style.setProperty(`--${key}-contrast`,contrastFor(color))});
   const rawGlass=Number(t.glassOpacity),pct=Number.isFinite(rawGlass)?Math.min(90,Math.max(10,Math.round(rawGlass))):42,a=pct/100,f=v=>Number(Math.min(.96,Math.max(.04,v)).toFixed(3));
   r.style.setProperty('--glass-bg',`rgba(255,255,255,${f(a)})`);
-  r.style.setProperty('--glass-bg-strong',`rgba(255,255,255,${f(a+.20)})`);
-  r.style.setProperty('--glass-bg-subtle',`rgba(255,255,255,${f(a-.14)})`);
-  r.style.setProperty('--glass-well',`rgba(255,255,255,${f(a+.06)})`);
-  r.style.setProperty('--glass-well-hover',`rgba(255,255,255,${f(a+.26)})`);
-  r.style.setProperty('--glass-well-focus',`rgba(255,255,255,${f(a+.44)})`);
-  r.style.setProperty('--glass-header-bg',`rgba(255,255,255,${f(a+.04)})`);
-  r.style.setProperty('--glass-sheen',`linear-gradient(135deg,rgba(255,255,255,${f(a+.30)}) 0%,rgba(255,255,255,${f(a-.24)}) 36%,rgba(255,255,255,${f(a-.16)}) 68%,rgba(255,255,255,${f(a+.08)}) 100%)`);
-  r.style.setProperty('--glass-sheen-strong',`linear-gradient(135deg,rgba(255,255,255,${f(a+.40)}) 0%,rgba(255,255,255,${f(a-.08)}) 40%,rgba(255,255,255,${f(a+.02)}) 74%,rgba(255,255,255,${f(a+.22)}) 100%)`);
-  r.style.setProperty('--glass-sheen-subtle',`linear-gradient(135deg,rgba(255,255,255,${f(a+.18)}) 0%,rgba(255,255,255,${f(a-.30)}) 42%,rgba(255,255,255,${f(a-.14)}) 100%)`);
+  r.style.setProperty('--glass-bg-strong',`rgba(255,255,255,${f(a+.22)})`);
+  r.style.setProperty('--glass-bg-subtle',`rgba(255,255,255,${f(a-.12)})`);
+  r.style.setProperty('--glass-well',`rgba(255,255,255,${f(a+.12)})`);
+  r.style.setProperty('--glass-well-hover',`rgba(255,255,255,${f(a+.30)})`);
+  r.style.setProperty('--glass-well-focus',`rgba(255,255,255,${f(a+.48)})`);
+  r.style.setProperty('--glass-header-bg',`linear-gradient(180deg,rgba(255,255,255,${f(a+.24)}) 0%,rgba(255,255,255,${f(a+.08)}) 100%)`);
+  r.style.setProperty('--glass-modal-bg',`radial-gradient(125% 90% at 0% 0%,rgba(255,255,255,${f(a+.44)}) 0%,rgba(255,255,255,0) 58%),linear-gradient(162deg,rgba(255,255,255,${f(a+.32)}) 0%,rgba(255,255,255,${f(a+.20)}) 55%,rgba(248,251,255,${f(a+.26)}) 100%)`);
+  r.style.setProperty('--glass-sheen',`radial-gradient(115% 88% at 0% 0%,rgba(255,255,255,${f(a+.34)}) 0%,rgba(255,255,255,0) 56%),linear-gradient(162deg,rgba(255,255,255,${f(a+.14)}) 0%,rgba(255,255,255,${f(a-.02)}) 54%,rgba(255,255,255,${f(a+.05)}) 100%)`);
+  r.style.setProperty('--glass-sheen-strong',`radial-gradient(120% 90% at 0% 0%,rgba(255,255,255,${f(a+.44)}) 0%,rgba(255,255,255,0) 58%),linear-gradient(162deg,rgba(255,255,255,${f(a+.30)}) 0%,rgba(255,255,255,${f(a+.16)}) 56%,rgba(255,255,255,${f(a+.22)}) 100%)`);
+  r.style.setProperty('--glass-sheen-subtle',`radial-gradient(110% 85% at 0% 0%,rgba(255,255,255,${f(a+.22)}) 0%,rgba(255,255,255,0) 55%),linear-gradient(162deg,rgba(255,255,255,${f(a+.04)}) 0%,rgba(255,255,255,${f(a-.10)}) 55%,rgba(255,255,255,${f(a-.04)}) 100%)`);
   document.body.classList.toggle('reduce-motion',!!t.reduceMotion);
   if(t.reduceMotion)cancelDailyTypewriter();
 }

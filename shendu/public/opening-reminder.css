@@ -5,10 +5,10 @@
   padding:0!important;
   overflow:hidden!important;
   border-radius:28px!important;
-  background:var(--glass-sheen-strong)!important;
+  background:var(--glass-modal-bg)!important;
   backdrop-filter:var(--glass-blur-heavy)!important;
   -webkit-backdrop-filter:var(--glass-blur-heavy)!important;
-  border:1px solid rgba(255,255,255,.94)!important;
+  border:1px solid rgba(255,255,255,.76)!important;
   box-shadow:var(--glass-shadow-modal)!important;
 }
 
@@ -28,9 +28,9 @@
   padding:22px 62px 20px 24px!important;
   margin:0!important;
   border:0!important;
-  border-bottom:1px solid rgba(255,255,255,.78)!important;
-  background:linear-gradient(140deg,color-mix(in srgb,#38bdf8 12%,var(--glass-bg-strong)) 0%,color-mix(in srgb,#2dd4bf 10%,var(--glass-bg)) 54%,var(--glass-bg) 100%)!important;
-  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.96),inset 0 -1px 0 rgba(255,255,255,.42)!important;
+  border-bottom:1px solid rgba(15,23,42,.06)!important;
+  background:radial-gradient(110% 90% at 0% 0%,rgba(56,189,248,.14) 0%,transparent 62%),linear-gradient(160deg,rgba(255,255,255,.8) 0%,rgba(255,255,255,.52) 100%)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.94),inset 0 -1px 0 rgba(255,255,255,.62)!important;
 }
 
 .opening-date-tile{
