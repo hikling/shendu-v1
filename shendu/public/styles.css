@@ -96,11 +96,11 @@
 }
 :root:has(#finance-workspace){
   --page-canvas:
-    radial-gradient(54% 48% at 10% 12%,rgba(118,180,236,.15) 0%,rgba(118,180,236,0) 72%),
-    radial-gradient(48% 46% at 90% 16%,rgba(148,206,242,.13) 0%,rgba(148,206,242,0) 70%),
-    radial-gradient(46% 42% at 72% 84%,rgba(164,218,236,.12) 0%,rgba(164,218,236,0) 72%),
-    radial-gradient(48% 44% at 20% 88%,rgba(154,196,240,.11) 0%,rgba(154,196,240,0) 74%),
-    linear-gradient(152deg,#f3f8fd 0%,#fbfdff 48%,#ebf3fb 100%);
+    radial-gradient(52% 48% at 12% 14%,rgba(56,189,248,.22) 0%,rgba(56,189,248,0) 72%),
+    radial-gradient(48% 46% at 88% 18%,rgba(99,102,241,.18) 0%,rgba(99,102,241,0) 70%),
+    radial-gradient(46% 42% at 72% 84%,rgba(45,212,191,.18) 0%,rgba(45,212,191,0) 72%),
+    radial-gradient(48% 44% at 22% 86%,rgba(129,140,248,.16) 0%,rgba(129,140,248,0) 74%),
+    linear-gradient(152deg,#ecf4fc 0%,#f5f9fe 48%,#e4effa 100%);
 }
 :root:has(#date-marks-workspace){
   --page-canvas:

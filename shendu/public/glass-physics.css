@@ -34,10 +34,10 @@
 }
 
 :root:has(#finance-workspace) {
-  --orb-1: rgba(76, 156, 224, 0.24);
-  --orb-2: rgba(68, 188, 182, 0.20);
-  --orb-3: rgba(146, 168, 236, 0.17);
-  --orb-4: rgba(216, 178, 124, 0.14);
+  --orb-1: rgba(56, 189, 248, 0.30);
+  --orb-2: rgba(99, 102, 241, 0.24);
+  --orb-3: rgba(45, 212, 191, 0.24);
+  --orb-4: rgba(129, 140, 248, 0.20);
 }
 
 :root:has(#date-marks-workspace) {
@@ -377,6 +377,9 @@ body:not(:has(.daily-immersive))::before {
 }
 
 .sd-dialog-overlay.modal-backdrop {
+  background: radial-gradient(circle at 50% 42%, rgba(15, 23, 42, 0.16) 0%, rgba(15, 23, 42, 0.36) 100%) !important;
+  backdrop-filter: blur(14px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
   animation: sd-backdrop-in 0.22s ease-out both;
 }
 

@@ -557,17 +557,26 @@ body:has(.extended-review-flow.type-decision) .sd-dialog.modal:has(#confirm-comp
   box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 8px 18px -6px color-mix(in srgb,var(--modal-accent) 40%,transparent)!important;
 }
 .sd-dialog.modal:has(#discard-change){
-  --modal-head-bg:radial-gradient(110% 90% at 0% 0%,rgba(36,92,143,.15) 0%,transparent 65%),linear-gradient(160deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.04) 100%);
-  --modal-btn-bg:linear-gradient(128deg,#225587 0%,#2e6da4 100%);
-  --modal-surface:#f3f8fc;
-  --modal-accent:#245c8f;
+  --modal-head-bg:transparent;
+  --modal-btn-bg:linear-gradient(165deg,#2563eb 0%,#1d4ed8 100%);
+  --modal-surface:rgba(255,255,255,.46);
+  --modal-accent:#2563eb;
   --modal-accent-soft:rgba(239,246,255,.86);
 }
 .sd-dialog.modal:has(#discard-change) .btn-danger{
-  background:linear-gradient(150deg,rgba(255,245,246,.94),rgba(255,228,233,.86))!important;
-  border-color:rgba(244,63,94,.34)!important;
-  color:#be123c!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 6px 14px -8px rgba(190,18,60,.18)!important;
+  background:linear-gradient(160deg,rgba(255,255,255,.68) 0%,rgba(248,250,255,.44) 100%)!important;
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  border:1px solid rgba(255,255,255,.92)!important;
+  border-bottom-color:rgba(148,163,184,.26)!important;
+  color:#dc2626!important;
+  box-shadow:inset 0 1px 0 #ffffff,0 4px 12px -4px rgba(15,23,42,.08)!important;
+}
+.sd-dialog.modal:has(#discard-change) .btn-danger:hover:not(:disabled){
+  background:linear-gradient(160deg,rgba(255,245,245,.88) 0%,rgba(254,226,226,.66) 100%)!important;
+  border-color:#ffffff!important;
+  color:#b91c1c!important;
+  filter:none!important;
 }
 
 .sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]{
@@ -865,19 +874,88 @@ body:has(.extended-review-flow.type-decision) .sd-dialog.modal:has(#confirm-comp
 }
 .sd-dialog.modal .verification-original-label{color:#0369a1;font-weight:700}
 
-/* Header-only confirmation dialogs (e.g. unsaved-changes prompt) flow seamlessly without an empty double-ruled middle band */
-.sd-dialog.modal:not(.opening-reminder):has([data-legacy-dialog-body]>.modal-head+.modal-actions) .modal-head{
-  border-bottom:0!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.94)!important;
-  padding-bottom:14px!important;
+/* Centered VisionOS Frosted Glass Confirmation Sheets (e.g. Review Exit / Unsaved Changes / Complete Lock) */
+.sd-dialog.modal:not(.opening-reminder):has([data-legacy-dialog-body]>.modal-head+.modal-actions),
+.sd-dialog.modal:not(.opening-reminder):has(#confirm-complete,#delete-target-confirm){
+  width:min(396px,calc(100vw - 28px))!important;
+  border-radius:30px!important;
+  border:1px solid rgba(255,255,255,.76)!important;
+  border-top-color:#ffffff!important;
+  border-left-color:rgba(255,255,255,.88)!important;
+  border-right-color:rgba(148,163,184,.22)!important;
+  border-bottom-color:rgba(148,163,184,.28)!important;
+  background:
+    var(--glass-noise),
+    radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.72) 0%,rgba(255,255,255,.22) 68%),
+    linear-gradient(165deg,rgba(255,255,255,.54) 0%,rgba(241,246,255,.32) 100%)!important;
+  backdrop-filter:blur(44px) saturate(205%)!important;
+  -webkit-backdrop-filter:blur(44px) saturate(205%)!important;
+  box-shadow:
+    inset 0 1.5px 2px #ffffff,
+    0 32px 72px -16px rgba(15,23,42,.26),
+    0 8px 22px -6px rgba(15,23,42,.08)!important;
 }
-.sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>.modal-head+.modal-actions{
-  margin-top:0!important;
-  padding-top:8px!important;
-  padding-bottom:20px!important;
-  border-top:0!important;
+.sd-dialog.modal:not(.opening-reminder):has(#confirm-complete,#delete-target-confirm){
+  width:min(432px,calc(100vw - 28px))!important;
+}
+.sd-dialog.modal:not(.opening-reminder):is(:has([data-legacy-dialog-body]>.modal-head+.modal-actions),:has(#confirm-complete,#delete-target-confirm)) .modal-head{
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  text-align:center!important;
+  gap:12px!important;
+  padding:30px 28px 8px!important;
+  border-bottom:0!important;
   background:transparent!important;
   box-shadow:none!important;
+}
+.sd-dialog.modal:not(.opening-reminder):is(:has([data-legacy-dialog-body]>.modal-head+.modal-actions),:has(#confirm-complete,#delete-target-confirm)) .modal-head>div:first-child{
+  flex:0 1 auto;
+  width:100%;
+}
+.sd-dialog.modal:not(.opening-reminder):is(:has([data-legacy-dialog-body]>.modal-head+.modal-actions),:has(#confirm-complete,#delete-target-confirm)) .modal-head h2{
+  font:700 1.22rem/1.34 ui-sans-serif,-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","HarmonyOS Sans SC","Noto Sans SC",sans-serif!important;
+  letter-spacing:-.015em;
+  color:#0f172a!important;
+}
+.sd-dialog.modal:not(.opening-reminder):is(:has([data-legacy-dialog-body]>.modal-head+.modal-actions),:has(#confirm-complete,#delete-target-confirm)) .modal-head p{
+  max-width:22em;
+  margin:6px auto 0!important;
+  font-size:.82rem!important;
+  line-height:1.6!important;
+  color:#475569!important;
+}
+.sd-dialog.modal:not(.opening-reminder):is(:has([data-legacy-dialog-body]>.modal-head+.modal-actions),:has(#confirm-complete,#delete-target-confirm)) .legacy-dialog-art{
+  order:-1;
+  display:flex!important;
+  width:68px!important;
+  height:68px!important;
+  padding:8px!important;
+  margin:0 auto 2px!important;
+  border-radius:20px!important;
+  border:1px solid rgba(255,255,255,.96)!important;
+  background:linear-gradient(148deg,rgba(255,255,255,.82) 0%,rgba(241,246,255,.42) 100%)!important;
+  box-shadow:inset 0 1px 1px #ffffff,0 12px 26px -8px rgba(15,23,42,.14)!important;
+}
+.sd-dialog.modal:not(.opening-reminder):is(:has([data-legacy-dialog-body]>.modal-head+.modal-actions),:has(#confirm-complete,#delete-target-confirm)) .legacy-dialog-art img{
+  border-radius:13px!important;
+}
+.sd-dialog.modal:not(.opening-reminder):is(:has([data-legacy-dialog-body]>.modal-head+.modal-actions),:has(#confirm-complete,#delete-target-confirm)) .modal-close{
+  top:14px!important;
+  right:14px!important;
+  width:28px!important;
+  height:28px!important;
+  min-width:28px!important;
+  min-height:28px!important;
+  background:rgba(255,255,255,.44)!important;
+  border-color:rgba(255,255,255,.76)!important;
+  color:#64748b!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.88)!important;
+}
+.sd-dialog.modal:not(.opening-reminder):is(:has([data-legacy-dialog-body]>.modal-head+.modal-actions),:has(#confirm-complete,#delete-target-confirm)) .modal-close::before,
+.sd-dialog.modal:not(.opening-reminder):is(:has([data-legacy-dialog-body]>.modal-head+.modal-actions),:has(#confirm-complete,#delete-target-confirm)) .modal-close::after{
+  width:11px;
+  height:1.6px;
 }
 .sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>.modal-actions{
   display:flex;
@@ -890,6 +968,24 @@ body:has(.extended-review-flow.type-decision) .sd-dialog.modal:has(#confirm-comp
   border-top:1px solid rgba(15,23,42,.06)!important;
   background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.22))!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.72)!important;
+}
+.sd-dialog.modal:not(.opening-reminder):is(:has([data-legacy-dialog-body]>.modal-head+.modal-actions),:has(#confirm-complete,#delete-target-confirm)) [data-legacy-dialog-body]>.modal-actions{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px!important;
+  margin:0!important;
+  padding:16px 24px 24px!important;
+  border-top:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.sd-dialog.modal:not(.opening-reminder):is(:has([data-legacy-dialog-body]>.modal-head+.modal-actions),:has(#confirm-complete,#delete-target-confirm)) [data-legacy-dialog-body]>.modal-actions .btn{
+  width:100%!important;
+  min-height:44px!important;
+  padding:0 16px!important;
+  border-radius:14px!important;
+  font-size:.84rem!important;
+  font-weight:650!important;
 }
 .sd-dialog.modal:not(.opening-reminder) form .modal-actions,
 .sd-dialog.modal:not(.opening-reminder) form .finance-form-actions,
@@ -951,11 +1047,11 @@ body:has(.extended-review-flow.type-decision) .sd-dialog.modal:has(#confirm-comp
 
 @media(max-width:600px){
   .sd-dialog.modal{
-    width:calc(100vw - 16px)!important;
-    max-width:calc(100vw - 16px)!important;
-    border-radius:20px!important;
+    width:calc(100vw - 20px)!important;
+    max-width:calc(100vw - 20px)!important;
+    border-radius:24px!important;
   }
-  .sd-dialog.modal .modal-head{padding:18px 54px 16px 18px!important}
+  .sd-dialog.modal:not(:has([data-legacy-dialog-body]>.modal-head+.modal-actions)):not(:has(#confirm-complete,#delete-target-confirm)) .modal-head{padding:18px 54px 16px 18px!important}
   .sd-dialog.modal .modal-close{top:14px!important;right:14px!important}
   .sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>form{padding:16px 16px 18px}
   .sd-dialog.modal:not(.opening-reminder) form .modal-actions,
@@ -964,12 +1060,12 @@ body:has(.extended-review-flow.type-decision) .sd-dialog.modal:has(#confirm-comp
     margin:18px -16px -18px!important;
     padding:12px 16px 15px!important;
   }
-  .sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>.modal-actions{padding:12px 16px 15px!important}
+  .sd-dialog.modal:not(.opening-reminder):not(:has([data-legacy-dialog-body]>.modal-head+.modal-actions)):not(:has(#confirm-complete,#delete-target-confirm)) [data-legacy-dialog-body]>.modal-actions{padding:12px 16px 15px!important}
   .sd-dialog.modal .lock-summary,
   .sd-dialog.modal .backup-notice,
-  .sd-dialog.modal .verification-original{margin:14px 16px 0!important}
+  .sd-dialog.modal .verification-original{margin:14px 18px 0!important}
   .sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>.field{margin:14px 16px 0!important}
   .sd-dialog.modal .input-grid{grid-template-columns:minmax(0,1fr)}
-  .sd-dialog.modal .legacy-dialog-art,
+  .sd-dialog.modal:not(:has([data-legacy-dialog-body]>.modal-head+.modal-actions)):not(:has(#confirm-complete,#delete-target-confirm)) .legacy-dialog-art,
   .sd-dialog.modal .verification-dialog-art{display:none}
 }

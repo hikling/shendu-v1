@@ -1,25 +1,34 @@
-/* Pure Crystal Squircle Vitrine + Open Editorial Pedestal Typography
-   Eliminates triple-nested boxes and sticker collisions:
-   1. Top: 1:1 jewel-cut refractive frosted crystal squircle holding ONLY
-      the clean transparent editorial illustration.
-   2. Bottom: Unboxed Songti serif title + quiet intent subtitle aligned cleanly
-      on the open canvas, harmonizing with the hero typography above. */
+/* Spatial VisionOS Floating Glass Dock + On-Demand Frosted Capsule Tooltip
+   1. Desktop (hover: hover & >= 761px): 6 crystal squircle icons rest inside a
+      unified translucent frosted-glass Dock with zero static text clutter;
+      hovering or focusing levitates the icon and reveals a sleek floating
+      frosted-glass capsule pill ("每日复盘 · 看行动").
+   2. Touch / Mobile: compact 3-column squircle grid with a quiet single-line
+      micro-label and subtitle hidden to keep the page light and breathable. */
 
-.overview-types-heading h2 {
-  margin: 6px 0 22px;
-  font-size: .78rem;
-  font-weight: 650;
-  letter-spacing: .1em;
-  color: var(--overview-muted);
+.overview-types-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .overview-type-grid {
-  align-items: flex-start;
-  gap: 22px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
 }
 
 .overview-type-card {
-  --type-size: 120px;
+  --type-size: 106px;
+  position: relative;
   width: var(--type-size);
   height: auto;
   flex: 0 0 var(--type-size);
@@ -43,11 +52,11 @@
 
 .overview-type-trigger:focus-visible {
   outline: 2.5px solid var(--type-color);
-  outline-offset: 6px;
+  outline-offset: 5px;
 }
 
 .overview-type-trigger:active {
-  transform: translateY(1px) scale(.965) !important;
+  transform: translateY(1px) scale(.96) !important;
   transition-duration: .1s;
 }
 
@@ -56,14 +65,14 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   width: 100%;
   height: auto;
   transform: none;
   pointer-events: none;
 }
 
-/* 1:1 Translucent Frosted Crystal Squircle */
+/* 1:1 Refractive Frosted Crystal Squircle */
 .overview-type-front.overview-type-mark {
   position: relative;
   inset: auto;
@@ -71,30 +80,30 @@
   place-items: center;
   width: var(--type-size);
   height: var(--type-size);
-  padding: 11px;
-  border-radius: 28px;
-  border: 1px solid rgba(255, 255, 255, .62);
-  border-top-color: rgba(255, 255, 255, .94);
-  border-left-color: rgba(255, 255, 255, .76);
-  border-right-color: rgba(148, 163, 184, .18);
-  border-bottom-color: rgba(148, 163, 184, .28);
+  padding: 10px;
+  border-radius: 26px;
+  border: 1px solid rgba(255, 255, 255, .68);
+  border-top-color: rgba(255, 255, 255, .96);
+  border-left-color: rgba(255, 255, 255, .82);
+  border-right-color: rgba(148, 163, 184, .16);
+  border-bottom-color: rgba(148, 163, 184, .24);
   background:
     var(--glass-noise),
-    radial-gradient(88% 82% at 50% 24%, color-mix(in srgb, var(--type-accent) 16%, rgba(255, 255, 255, .58)) 0%, transparent 72%),
-    linear-gradient(160deg, rgba(255, 255, 255, .52) 0%, color-mix(in srgb, var(--type-soft) 44%, rgba(255, 255, 255, .22)) 100%);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+    radial-gradient(90% 84% at 50% 20%, color-mix(in srgb, var(--type-accent) 18%, rgba(255, 255, 255, .66)) 0%, transparent 72%),
+    linear-gradient(156deg, rgba(255, 255, 255, .56) 0%, color-mix(in srgb, var(--type-soft) 40%, rgba(255, 255, 255, .24)) 100%);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .92),
-    inset 0 -1px 0 rgba(15, 23, 42, .035),
-    0 0 0 .5px rgba(15, 23, 42, .055),
-    0 16px 30px -14px color-mix(in srgb, var(--type-color) 24%, rgba(15, 23, 42, .08)),
-    0 4px 10px -2px rgba(15, 34, 58, .045);
+    inset 0 1px 1px rgba(255, 255, 255, .94),
+    inset 0 -1px 0 rgba(15, 23, 42, .03),
+    0 12px 26px -12px color-mix(in srgb, var(--type-color) 24%, rgba(15, 23, 42, .08)),
+    0 3px 8px -2px rgba(15, 34, 58, .04);
   backface-visibility: visible;
   -webkit-backface-visibility: visible;
   transform: none;
   transition:
-    transform .36s cubic-bezier(.22, 1.16, .36, 1),
+    transform .36s cubic-bezier(.22, 1.18, .36, 1),
+    opacity .28s ease,
     box-shadow .34s cubic-bezier(.16, 1, .3, 1),
     border-color .24s ease,
     background .28s ease;
@@ -105,9 +114,8 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background:
-    linear-gradient(142deg, rgba(255, 255, 255, .38) 0%, transparent 46%, rgba(255, 255, 255, .1) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .86);
+  background: linear-gradient(142deg, rgba(255, 255, 255, .42) 0%, transparent 46%, rgba(255, 255, 255, .12) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .88);
   pointer-events: none;
 }
 
@@ -118,31 +126,29 @@
   height: 100%;
   border-radius: 0;
   object-fit: contain;
-  filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--type-color) 16%, transparent));
+  filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--type-color) 16%, transparent));
   transition: transform .38s cubic-bezier(.22, 1.18, .36, 1), filter .32s ease;
 }
 
-/* Open Editorial Caption Pedestal Below the Crystal Squircle (Zero Inner Pill Box) */
+/* Base Label (Touch / Fallback): Compact Single-Line Sans Micro-Label */
 .overview-type-back {
   position: static;
   inset: auto;
-  z-index: 2;
+  z-index: 4;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  gap: 3px;
+  justify-content: center;
+  gap: 0;
   width: 100%;
   min-height: 0;
-  padding: 0 2px;
+  padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   box-shadow: none;
-  backface-visibility: visible;
-  -webkit-backface-visibility: visible;
   transform: none;
   pointer-events: none;
   overflow: visible;
@@ -153,132 +159,180 @@
 }
 
 .overview-type-back strong {
-  display: block;
-  color: #1c2c35;
-  font: 750 .88rem/1.28 var(--font-serif);
-  letter-spacing: .045em;
+  display: inline-block;
+  color: #334155;
+  font: 600 .74rem/1.25 ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", sans-serif !important;
+  letter-spacing: .01em;
   text-align: center;
   white-space: nowrap;
-  transition: color .22s ease, transform .28s cubic-bezier(.16, 1, .3, 1);
 }
 
 .overview-type-back small {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-  color: var(--overview-muted);
-  font: 500 .68rem/1.3 var(--font-sans);
-  letter-spacing: .04em;
-  white-space: nowrap;
-  opacity: .84;
-  transition: color .22s ease, opacity .22s ease, transform .28s cubic-bezier(.16, 1, .3, 1);
+  display: none;
 }
 
 .overview-type-back small > span {
   display: inline-block;
-  max-width: 0;
-  opacity: 0;
-  overflow: hidden;
-  margin-left: 0;
-  transform: translateX(-3px);
-  transition:
-    max-width .24s cubic-bezier(.16, 1, .3, 1),
-    opacity .2s ease,
-    margin-left .24s cubic-bezier(.16, 1, .3, 1),
-    transform .24s cubic-bezier(.22, 1.2, .36, 1);
-}
-
-.overview-type-trigger:focus-visible .overview-type-front.overview-type-mark {
-  transform: translateY(-6px) scale(1.03);
-  border-top-color: #ffffff;
-  border-color: color-mix(in srgb, var(--type-color) 28%, rgba(255, 255, 255, .92));
-  box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 0 0 .5px color-mix(in srgb, var(--type-color) 26%, transparent),
-    0 24px 42px -12px color-mix(in srgb, var(--type-color) 34%, transparent),
-    0 8px 18px -4px rgba(15, 34, 58, .08);
-}
-
-.overview-type-trigger:focus-visible .overview-type-front.overview-type-mark img {
-  transform: translateY(-3px) scale(1.075);
-  filter: drop-shadow(0 14px 18px color-mix(in srgb, var(--type-color) 24%, transparent));
-}
-
-.overview-type-trigger:focus-visible .overview-type-back strong {
-  color: var(--type-color);
-}
-
-.overview-type-trigger:focus-visible .overview-type-back small {
-  color: var(--type-color);
-  opacity: 1;
-}
-
-.overview-type-trigger:focus-visible .overview-type-back small > span {
-  max-width: 14px;
-  opacity: 1;
   margin-left: 3px;
-  transform: translateX(0);
+  font-size: .72rem;
 }
 
-@media (hover: hover) {
-  .overview-type-trigger:hover .overview-type-front.overview-type-mark {
-    transform: translateY(-6px) scale(1.03);
-    border-top-color: #ffffff;
-    border-color: color-mix(in srgb, var(--type-color) 28%, rgba(255, 255, 255, .92));
+/* Desktop Floating Glass Dock & Hover Frosted Capsule Pill */
+@media (hover: hover) and (min-width: 761px) {
+  .overview-types {
+    margin-top: 22px;
+  }
+
+  .overview-type-grid {
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 12px 16px;
+    gap: 14px;
+    border-radius: 34px;
+    border: 1px solid rgba(255, 255, 255, .72);
+    border-top-color: rgba(255, 255, 255, .96);
+    border-left-color: rgba(255, 255, 255, .82);
+    border-right-color: rgba(148, 163, 184, .18);
+    border-bottom-color: rgba(148, 163, 184, .24);
+    background:
+      var(--glass-noise),
+      radial-gradient(120% 90% at 12% 0%, rgba(255, 255, 255, .54) 0%, transparent 60%),
+      linear-gradient(155deg, rgba(255, 255, 255, .40) 0%, rgba(244, 249, 255, .18) 100%);
+    backdrop-filter: blur(30px) saturate(195%);
+    -webkit-backdrop-filter: blur(30px) saturate(195%);
+    box-shadow:
+      inset 0 1px 1.5px rgba(255, 255, 255, .94),
+      0 22px 48px -18px rgba(15, 23, 42, .11),
+      0 4px 12px -3px rgba(15, 23, 42, .04);
+  }
+
+  .overview-type-card {
+    height: var(--type-size);
+  }
+
+  .overview-type-trigger,
+  .overview-type-flip {
+    height: 100%;
+    gap: 0;
+  }
+
+  /* Zero static text at rest — appears smoothly as a floating glass capsule pill */
+  .overview-type-back {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 12px);
+    width: max-content;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .94);
+    border-bottom-color: rgba(148, 163, 184, .24);
+    background:
+      var(--glass-noise),
+      linear-gradient(152deg, rgba(255, 255, 255, .86) 0%, rgba(248, 251, 255, .68) 100%);
+    backdrop-filter: blur(24px) saturate(200%);
+    -webkit-backdrop-filter: blur(24px) saturate(200%);
     box-shadow:
       inset 0 1px 0 #ffffff,
-      0 0 0 .5px color-mix(in srgb, var(--type-color) 26%, transparent),
-      0 24px 42px -12px color-mix(in srgb, var(--type-color) 34%, transparent),
+      0 12px 28px -6px rgba(15, 23, 42, .15),
+      0 2px 6px -1px rgba(15, 23, 42, .05);
+    opacity: 0;
+    transform: translateX(-50%) translateY(-6px) scale(.92);
+    transition:
+      opacity .22s ease,
+      transform .28s cubic-bezier(.22, 1.18, .36, 1);
+  }
+
+  .overview-type-back strong {
+    color: #0f172a;
+    font-size: .77rem !important;
+    font-weight: 650 !important;
+  }
+
+  .overview-type-back small {
+    display: inline-flex;
+    align-items: center;
+    color: var(--type-color);
+    font: 600 .72rem/1.2 ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", sans-serif;
+    white-space: nowrap;
+  }
+
+  .overview-type-back small::before {
+    content: "·";
+    margin-right: 6px;
+    color: #94a3b8;
+    font-weight: 400;
+  }
+
+  /* Dock sibling depth & active squircle levitation */
+  .overview-type-grid:has(.overview-type-trigger:hover) .overview-type-trigger:not(:hover) .overview-type-front.overview-type-mark {
+    transform: scale(.96);
+    opacity: .82;
+  }
+
+  .overview-type-trigger:is(:hover, :focus-visible) .overview-type-front.overview-type-mark {
+    transform: translateY(-9px) scale(1.07);
+    opacity: 1;
+    border-color: #ffffff;
+    background:
+      var(--glass-noise),
+      radial-gradient(92% 88% at 50% 18%, color-mix(in srgb, var(--type-accent) 22%, rgba(255, 255, 255, .82)) 0%, transparent 74%),
+      linear-gradient(156deg, rgba(255, 255, 255, .74) 0%, color-mix(in srgb, var(--type-soft) 52%, rgba(255, 255, 255, .36)) 100%);
+    box-shadow:
+      inset 0 1.5px 2px #ffffff,
+      0 0 0 1px color-mix(in srgb, var(--type-color) 24%, transparent),
+      0 24px 44px -10px color-mix(in srgb, var(--type-color) 34%, rgba(15, 23, 42, .14)),
       0 8px 18px -4px rgba(15, 34, 58, .08);
   }
-  .overview-type-trigger:hover .overview-type-front.overview-type-mark img {
-    transform: translateY(-3px) scale(1.075);
-    filter: drop-shadow(0 14px 18px color-mix(in srgb, var(--type-color) 24%, transparent));
+
+  .overview-type-trigger:is(:hover, :focus-visible) .overview-type-front.overview-type-mark img {
+    transform: translateY(-2px) scale(1.07);
+    filter: drop-shadow(0 12px 16px color-mix(in srgb, var(--type-color) 24%, transparent));
   }
-  .overview-type-trigger:hover .overview-type-back strong {
-    color: var(--type-color);
-    transform: translateY(-1px);
-  }
-  .overview-type-trigger:hover .overview-type-back small {
-    color: var(--type-color);
+
+  .overview-type-trigger:is(:hover, :focus-visible) .overview-type-back {
     opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
   }
-  .overview-type-trigger:hover .overview-type-back small > span {
-    max-width: 14px;
-    opacity: 1;
-    margin-left: 3px;
-    transform: translateX(1px);
+
+  .overview-reel {
+    margin-top: 20px;
   }
 }
 
-@media (min-width: 761px) {
-  .overview-reel {
-    margin-top: -4px;
-  }
+/* Keyboard focus fallback on non-hover viewports */
+.overview-type-trigger:focus-visible .overview-type-front.overview-type-mark {
+  border-color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 0 1px color-mix(in srgb, var(--type-color) 28%, transparent),
+    0 20px 36px -12px color-mix(in srgb, var(--type-color) 32%, transparent);
 }
 
 .overview-reel-head {
   display: none;
 }
 
-@media (max-width: 1280px) {
-  .overview-type-card { --type-size: 108px; }
-  .overview-type-front.overview-type-mark { border-radius: 24px; padding: 10px; }
-  .overview-type-back strong { font-size: .84rem; }
-}
-
-@media (max-width: 700px) {
-  .overview-type-grid { gap: 18px 14px; }
-}
-
-@media (max-width: 540px) {
-  .overview-type-grid { gap: 16px 10px; }
-  .overview-type-card { --type-size: clamp(86px, calc((100vw - 68px) / 3), 98px); }
-  .overview-type-flip { gap: 8px; }
+@media (max-width: 1180px) and (min-width: 761px) {
+  .overview-type-card { --type-size: 94px; }
+  .overview-type-grid { gap: 10px; padding: 10px 14px; border-radius: 30px; }
   .overview-type-front.overview-type-mark { border-radius: 22px; padding: 9px; }
-  .overview-type-back strong { font-size: .8rem; letter-spacing: .03em; }
-  .overview-type-back small { font-size: .64rem; }
+}
+
+@media (max-width: 760px) {
+  .overview-type-grid {
+    flex-wrap: wrap;
+    gap: 14px 12px;
+  }
+  .overview-type-card {
+    --type-size: clamp(84px, calc((100vw - 68px) / 3), 98px);
+  }
+  .overview-type-flip { gap: 6px; }
+  .overview-type-front.overview-type-mark { border-radius: 22px; padding: 9px; }
+  .overview-type-back strong { font-size: .72rem !important; color: #475569; }
 }
 
 /* Pointer-inert sparkle motes around the levitating crystal squircle */
@@ -311,11 +365,8 @@ body.reduce-motion .overview-type-burst { display: none; }
 body.reduce-motion .overview-type-trigger,
 body.reduce-motion .overview-type-front.overview-type-mark,
 body.reduce-motion .overview-type-front.overview-type-mark img,
-body.reduce-motion .overview-type-back strong,
-body.reduce-motion .overview-type-back small,
-body.reduce-motion .overview-type-back small > span {
+body.reduce-motion .overview-type-back {
   transition: none;
-  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -323,10 +374,7 @@ body.reduce-motion .overview-type-back small > span {
   .overview-type-trigger,
   .overview-type-front.overview-type-mark,
   .overview-type-front.overview-type-mark img,
-  .overview-type-back strong,
-  .overview-type-back small,
-  .overview-type-back small > span {
+  .overview-type-back {
     transition: none;
-    transform: none;
   }
 }
