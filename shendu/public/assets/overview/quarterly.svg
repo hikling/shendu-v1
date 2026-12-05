@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
 <title>90 天复盘</title>
 <!-- Adapted from Iconfont collection 52510 / ThemesKingdom; see README.md. -->
-<rect x="4" y="4" width="312" height="312" rx="54" fill="#F4F8FF"/>
-<circle cx="232" cy="88" r="64" fill="#F4C771" opacity=".19"/>
+<circle cx="232" cy="88" r="64" fill="#F4C771" opacity=".22"/>
 <g transform="translate(9 6) scale(.292)">
     
     <path fill="#43689B" fill-rule="evenodd" stroke="none" d="M 573.4 353.57 L 590.09 329.38 L 392.50003 221.87 L 333.2 342.21 L 573.4 353.57 Z"></path>
@@ -103,6 +102,4 @@
     
     <path fill="none" stroke="#FFF9ED" stroke-width="1.42" stroke-linecap="round" d="M 608.16 575.41 L 677.89 531.15"></path>
 </g>
-<circle cx="264" cy="264" r="38" fill="#43689B" stroke="#F4F8FF" stroke-width="7"/>
-<text x="264" y="280" fill="#FFFFFF" text-anchor="middle" font-family="Noto Sans SC,Microsoft YaHei,PingFang SC,sans-serif" font-size="46" font-weight="700">季</text>
 </svg>

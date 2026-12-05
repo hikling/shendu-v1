@@ -865,7 +865,20 @@ body:has(.extended-review-flow.type-decision) .sd-dialog.modal:has(#confirm-comp
 }
 .sd-dialog.modal .verification-original-label{color:#0369a1;font-weight:700}
 
-/* Frosted Glass Action Footer Across All Dialog Shapes */
+/* Header-only confirmation dialogs (e.g. unsaved-changes prompt) flow seamlessly without an empty double-ruled middle band */
+.sd-dialog.modal:not(.opening-reminder):has([data-legacy-dialog-body]>.modal-head+.modal-actions) .modal-head{
+  border-bottom:0!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.94)!important;
+  padding-bottom:14px!important;
+}
+.sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>.modal-head+.modal-actions{
+  margin-top:0!important;
+  padding-top:8px!important;
+  padding-bottom:20px!important;
+  border-top:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
 .sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>.modal-actions{
   display:flex;
   align-items:center;

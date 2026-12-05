@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
 <title>每周复盘</title>
 <!-- Adapted from Iconfont collection 52510 / ThemesKingdom; see README.md. -->
-<rect x="4" y="4" width="312" height="312" rx="54" fill="#FFF7F4"/>
-<circle cx="232" cy="88" r="64" fill="#F7D47F" opacity=".19"/>
+<circle cx="232" cy="88" r="64" fill="#F7D47F" opacity=".22"/>
 <g transform="translate(9 6) scale(.292)">
     
     <path fill="none" stroke="#A65645" stroke-width="1.42" stroke-linecap="round" d="M 94.55 907.96 L 950.02 907.96"></path>
@@ -115,6 +114,4 @@
     
     <path fill="none" stroke="#A65645" stroke-width="1.42" stroke-linecap="round" d="M 632.85 630.66 L 705.66 631.29 L 545.55 478.68 L 547.18 692.03 L 600.45 641.26 L 649.54 748.47 L 674.93 721.95 L 632.85 630.66 Z"></path>
 </g>
-<circle cx="264" cy="264" r="38" fill="#A65645" stroke="#FFF7F4" stroke-width="7"/>
-<text x="264" y="280" fill="#FFFFFF" text-anchor="middle" font-family="Noto Sans SC,Microsoft YaHei,PingFang SC,sans-serif" font-size="46" font-weight="700">周</text>
 </svg>

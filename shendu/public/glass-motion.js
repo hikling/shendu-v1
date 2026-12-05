@@ -8,10 +8,10 @@
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
   const INTERACTIVE_GLASS_SELECTOR = [
-    '.card',
+    '.card:not(.folio-card):not(.skeleton)',
     '.auth-card',
     '.overview-record-surface',
-    '.overview-type-trigger',
+    '.overview-type-front',
     '.history-page .history-record',
     '.history-page .history-filters',
     '.action-archive-card',

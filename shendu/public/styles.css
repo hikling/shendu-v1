@@ -1045,12 +1045,12 @@ body.reduce-motion .overview-record-card[aria-hidden="true"]{display:none}
 .daily-flow-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px 14px;min-width:0}
 .daily-flow-footer .btn{min-height:46px;padding:10px 20px;font-size:.75rem;font-weight:600;white-space:nowrap;border-radius:99px}
 .daily-flow-footer .btn-primary{min-width:130px;justify-content:space-between;gap:18px}
-.daily-flow-footer .btn-ghost,.daily-flow-footer .toolbar-save{border:0;border-radius:0;background:transparent;color:var(--daily-ink);box-shadow:none;padding-inline:0}
-.daily-flow-footer .btn-ghost:hover,.daily-flow-footer .toolbar-save:hover{color:var(--daily-accent);text-decoration:underline;text-underline-offset:6px}
+.daily-flow-footer .btn-ghost,.daily-flow-footer .toolbar-save{border:0!important;border-radius:99px;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;color:var(--daily-ink);box-shadow:none!important;padding-inline:8px}
+.daily-flow-footer .btn-ghost:hover:not(:disabled),.daily-flow-footer .toolbar-save:hover:not(:disabled){background:transparent!important;border:0!important;box-shadow:none!important;transform:none;color:var(--daily-accent);text-decoration:underline;text-underline-offset:6px}
 .daily-flow-footer .btn-red{background:linear-gradient(135deg,#b5382f,#8e231c);border-color:#8e231c;color:#fff;box-shadow:0 6px 14px rgba(142,35,28,.22)}
 .daily-flow-footer .btn-red:hover{filter:brightness(1.06)}
-.daily-flow-footer .review-delete-draft{border:0;background:transparent;color:#943f36;box-shadow:none;padding-inline:6px}
-.daily-flow-footer .review-delete-draft:hover{background:transparent;color:#943f36;text-decoration:underline;text-underline-offset:5px}
+.daily-flow-footer .review-delete-draft{border:0!important;border-radius:99px;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;color:#943f36;box-shadow:none!important;padding-inline:8px}
+.daily-flow-footer .review-delete-draft:hover:not(:disabled){background:transparent!important;border:0!important;box-shadow:none!important;transform:none;color:#943f36;text-decoration:underline;text-underline-offset:5px}
 .daily-flow-footer [data-daily-back]{margin-right:8px}
 .daily-flow button:disabled{cursor:default;opacity:.5;transform:none}
 .daily-flow input:disabled,.daily-flow textarea:disabled,.daily-flow select:disabled{opacity:1;-webkit-text-fill-color:var(--daily-ink);cursor:default}

@@ -12,7 +12,7 @@ import {createBrowserNavigator} from './browser-navigation.js?v=1.0.0-remove-sta
 import {createReviewNavigator} from './review-navigation.js?v=1.0.0-remove-stage-calendar1';
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
 import {createReviewTransition} from './review-transition.js?v=1.0.0-glass17';
-import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.0.0-morandi2';
+import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.0.0-glass18';
 import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-glass8';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
 import {createReviewIntroPicker,reviewIntroLines,reviewIntroLayout} from './review-intros.js?v=1.0.0-intros2';
@@ -314,7 +314,7 @@ function overviewBurst(){
 function renderOverview(){
   const records=overviewRecords();
   const appearances=overviewRecordAppearances(records);
-  const categories=Object.entries(TYPES).map(([key,item])=>`<div class="overview-type-card type-${key}"><button class="overview-type-trigger" type="button" data-overview-type="${key}" data-nav="${key}" aria-label="进入${item.label}"><span class="overview-type-flip" aria-hidden="true"><span class="overview-type-mark overview-type-front"><img src="/assets/overview/${key}.svg?v=1.0.0-overview14" alt="" width="320" height="320"></span><span class="overview-type-back"><strong>${esc(key==='quarterly'?'季度复盘':item.label)}</strong><small>${esc(item.position)} <span>→</span></small></span></span>${overviewBurst()}</button></div>`).join('');
+  const categories=Object.entries(TYPES).map(([key,item])=>`<div class="overview-type-card type-${key}"><button class="overview-type-trigger" type="button" data-overview-type="${key}" data-nav="${key}" aria-label="进入${item.label}"><span class="overview-type-flip" aria-hidden="true"><span class="overview-type-mark overview-type-front"><img src="/assets/overview/${key}.svg?v=1.0.0-overview18" alt="" width="320" height="320"></span><span class="overview-type-back"><strong>${esc(key==='quarterly'?'季度复盘':item.label)}</strong><small>${esc(item.position)} <span>→</span></small></span></span>${overviewBurst()}</button></div>`).join('');
   const cardSet=records.map((record,index)=>overviewRecordCard(record,appearances.get(record.id),false,index)).join('');
   const reel=records.length?`<div class="overview-reel" id="overview-reel">
       <div class="overview-reel-head" aria-hidden="true"><span class="overview-reel-kicker">已验证的回看</span><span class="overview-reel-hint">左右滑动翻阅</span></div>

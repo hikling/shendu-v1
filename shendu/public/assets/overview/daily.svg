@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
 <title>每日复盘</title>
 <!-- Adapted from Iconfont collection 52510 / ThemesKingdom; see README.md. -->
-<rect x="4" y="4" width="312" height="312" rx="54" fill="#F4FBF8"/>
-<circle cx="232" cy="88" r="64" fill="#F0C15B" opacity=".19"/>
+<circle cx="232" cy="88" r="64" fill="#F0C15B" opacity=".22"/>
 <g transform="translate(9 6) scale(.292)">
     
     <path fill="#FFF9ED" stroke="none" d="M 408.17 222.67001 C 408.17 236.79192 396.72192 248.23999 382.59998 248.23999 C 368.4781 248.23999 357.03 236.79192 357.03 222.67001 C 357.03 208.54808 368.4781 197.1 382.59998 197.1 C 396.72192 197.1 408.17 208.54808 408.17 222.67001 Z"></path>
@@ -193,6 +192,4 @@
     
     <path fill="none" stroke="#23746D" stroke-width="1.42" stroke-linecap="round" d="M 408.12997 224.11 L 348.59 209.45999 C 329.33 204.99002 330.71 220.35 333.85 225.66"></path>
 </g>
-<circle cx="264" cy="264" r="38" fill="#23746D" stroke="#F4FBF8" stroke-width="7"/>
-<text x="264" y="280" fill="#FFFFFF" text-anchor="middle" font-family="Noto Sans SC,Microsoft YaHei,PingFang SC,sans-serif" font-size="46" font-weight="700">日</text>
 </svg>

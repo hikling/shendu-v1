@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
 <title>年度复盘</title>
 <!-- Adapted from Iconfont collection 52510 / ThemesKingdom; see README.md. -->
-<rect x="4" y="4" width="312" height="312" rx="54" fill="#FAF5FE"/>
-<circle cx="232" cy="88" r="64" fill="#EAA77C" opacity=".19"/>
+<circle cx="232" cy="88" r="64" fill="#EAA77C" opacity=".22"/>
 <g transform="translate(9 6) scale(.292)">
     
     <path fill="none" stroke="#755999" stroke-width="1.42" stroke-linecap="round" d="M 937.3499 967.27 L 81.88 967.27"></path>
@@ -151,6 +150,4 @@
     
     <path fill="none" stroke="#755999" stroke-width="1.42" stroke-linecap="round" d="M 807.62006 717.98 C 818.14 771.13 809.02 764.6 859.73 742.34 C 925.12 713.64 920.45 710.74994 875 764.48 C 838.95 807.10004 837.13 795.83 886.7801 821.93 C 947.07 853.62 952.58 849.92 882.23 847.89 C 824.31 846.21 830.88995 836.4899 841.6 892.42004 C 855.57 965.38 858.01 958 815.1699 900.97003 C 783.82 859.2399 794.46 859.36 760.6 898.88995 C 712.42 955.14 716.28 959.35 735.09 886.67993 C 748.15 836.25 755.31 844.0101 704.0999 842.21 C 630.17 839.61 626.61 845.8 696.37 814.66 C 744.34 793.24 742.4 803.73 711.44 761.99005 C 664.74 699.01 664.91 706.44 732.28 741.31 C 776.7 764.31 766.45996 766.44 779.7101 716.52 C 798.71 644.96 793.36 645.93 807.63 717.98 Z"></path>
 </g>
-<circle cx="264" cy="264" r="38" fill="#755999" stroke="#FAF5FE" stroke-width="7"/>
-<text x="264" y="280" fill="#FFFFFF" text-anchor="middle" font-family="Noto Sans SC,Microsoft YaHei,PingFang SC,sans-serif" font-size="46" font-weight="700">年</text>
 </svg>

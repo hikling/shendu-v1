@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
 <title>每月复盘</title>
 <!-- Adapted from Iconfont collection 52510 / ThemesKingdom; see README.md. -->
-<rect x="4" y="4" width="312" height="312" rx="54" fill="#FFFAF1"/>
-<circle cx="232" cy="88" r="64" fill="#70B7A1" opacity=".19"/>
+<circle cx="232" cy="88" r="64" fill="#70B7A1" opacity=".22"/>
 <g transform="translate(9 6) scale(.292)">
     
     <path fill="none" stroke="#9F6F30" stroke-width="1.42" stroke-linecap="round" d="M 951.50995 933.23004 L 96.04 933.23004"></path>
@@ -109,6 +108,4 @@
     
     <path fill="none" stroke="#9F6F30" stroke-width="1.42" stroke-linecap="round" d="M 245.36 670.92 C 240.46 659.43 234.85999 647.84 237.34 631.26"></path>
 </g>
-<circle cx="264" cy="264" r="38" fill="#9F6F30" stroke="#FFFAF1" stroke-width="7"/>
-<text x="264" y="280" fill="#FFFFFF" text-anchor="middle" font-family="Noto Sans SC,Microsoft YaHei,PingFang SC,sans-serif" font-size="46" font-weight="700">月</text>
 </svg>

@@ -86,7 +86,7 @@ body:not(:has(.daily-immersive))::before {
 
 /* 4-Edge Directional Cut-Crystal Bevel on All Primary Glass Slabs */
 :is(
-  .card,
+  .card:not(.folio-card):not(.skeleton),
   .auth-card,
   .auth-book,
   .connection-card,
@@ -126,6 +126,17 @@ body:not(:has(.daily-immersive))::before {
   border-right-color: rgba(148, 163, 184, 0.18);
   border-bottom-color: rgba(148, 163, 184, 0.26);
   background-clip: padding-box;
+}
+
+/* Review editor folio wrappers are transparent layout hosts, never boxed cards */
+.daily-editor .folio-card,
+.daily-editor .sd-ui[data-slot="card"].folio-card {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
 }
 
 /* Inverted-Polarity Carved Mineral Input & Search Wells */
