@@ -1989,6 +1989,8 @@ const server = http.createServer(async (req,res) => {
     return error(res,404,'页面不存在');
   } catch (e) { if(!e.status||e.status>=500)console.error(e);if(!res.headersSent)error(res,e.status||500,e.status?e.message:'服务器暂时无法完成请求',e.code||'server_error');else res.end(); }
 });
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
 
 const cleanup = () => {
   if(pruneBackupRuns()>0)scrubDatabaseFreePages();
@@ -2020,4 +2022,4 @@ const runScheduledBackups=async()=>{if(scheduledBackupRunning)return;scheduledBa
 setInterval(cleanup,15*60000).unref();setInterval(runScheduledBackups,60000).unref();cleanup();
 server.listen(PORT,'0.0.0.0',()=>console.log(`慎独已启动：http://0.0.0.0:${PORT}`));
 void runScheduledBackups();
-const shutdown=()=>server.close(()=>{db.close();process.exit(0)}); process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
+const shutdown=()=>{server.closeIdleConnections?.();server.close(()=>{db.close();process.exit(0)})}; process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);

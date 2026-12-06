@@ -27,7 +27,7 @@ let logs = '';
 
 async function api(path, { method = 'GET', body, auth = cookie, headers = {} } = {}) {
   const response = await fetch(base + path, {
-    method, headers: { ...(auth ? { Cookie: auth } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
+    method, headers: { Connection: 'close', ...(auth ? { Cookie: auth } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
   const text = await response.text();
