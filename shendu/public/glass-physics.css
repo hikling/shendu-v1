@@ -34,10 +34,10 @@
 }
 
 :root:has(#finance-workspace) {
-  --orb-1: rgba(156, 182, 220, 0.055);
-  --orb-2: rgba(170, 178, 224, 0.045);
-  --orb-3: rgba(154, 196, 198, 0.045);
-  --orb-4: rgba(186, 196, 222, 0.04);
+  --orb-1: rgba(148, 163, 198, 0.085);
+  --orb-2: rgba(176, 168, 206, 0.065);
+  --orb-3: rgba(152, 184, 184, 0.06);
+  --orb-4: rgba(206, 192, 174, 0.06);
 }
 
 :root:has(#date-marks-workspace) {
