@@ -1,13 +1,13 @@
 @import url('/assets/fonts/noto-serif-sc/songti-v1.css?v=1');
 
 /* ==========================================================================
-   ShenDu Bespoke Mobile-First Architecture & Waterfall Review System
+   ShenDu Bespoke Mobile-First Architecture & Segmented Chapter Folio System
    Loaded LAST so mobile layouts are genuinely native rather than shrunk desktop.
    ========================================================================== */
 
-/* Hide mobile waterfall headers whenever desktop wizard mode is active */
-.daily-flow:not([data-mobile-waterfall="true"]) .mobile-waterfall-stage-head,
-.daily-flow:not([data-mobile-waterfall="true"]) .mobile-waterfall-prompt-head {
+/* Hide mobile chapter folio headers whenever desktop wizard mode is active */
+.daily-flow:not([data-mobile-chapters="true"]) .mobile-chapter-chrome,
+.daily-flow:not([data-mobile-chapters="true"]) .mobile-folio-prompt-head {
   display: none !important;
 }
 
@@ -545,8 +545,10 @@
 }
 
 /* ==========================================================================
-   3. Six Review Flows on Mobile: Continuous Vertical Waterfall (<= 760px)
-   No "开始复盘" gate, no "上一题 / 下一题" wizard — smooth top-to-bottom feed!
+/* ==========================================================================
+   3. Six Review Flows on Mobile: Segmented Chapter Folio Studio (<= 760px)
+   Stoic × Craft × Apple Journal — 3-4 chapter tabs, Morandi art masthead,
+   ONE serene porcelain notebook sheet per chapter, zero box-in-box clutter!
    ========================================================================== */
 @media (max-width: 760px) {
   .sd-surface {
@@ -557,34 +559,34 @@
     padding: 0 0 calc(96px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
-  .daily-flow[data-mobile-waterfall="true"] {
+  .daily-flow[data-mobile-chapters="true"] {
     display: flex !important;
     flex-direction: column !important;
-    gap: 12px !important;
+    gap: 10px !important;
     min-height: auto !important;
-    padding: 8px 14px 24px !important;
+    padding: 8px 14px 20px !important;
   }
 
-  /* Sticky Top Capsule Bar */
+  /* Minimal Top Bar */
   .daily-flow-head {
     position: sticky !important;
-    top: max(8px, env(safe-area-inset-top, 8px)) !important;
-    z-index: 30;
+    top: max(6px, env(safe-area-inset-top, 6px)) !important;
+    z-index: 32;
     display: flex !important;
     flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: 8px;
     width: 100% !important;
-    min-height: 44px !important;
-    margin: 0 0 2px !important;
-    padding: 5px 7px 5px 10px !important;
+    min-height: 42px !important;
+    margin: 0 !important;
+    padding: 4px 6px 4px 11px !important;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.92);
-    background: linear-gradient(155deg, rgba(255, 255, 255, 0.90) 0%, rgba(246, 250, 255, 0.78) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.94);
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(247, 250, 254, 0.82) 100%);
     backdrop-filter: blur(26px) saturate(185%);
     -webkit-backdrop-filter: blur(26px) saturate(185%);
-    box-shadow: inset 0 1px 0 #fff, 0 8px 20px -12px rgba(15, 23, 42, 0.14);
+    box-shadow: inset 0 1px 0 #fff, 0 6px 18px -12px rgba(15, 23, 42, 0.12);
   }
 
   .daily-flow-head .daily-stage {
@@ -594,19 +596,19 @@
   .daily-flow-head .daily-stage-label {
     display: inline-flex;
     align-items: center;
-    padding: 3px 8px;
+    padding: 2.5px 8px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--daily-accent, #175c52) 12%, rgba(255, 255, 255, 0.9));
+    background: color-mix(in srgb, var(--daily-accent, #175c52) 11%, rgba(255, 255, 255, 0.92));
     color: var(--daily-accent, #175c52);
-    font: 700 0.68rem/1.2 var(--mobile-sans);
+    font: 700 0.67rem/1.2 var(--mobile-sans);
     white-space: nowrap;
   }
 
   .daily-flow-head > time {
     flex: 1 1 auto;
     min-width: 0;
-    font: 800 0.75rem/1.2 var(--mobile-songti) !important;
-    color: var(--daily-ink, #1e3a52);
+    font: 800 0.76rem/1.2 var(--mobile-songti) !important;
+    color: var(--daily-ink, #1c3952);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -614,245 +616,214 @@
 
   .daily-flow-head .daily-exit {
     flex: 0 0 auto;
-    min-height: 32px !important;
+    min-height: 31px !important;
     padding: 4px 10px !important;
     border-radius: 999px !important;
-    border: 1px solid rgba(27, 59, 86, 0.10) !important;
-    background: rgba(255, 255, 255, 0.94) !important;
-    color: #2c4a63 !important;
-    font-size: 0.72rem !important;
-    font-weight: 650 !important;
+    border: 1px solid rgba(27, 59, 86, 0.09) !important;
+    background: rgba(255, 255, 255, 0.95) !important;
+    color: #34526c !important;
+    font-size: 0.71rem !important;
+    font-weight: 600 !important;
   }
 
-  /* Hide oversized floating desktop background art; convert Intro into a sleek Poetic Header Card */
-  .daily-flow[data-mobile-waterfall="true"] > .daily-scene-art {
+  /* Hide oversized desktop floating art & blocking intro splash */
+  .daily-flow[data-mobile-chapters="true"] > .daily-scene-art,
+  .daily-flow[data-mobile-chapters="true"] > .daily-intro,
+  .daily-flow[data-mobile-chapters="true"] .daily-question-heading {
     display: none !important;
   }
 
-  .daily-flow[data-mobile-waterfall="true"] .daily-intro {
-    position: relative !important;
-    display: block !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 16px 18px !important;
-    border-radius: 22px !important;
-    border: 1px solid rgba(255, 255, 255, 0.92) !important;
-    border-bottom-color: color-mix(in srgb, var(--daily-accent, #175c52) 18%, rgba(148, 163, 184, 0.24)) !important;
-    background:
-      var(--glass-noise),
-      radial-gradient(120% 95% at 0% 0%, color-mix(in srgb, var(--daily-accent, #175c52) 14%, rgba(255, 255, 255, 0.95)) 0%, transparent 65%),
-      linear-gradient(148deg, rgba(255, 255, 255, 0.86) 0%, rgba(246, 250, 254, 0.68) 100%) !important;
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    box-shadow: inset 0 1.5px 0 #fff, 0 12px 26px -16px rgba(15, 23, 42, 0.12) !important;
-    overflow: hidden;
-  }
-
-  .daily-flow[data-mobile-waterfall="true"] .daily-intro-copy {
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    text-align: left !important;
-  }
-
-  .daily-flow[data-mobile-waterfall="true"] .daily-intro-kicker {
-    margin: 0 0 6px !important;
-    font-size: 0.72rem !important;
-    font-weight: 700 !important;
-    color: color-mix(in srgb, var(--daily-accent, #98511d) 78%, #7a5230) !important;
-  }
-
-  .daily-flow[data-mobile-waterfall="true"] #daily-intro-text {
-    margin: 0 !important;
-    font-size: clamp(1.12rem, 4.7vw, 1.34rem) !important;
-    line-height: 1.46 !important;
-    text-wrap: pretty;
-  }
-
-  .daily-flow[data-mobile-waterfall="true"] .daily-glyph {
-    opacity: 1 !important;
-    transform: none !important;
-  }
-
-  .daily-flow[data-mobile-waterfall="true"] #daily-start {
-    display: none !important;
-  }
-
-  /* Continuous Waterfall Editor Body */
-  .daily-flow[data-mobile-waterfall="true"] .daily-editor {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 14px !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  .daily-flow[data-mobile-waterfall="true"] .daily-editor-content {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 18px !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  /* Hide desktop single-step prompt heading & redundant step hint */
-  .daily-flow[data-mobile-waterfall="true"] .daily-question-heading {
-    display: none !important;
-  }
-
-  .daily-flow[data-mobile-waterfall="true"] .daily-pane:not([hidden]) {
+  /* Chapter Folio Studio Shell */
+  .daily-flow[data-mobile-chapters="true"] .daily-editor {
     display: flex !important;
     flex-direction: column !important;
     gap: 11px !important;
+    width: 100% !important;
+    max-width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
   }
 
-  /* Stage Chapter Divider Banner */
-  .mobile-waterfall-stage-head {
+  .mobile-chapter-chrome {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 4px 0;
+    flex-direction: column;
+    gap: 10px;
   }
 
-  .mobile-stage-num {
+  /* iOS Segmented Chapter Pill Switcher */
+  .mobile-chapter-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    background: rgba(236, 242, 249, 0.68);
+    backdrop-filter: blur(20px) saturate(175%);
+    -webkit-backdrop-filter: blur(20px) saturate(175%);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 0 rgba(255, 255, 255, 0.92);
+  }
+
+  .mobile-chapter-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 36px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 26px;
-    height: 22px;
-    padding: 0 7px;
-    border-radius: 999px;
+    gap: 4.5px;
+    padding: 5px 6px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: #5b7287;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .mobile-chapter-tab .mobile-tab-idx {
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: rgba(148, 163, 184, 0.22);
+    color: #566e84;
+    font: 800 0.62rem/1 var(--mobile-songti);
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  .mobile-chapter-tab strong {
+    font: 600 0.72rem/1.2 var(--mobile-sans);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-chapter-tab.is-active {
+    border-color: rgba(255, 255, 255, 0.96);
+    background: linear-gradient(180deg, #ffffff 0%, rgba(250, 252, 255, 0.94) 100%);
+    color: var(--daily-ink, #17324a);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 4px 12px -4px rgba(15, 23, 42, 0.14),
+      0 1px 2px rgba(15, 23, 42, 0.05);
+  }
+
+  .mobile-chapter-tab.is-active .mobile-tab-idx {
     background: var(--daily-accent, #1b5e63);
     color: #ffffff;
-    font-size: 0.72rem;
-    line-height: 1;
-    box-shadow: 0 3px 8px -3px color-mix(in srgb, var(--daily-accent, #1b5e63) 45%, transparent);
   }
 
-  .mobile-waterfall-stage-head > strong {
-    font: 800 1.02rem/1.25 var(--mobile-songti);
-    color: var(--daily-ink, #1d3c54);
-    letter-spacing: 0.02em;
+  .mobile-chapter-tab.is-active strong {
+    font-weight: 700;
   }
 
-  .mobile-waterfall-stage-head > small {
-    margin-left: auto;
-    padding: 2px 8px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    background: rgba(255, 255, 255, 0.65);
-    color: #647a8f;
-    font: 600 0.66rem/1.3 var(--mobile-sans);
+  /* Artistic Chapter Masthead with ShenDu Morandi Illustration */
+  .mobile-chapter-banner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 62px;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 22px;
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    border-bottom-color: color-mix(in srgb, var(--daily-accent, #1b5e63) 18%, rgba(148, 163, 184, 0.22));
+    background:
+      var(--glass-noise),
+      radial-gradient(120% 100% at 100% 0%, color-mix(in srgb, var(--daily-accent, #1b5e63) 14%, #ffffff) 0%, transparent 66%),
+      linear-gradient(148deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 251, 254, 0.78) 100%);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: inset 0 1.5px 0 #ffffff, 0 10px 24px -16px rgba(15, 23, 42, 0.11);
   }
 
-  /* Unbox the shared desktop .folio-card wrapper so each question is an independent glass card */
-  .daily-flow[data-mobile-waterfall="true"] .daily-pane > .folio-card {
+  .mobile-chapter-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .mobile-chapter-eyebrow {
+    font: 650 0.65rem/1.25 var(--mobile-sans);
+    letter-spacing: 0.04em;
+    color: color-mix(in srgb, var(--daily-accent, #8a5628) 78%, #64748b);
+  }
+
+  .mobile-chapter-title {
+    margin: 0 !important;
+    font: 800 1.28rem/1.25 var(--mobile-songti) !important;
+    color: var(--daily-ink, #17344d) !important;
+    letter-spacing: 0.01em;
+  }
+
+  .mobile-chapter-quote {
+    margin: 1px 0 0 !important;
+    font: 450 0.74rem/1.48 var(--mobile-sans) !important;
+    color: #5b7287 !important;
+    text-wrap: pretty;
+  }
+
+  .mobile-chapter-art {
+    width: 62px;
+    height: 62px;
+    padding: 4px;
+    border-radius: 17px;
+    border: 1px solid rgba(255, 255, 255, 0.94);
+    background: linear-gradient(145deg, #ffffff 0%, color-mix(in srgb, var(--daily-accent, #1b5e63) 10%, #f7fafc) 100%);
+    box-shadow: inset 0 1px 0 #fff, 0 6px 14px -6px rgba(15, 23, 42, 0.10);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+
+  .mobile-chapter-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  /* ONE Serene Porcelain Notebook Folio Sheet per Chapter (Zero Box-in-Box!) */
+  .daily-flow[data-mobile-chapters="true"] .daily-editor-content {
     display: flex !important;
     flex-direction: column !important;
-    gap: 12px !important;
+    gap: 10px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
     padding: 0 !important;
-    margin: 0 !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    box-shadow: none !important;
   }
 
-  /* Individual Frosted Glass Question Cards in Waterfall */
-  .daily-flow[data-mobile-waterfall="true"] .daily-prompt:not([hidden]) {
+  .daily-flow[data-mobile-chapters="true"] .daily-pane:not([hidden]) {
     display: flex !important;
     flex-direction: column !important;
-    gap: 11px !important;
-    padding: 16px 16px 15px !important;
+    gap: 0 !important;
     margin: 0 !important;
-    border-radius: 22px !important;
-    border: 1px solid rgba(255, 255, 255, 0.92) !important;
+    padding: 18px 17px !important;
+    border-radius: 24px !important;
+    border: 1px solid rgba(255, 255, 255, 0.96) !important;
     border-top-color: #ffffff !important;
     border-bottom-color: rgba(148, 163, 184, 0.24) !important;
     background:
       var(--glass-noise),
-      radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.94) 0%, transparent 60%),
-      linear-gradient(154deg, rgba(255, 255, 255, 0.84) 0%, rgba(246, 250, 254, 0.68) 100%) !important;
-    backdrop-filter: blur(26px) saturate(180%);
-    -webkit-backdrop-filter: blur(26px) saturate(180%);
+      radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.98) 0%, transparent 62%),
+      linear-gradient(160deg, rgba(255, 255, 255, 0.93) 0%, rgba(249, 251, 255, 0.82) 100%) !important;
+    backdrop-filter: blur(28px) saturate(185%);
+    -webkit-backdrop-filter: blur(28px) saturate(185%);
     box-shadow:
       inset 0 1.5px 0 #ffffff,
-      0 12px 28px -18px rgba(15, 23, 42, 0.12),
+      0 16px 36px -20px rgba(15, 23, 42, 0.13),
       0 2px 6px -2px rgba(15, 23, 42, 0.04) !important;
   }
 
-  /* Per-Question Waterfall Header */
-  .mobile-waterfall-prompt-head {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.15);
-  }
-
-  .mobile-prompt-meta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .mobile-prompt-num {
-    display: inline-flex;
-    align-items: center;
-    padding: 1.5px 8px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--daily-accent, #2563eb) 11%, rgba(255, 255, 255, 0.9));
-    color: var(--daily-accent, #1e4e68);
-    font-size: 0.72rem;
-    line-height: 1.3;
-  }
-
-  .mobile-prompt-req {
-    display: inline-flex;
-    align-items: center;
-    padding: 1.5px 8px;
-    border-radius: 999px;
-    font: 650 0.64rem/1.3 var(--mobile-sans);
-  }
-
-  .mobile-prompt-req.is-required {
-    background: rgba(254, 242, 232, 0.95);
-    border: 1px solid rgba(217, 128, 68, 0.28);
-    color: #9a4e1c;
-  }
-
-  .mobile-prompt-req.is-optional {
-    background: rgba(241, 245, 251, 0.9);
-    border: 1px solid rgba(148, 163, 184, 0.24);
-    color: #647a8f;
-  }
-
-  .mobile-prompt-title {
-    margin: 2px 0 0 !important;
-    font-size: 1.08rem !important;
-    font-weight: 800 !important;
-    line-height: 1.38 !important;
-    color: var(--daily-ink, #1b3b54) !important;
-  }
-
-  .mobile-prompt-desc {
-    margin: 0 !important;
-    font: 450 0.75rem/1.5 var(--mobile-sans) !important;
-    color: #5c7388 !important;
-  }
-
-  /* Flatten inner nested card chrome on gauge-card inside waterfall so there is no box-in-box */
-  .daily-flow[data-mobile-waterfall="true"] .daily-editor .gauge-card {
+  .daily-flow[data-mobile-chapters="true"] .daily-pane > .folio-card {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
     padding: 0 !important;
+    margin: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
     background: transparent !important;
@@ -861,91 +832,324 @@
     box-shadow: none !important;
   }
 
-  .daily-editor .gauge-number-field {
-    min-height: 62px !important;
-    padding: 8px 14px !important;
+  /* Flat Hairline-Separated Entries inside the Single Notebook Sheet */
+  .daily-flow[data-mobile-chapters="true"] .daily-prompt:not([hidden]) {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 9px !important;
+    padding: 16px 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-top: 1px solid rgba(148, 163, 184, 0.16) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .daily-prompt:not([hidden]):first-child {
+    padding-top: 0 !important;
+    border-top: 0 !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .daily-prompt:not([hidden]):last-child {
+    padding-bottom: 2px !important;
+  }
+
+  /* Clean Editorial Prompt Header — No SaaS Number Boxes */
+  .mobile-folio-prompt-head {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .mobile-folio-title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .mobile-prompt-title {
+    margin: 0 !important;
+    font-size: 1.02rem !important;
+    font-weight: 800 !important;
+    line-height: 1.38 !important;
+    color: var(--daily-ink, #18344c) !important;
+  }
+
+  .mobile-folio-tag {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font: 600 0.65rem/1.2 var(--mobile-sans);
+    white-space: nowrap;
+  }
+
+  .mobile-folio-tag.is-required {
+    color: #a65120;
+  }
+
+  .mobile-folio-tag.is-required::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #d46b2f;
+  }
+
+  .mobile-folio-tag.is-optional {
+    color: #93a4b5;
+  }
+
+  .mobile-prompt-desc {
+    margin: 0 !important;
+    font: 450 0.73rem/1.46 var(--mobile-sans) !important;
+    color: #697f93 !important;
+  }
+
+  /* Sleek Compact iOS-Health Tactile Sliders for Sleep & Energy */
+  .daily-flow[data-mobile-chapters="true"] .daily-editor .gauge-card {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-areas:
+      "state reading"
+      "ref ref" !important;
+    align-items: center !important;
+    gap: 10px 12px !important;
+    padding: 12px 13px 11px !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(148, 163, 184, 0.16) !important;
+    background: rgba(246, 249, 253, 0.72) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .daily-editor .gauge-state {
+    grid-area: state !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    min-width: 0 !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .daily-editor .gauge-state strong {
+    font-size: 0.8rem !important;
+    color: #213d55 !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .daily-editor .gauge-state span {
+    font-size: 0.69rem !important;
+    color: #6b8094 !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .daily-editor .gauge-reading {
+    grid-area: reading !important;
+    margin: 0 !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .daily-editor .gauge-number-field {
+    display: inline-flex !important;
+    align-items: baseline !important;
+    justify-content: flex-end !important;
+    gap: 4px !important;
+    width: auto !important;
+    min-height: 38px !important;
+    padding: 4px 11px !important;
+    border-radius: 11px !important;
+    border: 1px solid rgba(148, 163, 184, 0.28) !important;
+    background: #ffffff !important;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .daily-editor .gauge-reading input {
+    height: 28px !important;
+    min-height: 28px !important;
+    font-size: 1.24rem !important;
+    text-align: right !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .daily-editor .gauge-reading input:placeholder-shown,
+  .daily-flow[data-mobile-chapters="true"] .daily-editor .gauge-reading input::placeholder {
+    width: 4.4em;
+    min-width: 4.4em;
+    font-size: 0.86rem !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .daily-editor .gauge-unit {
+    font-size: 0.72rem !important;
+    color: #64798e !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .daily-editor .gauge-reference {
+    grid-area: ref !important;
+    margin: 0 !important;
+    padding: 8px 0 0 !important;
+    border-top: 1px dashed rgba(148, 163, 184, 0.20) !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .daily-editor .gauge-input-hint {
+    display: none !important;
+  }
+
+  /* Zero Nested "记录 01 收起 ^" Box Clutter on Single-Entry Questions */
+  .daily-flow[data-mobile-chapters="true"] .item-list > .daily-answer:only-child {
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .item-list > .daily-answer:only-child > summary {
+    display: none !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .item-list > .daily-answer:only-child > .item-row {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Soft Warm Stationery Writing Surfaces (Replacing harsh dark borders) */
+  .daily-flow[data-mobile-chapters="true"] .daily-editor :is(textarea, .action-lock input, .risk-note input, .extended-title-input) {
+    min-height: 98px !important;
+    padding: 11px 13px !important;
     border-radius: 14px !important;
+    border: 1px solid rgba(148, 163, 184, 0.28) !important;
+    border-top-color: rgba(100, 116, 139, 0.32) !important;
+    background: rgba(248, 250, 254, 0.78) !important;
+    box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+    font-size: 16px !important;
+    line-height: 1.58 !important;
   }
 
-  .daily-editor .gauge-reading input {
-    height: 42px !important;
-    min-height: 42px !important;
-    font-size: clamp(1.75rem, 7.6vw, 2.2rem) !important;
+  .daily-flow[data-mobile-chapters="true"] .daily-editor :is(textarea, .action-lock input, .risk-note input, .extended-title-input):focus {
+    background: #ffffff !important;
+    border-color: color-mix(in srgb, var(--daily-accent, #1b5e63) 68%, #334155) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--daily-accent, #1b5e63) 14%, transparent) !important;
   }
 
-  .daily-editor .gauge-reading input:placeholder-shown,
-  .daily-editor .gauge-reading input::placeholder {
-    width: 4.8em;
-    min-width: 4.8em;
-    font-size: 1.15rem !important;
+  .daily-flow[data-mobile-chapters="true"] .daily-editor .extended-title-input {
+    min-height: 54px !important;
   }
 
-  .daily-flow[data-mobile-waterfall="true"] .daily-editor textarea {
-    min-height: 116px !important;
-    border-radius: 14px !important;
+  .daily-flow[data-mobile-chapters="true"] .daily-contingency textarea {
+    min-height: 76px !important;
   }
 
-  .daily-flow[data-mobile-waterfall="true"] .daily-contingency textarea {
-    min-height: 84px !important;
+  .daily-flow[data-mobile-chapters="true"] .risk-note > span {
+    display: none !important;
   }
 
-  .daily-flow[data-mobile-waterfall="true"] .daily-step-note {
+  .daily-flow[data-mobile-chapters="true"] .risk-note > div > b {
+    display: none !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .add-item {
+    align-self: flex-start;
+    margin-top: 6px !important;
+    min-height: 30px !important;
+    padding: 4px 11px !important;
+    border-radius: 999px !important;
+    border: 1px dashed rgba(148, 163, 184, 0.38) !important;
+    background: rgba(255, 255, 255, 0.65) !important;
+    font-size: 0.73rem !important;
+    color: var(--daily-accent, #2c5270) !important;
+  }
+
+  .daily-flow[data-mobile-chapters="true"] .daily-step-note {
     margin: 0 !important;
     padding: 0 4px !important;
-    font-size: 0.72rem !important;
-    color: #647a8f !important;
+    font-size: 0.71rem !important;
+    color: #74889c !important;
+    text-align: center;
   }
 
-  /* Waterfall Bottom Action Dock — clean 2-button bar safely clear of Safari chrome */
+  /* Slim 1-Row Floating Bottom Chapter Bar */
   .daily-flow .daily-flow-footer {
     position: relative !important;
     bottom: auto !important;
     display: grid !important;
-    grid-template-columns: minmax(0, 1fr) !important;
-    gap: 10px !important;
+    grid-template-columns: auto minmax(0, 1fr) !important;
+    grid-template-areas:
+      "status status"
+      "back actions" !important;
+    align-items: center !important;
+    gap: 7px 8px !important;
     width: 100% !important;
-    margin: 6px 0 18px !important;
-    padding: 14px 15px !important;
-    border-radius: 22px !important;
-    border: 1px solid rgba(255, 255, 255, 0.94) !important;
-    background: linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(242, 247, 254, 0.84) 100%) !important;
+    margin: 4px 0 16px !important;
+    padding: 10px 12px !important;
+    border-radius: 20px !important;
+    border: 1px solid rgba(255, 255, 255, 0.95) !important;
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 248, 254, 0.86) 100%) !important;
     backdrop-filter: blur(28px) saturate(185%) !important;
     -webkit-backdrop-filter: blur(28px) saturate(185%) !important;
-    box-shadow: inset 0 1.5px 0 #fff, 0 14px 32px -12px rgba(15, 23, 42, 0.15) !important;
+    box-shadow: inset 0 1.5px 0 #fff, 0 12px 28px -14px rgba(15, 23, 42, 0.14) !important;
   }
 
   .daily-flow-footer .save-state {
+    grid-area: status !important;
     margin: 0 !important;
-    font-size: 0.73rem !important;
-    color: #5a7288 !important;
+    font-size: 0.69rem !important;
+    color: #6b8095 !important;
     text-align: center !important;
   }
 
+  .daily-flow-footer > [data-daily-back]:not([hidden]) {
+    grid-area: back !important;
+    min-height: 40px !important;
+    padding: 7px 12px !important;
+    border-radius: 13px !important;
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
+    white-space: nowrap;
+  }
+
   .daily-flow-footer .daily-flow-actions {
+    grid-area: actions !important;
+    grid-column: 2 !important;
     display: flex !important;
-    flex-wrap: wrap !important;
+    flex-wrap: nowrap !important;
     align-items: center !important;
-    justify-content: center !important;
-    gap: 8px !important;
+    justify-content: flex-end !important;
+    gap: 7px !important;
     width: 100% !important;
   }
 
+  .daily-flow-footer:has(> [data-daily-back][hidden]) .daily-flow-actions {
+    grid-column: 1 / -1 !important;
+  }
+
   .daily-flow-footer .daily-flow-actions > .btn:not([hidden]) {
-    flex: 1 1 128px !important;
+    flex: 1 1 auto !important;
     justify-content: center !important;
-    min-height: 44px !important;
-    padding: 9px 14px !important;
-    border-radius: 14px !important;
-    font-size: 0.85rem !important;
+    min-height: 40px !important;
+    padding: 7px 13px !important;
+    border-radius: 13px !important;
+    font-size: 0.82rem !important;
     font-weight: 700 !important;
     white-space: nowrap;
   }
 
+  .daily-flow-footer .daily-flow-actions > #save-draft:not([hidden]) {
+    flex: 0 0 auto !important;
+    font-weight: 600 !important;
+    font-size: 0.78rem !important;
+    padding: 7px 12px !important;
+  }
+
   .daily-flow-footer .daily-flow-actions > #delete-draft:not([hidden]) {
     flex: 0 0 auto !important;
-    min-height: 44px !important;
-    padding: 9px 12px !important;
-    font-size: 0.78rem !important;
+    min-height: 40px !important;
+    padding: 7px 10px !important;
+    font-size: 0.75rem !important;
   }
 
   .daily-flow-footer .btn[hidden] {
@@ -1319,12 +1523,12 @@
     grid-template-columns: minmax(0, 1fr) auto !important;
     grid-template-areas:
       "date amount"
-      "cats count"
+      "label count"
       "foot foot" !important;
     align-items: center !important;
-    gap: 7px 12px !important;
+    gap: 6px 12px !important;
     min-height: 0 !important;
-    padding: 13px 15px 11px !important;
+    padding: 14px 15px 12px !important;
     border-radius: 20px !important;
   }
 
@@ -1339,8 +1543,8 @@
   }
 
   .finance-day-card-title {
-    font-size: 1.78rem !important;
-    line-height: 0.95 !important;
+    font-size: 1.72rem !important;
+    line-height: 0.94 !important;
   }
 
   .finance-day-card-amount {
@@ -1355,103 +1559,116 @@
     line-height: 1.05 !important;
   }
 
-  .finance-day-card-eyebrow {
-    grid-area: cats !important;
-    justify-content: flex-start !important;
-    flex-wrap: wrap !important;
-    gap: 5px 8px !important;
-  }
-
-  .finance-day-card-cats {
-    justify-content: flex-start !important;
+  .finance-day-card-amount-label {
+    grid-area: label !important;
+    justify-self: start !important;
   }
 
   .finance-day-card-count {
     grid-area: count !important;
     justify-self: end !important;
-    padding: 3px 10px !important;
-    font-size: 0.7rem !important;
+    padding: 2.5px 9px !important;
+    font-size: 0.68rem !important;
   }
 
-  /* Slim 1-Line Horizontal Share Capsule at bottom of Mobile Day Strip */
+  /* Pure Hairline Editorial Foot on Mobile Day Strip — Zero Beige Inner Box */
   .finance-day-card-foot {
     grid-area: foot !important;
-    display: grid !important;
-    grid-template-columns: auto minmax(56px, 1fr) auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    margin-top: 3px !important;
+    padding: 8px 0 0 !important;
+    border: 0 !important;
+    border-top: 1px solid rgba(148, 163, 184, 0.16) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .finance-day-card-meta-row {
+    display: flex !important;
     align-items: center !important;
+    justify-content: space-between !important;
     gap: 8px !important;
-    margin-top: 2px !important;
-    padding: 6px 10px !important;
-    border-radius: 11px !important;
+    width: 100% !important;
   }
 
   .finance-day-card-share {
-    display: contents !important;
+    display: inline-flex !important;
+    align-items: baseline !important;
+    gap: 4px !important;
   }
 
   .finance-day-card-share > span {
-    grid-column: 1 !important;
-    font-size: 0.63rem !important;
-  }
-
-  .finance-day-card-bar {
-    grid-column: 2 !important;
-    grid-row: 1 !important;
-    height: 4px !important;
+    font-size: 0.62rem !important;
   }
 
   .finance-day-card-share > em {
-    grid-column: 3 !important;
-    font-size: 0.78rem !important;
+    font-size: 0.76rem !important;
   }
 
-  /* Mobile Statement Detail Sheet */
+  .finance-day-card-bar {
+    height: 2.5px !important;
+  }
+
+  /* Mobile Statement Detail Sheet — Single Porcelain Surface */
   .finance-day-detail {
     position: static !important;
     order: -1 !important;
-    padding: 15px 14px !important;
+    padding: 16px 16px 14px !important;
     border-radius: 22px !important;
   }
 
   .finance-day-detail-top {
-    padding: 13px 14px !important;
-    margin-bottom: 11px !important;
+    padding: 0 0 12px !important;
+    margin-bottom: 4px !important;
     gap: 10px !important;
-    border-radius: 17px !important;
+    border-radius: 0 !important;
   }
 
   .finance-day-detail-head h3 {
-    font-size: 1.24rem !important;
+    font-size: 1.26rem !important;
   }
 
-  .finance-detail-metric {
+  .finance-day-detail-strip {
     padding: 10px 13px !important;
     border-radius: 13px !important;
   }
 
+  .finance-detail-metric {
+    padding: 0 !important;
+  }
+
   .finance-detail-metric > strong {
-    font-size: 1.42rem !important;
+    font-size: 1.44rem !important;
   }
 
   .finance-day-detail-list {
-    gap: 8px !important;
+    gap: 0 !important;
   }
 
   .finance-day-detail-list .finance-entry {
-    grid-template-columns: 38px minmax(0, 1fr) auto !important;
+    grid-template-columns: 36px minmax(0, 1fr) auto !important;
     gap: 3px 11px !important;
-    padding: 12px 13px !important;
-    border-radius: 17px !important;
-  }
-
-  .finance-day-detail-list .finance-entry-dot {
-    width: 38px !important;
-    height: 38px !important;
+    padding: 13px 4px !important;
+    margin: 0 !important;
     border-radius: 12px !important;
   }
 
+  .finance-day-detail-list .finance-entry:not(:last-child)::after {
+    left: 47px !important;
+    right: 4px !important;
+  }
+
+  .finance-day-detail-list .finance-entry-dot {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 11px !important;
+  }
+
   .finance-day-detail-list .finance-entry-amount {
-    font-size: 1.12rem !important;
+    font-size: 1.14rem !important;
   }
 
   /* ----------------------------------------------------------------------
