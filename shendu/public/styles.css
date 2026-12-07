@@ -954,7 +954,7 @@ body.reduce-motion .overview-record-card[aria-hidden="true"]{display:none}
 .daily-editor .gauge-number-field:hover:not(:has(input:disabled)){border-color:color-mix(in srgb,var(--daily-accent) 62%,rgba(51,65,85,.38));background:#ffffff}
 .daily-editor .gauge-number-field:has(input:focus-visible){outline:2px solid var(--daily-accent);outline-offset:3px;border-color:var(--daily-accent);background:#ffffff;box-shadow:0 0 0 4px color-mix(in srgb,var(--daily-accent) 18%,transparent)}
 .daily-editor .gauge-number-field:has(input:disabled){cursor:default;background:rgba(255,255,255,.52)}
-.daily-editor .gauge-reading input{display:block;flex:0 1 auto;width:var(--gauge-input-width);min-width:0;max-width:100%;height:80px;padding:0;border:0;border-radius:0;background:transparent;color:var(--daily-ink);font:400 clamp(54px,calc(var(--review-unit)*5.4),78px)/1 Georgia,"Times New Roman",serif;letter-spacing:0;font-variant-numeric:lining-nums tabular-nums;box-shadow:none;outline:none;appearance:textfield;-moz-appearance:textfield}
+.daily-editor .gauge-reading input{display:block;flex:0 1 auto;width:var(--gauge-input-width);min-width:0;max-width:100%;height:80px;padding:0;border:0;border-radius:0;background:transparent;color:var(--daily-ink);font:800 clamp(50px,calc(var(--review-unit)*5.1),72px)/1 var(--font-serif);letter-spacing:0;font-variant-numeric:lining-nums tabular-nums;box-shadow:none;outline:none;appearance:textfield;-moz-appearance:textfield}
 .daily-editor .gauge-reading input:placeholder-shown{width:4.7em;min-width:4.7em;font-size:clamp(20px,calc(var(--review-unit)*2),28px)}
 .daily-editor .gauge-reading input::-webkit-inner-spin-button,.daily-editor .gauge-reading input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .daily-editor .gauge-reading input::placeholder{color:color-mix(in srgb,var(--daily-ink) 58%,#475569);opacity:1;font:400 clamp(20px,calc(var(--review-unit)*2),28px)/1.4 "Noto Serif SC","Songti SC","STSong",serif;letter-spacing:.03em}
@@ -1213,7 +1213,7 @@ body.reduce-motion #daily-intro-text.is-typing .daily-glyph:not(.is-visible){opa
 .history-hero-art>img{display:block;width:100%;max-width:220px;height:auto;object-fit:contain;filter:drop-shadow(0 9px 12px #294e3b0c)}
 .history-hero-caption{position:absolute;bottom:-5px;color:#617158;font-size:.59rem;letter-spacing:.08em;white-space:nowrap}
 .history-archive-count{align-self:center;padding:3px 0 4px 23px;border-left:1px solid rgba(255,255,255,.68);color:#53705a}
-.history-archive-count strong{display:block;margin-bottom:9px;color:#2e4d38;font:500 2.6rem/1 Georgia,serif;letter-spacing:-.05em}
+.history-archive-count strong{display:block;margin-bottom:9px;color:#2e4d38;font:800 2.6rem/1 var(--font-serif);letter-spacing:-.03em}
 .history-archive-count>span{display:block;font-size:.64rem;line-height:1.85;letter-spacing:.03em}
 .history-page .history-filters{display:grid;grid-template-columns:minmax(210px,1fr) 146px 125px 125px;gap:12px;align-items:end;margin:25px 0 0;padding:0}
 .history-page .history-search-field,.history-page .history-filter-select{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0;width:100%}

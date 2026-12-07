@@ -12,7 +12,7 @@ import {createBrowserNavigator} from './browser-navigation.js?v=1.0.0-remove-sta
 import {createReviewNavigator} from './review-navigation.js?v=1.0.0-remove-stage-calendar1';
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
 import {createReviewTransition} from './review-transition.js?v=1.0.0-glass17';
-import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.0.0-glass25';
+import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.0.0-glass27';
 import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-glass8';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
 import {createReviewIntroPicker,reviewIntroLines,reviewIntroLayout} from './review-intros.js?v=1.0.0-intros2';
@@ -498,15 +498,59 @@ function setDailyPromptHeading(title,prompt){
 function showDailyPrompt(promptId,focus=false){
   $('.daily-flow')?.reviewTransition?.cancel();
   promptId=dailyPromptOwner(promptId);
-  const prompts=currentDailyPrompts(),index=prompts.findIndex(prompt=>prompt.id===promptId),intro=index<0,prompt=prompts[index];
+  const prompts=currentDailyPrompts(),flow=$('.daily-art-flow'),w=Number(globalThis.innerWidth)||0,cw=Number(document.documentElement?.clientWidth)||0,waterfall=w>0&&w<=760&&(cw===0||cw<=760)&&globalThis.matchMedia?.('(max-width: 760px)')?.matches===true;
+  if(waterfall){
+    const activeIds=new Set(prompts.map(p=>p.id)),activeSteps=new Set(prompts.map(p=>p.step)),locked=$('#daily-editor').dataset.dailyLocked==='true',template=templatesForRecord(state.current).review;
+    state.dailySection=prompts[0]?.step||'intro';state.dailyPrompt=prompts[0]?.id||null;
+    flow.dataset.mobileWaterfall='true';flow.dataset.dailyScene='intro';flow.dataset.dailyCurrentPrompt='waterfall';flow.dataset.dailySide='right';
+    cancelDailyTypewriter();setDailyImmersive(true);
+    $('#daily-intro').hidden=false;$('#daily-editor').hidden=false;
+    $$('[data-daily-pane]').forEach(pane=>{
+      const stepIdx=DAILY_STEPS.findIndex(s=>s.id===pane.dataset.dailyPane),step=DAILY_STEPS[stepIdx];
+      pane.hidden=!activeSteps.has(pane.dataset.dailyPane);
+      if(!pane.hidden&&step&&!pane.querySelector('.mobile-waterfall-stage-head')){
+        const head=document.createElement('div');head.className='mobile-waterfall-stage-head';
+        const num=document.createElement('span');num.className='mobile-stage-num';num.textContent=String(stepIdx+1).padStart(2,'0');
+        const label=document.createElement('strong');label.textContent=step.label;
+        const note=document.createElement('small');note.textContent=step.optional?'选填章节':'核心章节';
+        head.append(num,label,note);pane.prepend(head);
+      }
+    });
+    $$('[data-daily-prompt]').forEach(question=>{
+      const pIndex=prompts.findIndex(item=>item.id===question.dataset.dailyPrompt);
+      question.hidden=pIndex<0;
+      if(pIndex>=0&&!question.querySelector('.mobile-waterfall-prompt-head')){
+        const p=prompts[pIndex],copy=dailyPromptCopy(p),req=Boolean(reviewQuestions('daily',template).find(item=>item.id===p.id)?.required||['action','ifCondition','ifThen','verifyDate'].includes(p.id));
+        const head=document.createElement('header');head.className='mobile-waterfall-prompt-head';
+        const meta=document.createElement('div');meta.className='mobile-prompt-meta';
+        const num=document.createElement('span');num.className='mobile-prompt-num';num.textContent=String(pIndex+1).padStart(2,'0');
+        const tag=document.createElement('span');tag.className=`mobile-prompt-req ${req?'is-required':'is-optional'}`;tag.textContent=locked?'已归档':req?'必填':'选填';
+        meta.append(num,tag);
+        const h3=document.createElement('h3');h3.className='mobile-prompt-title';h3.textContent=copy.title||'';
+        const desc=document.createElement('p');desc.className='mobile-prompt-desc';desc.textContent=copy.description||'';
+        head.append(meta,h3,desc);question.prepend(head);
+      }
+    });
+    $('#daily-current-group').hidden=false;$('#daily-current-group').textContent=TYPES.daily.label;
+    $('[data-daily-back]').hidden=true;$('[data-daily-next]').hidden=true;
+    if($('#complete-record'))$('#complete-record').hidden=locked;
+    if($('#daily-finish'))$('#daily-finish').hidden=!locked;
+    if($('#delete-draft'))$('#delete-draft').hidden=locked;
+    $('[data-review-afterword]')?.toggleAttribute('hidden',false);
+    $('#daily-step-hint').textContent=locked?'这份记录已归档锁定，仅供查阅。':'下滑依次填写，选填项可直接留空，完成后在底部锁定。';
+    if(activeIds.has('verifyDate'))renderDailyCalendar($('#daily-verification-calendar').dataset.verifyMonthValue);
+    return;
+  }
+  flow.removeAttribute('data-mobile-waterfall');$('[data-daily-back]').hidden=false;
+  const index=prompts.findIndex(prompt=>prompt.id===promptId),intro=index<0,prompt=prompts[index];
   state.dailySection=intro?'intro':prompt.step;state.dailyPrompt=intro?null:prompt.id;
   $('#daily-intro').hidden=!intro;$('#daily-editor').hidden=intro;
   $$('[data-daily-pane]').forEach(pane=>pane.hidden=intro||pane.dataset.dailyPane!==prompt.step);
   $$('[data-daily-prompt]').forEach(question=>question.hidden=intro||question.dataset.dailyPrompt!==promptId);
   setDailyImmersive(true);
   const scene=intro?'intro':prompt.id==='sleep'?'sleep':prompt.id==='energy'?'energy':prompt.id==='finance'?'finance':prompt.step==='evidence'?'evidence':prompt.step==='reflection'?'reflection':prompt.id==='verifyDate'?'calendar':prompt.step==='action'?'action':'journal';
-  $('.daily-art-flow').dataset.dailyScene=scene;$('.daily-art-flow').dataset.dailyCurrentPrompt=intro?'intro':prompt.id;
-  $('.daily-art-flow').dataset.dailySide=!intro&&['reflection','journal'].includes(prompt.step)?'left':'right';
+  flow.dataset.dailyScene=scene;flow.dataset.dailyCurrentPrompt=intro?'intro':prompt.id;
+  flow.dataset.dailySide=!intro&&['reflection','journal'].includes(prompt.step)?'left':'right';
   $('#daily-current-group').hidden=intro;
   if(intro)$('#daily-current-group').textContent='';
   $('[data-start-label]',$('#daily-start')).textContent=$('#daily-editor').dataset.dailyLocked==='true'?'查看复盘 ':state.current.id||state.dirty?'继续复盘 ':'开始复盘 ';
@@ -535,13 +579,13 @@ function clearDailyIssues(){
 function dailyIssueLabel(issue){const template=templatesForRecord(state.current).review;return reviewQuestions('daily',template).find(item=>item.id===issue.field)?.label||{finance:'待记账花销（请先确认入账或清空）',today:template.today,action:template.actionTitle,ifCondition:'如果遇到的阻碍',ifThen:template.obstacleTitle,verifyDate:`${template.verifyDateTitle}（不能早于今天）`}[issue.field]}
 function showDailyIssues(issues){
   clearDailyIssues();if(!issues.length)return;
-  const owner=dailyPromptOwner(issues[0].field);
-  showDailyPrompt(issues[0].field);
-  const visibleIssues=issues.filter(issue=>dailyPromptOwner(issue.field)===owner);
+  const waterfall=$('.daily-flow')?.dataset.mobileWaterfall==='true',owner=dailyPromptOwner(issues[0].field);
+  if(!waterfall)showDailyPrompt(issues[0].field);
+  const visibleIssues=waterfall?issues:issues.filter(issue=>dailyPromptOwner(issue.field)===owner);
   const error=$('#daily-flow-error');error.textContent=`请填写：${visibleIssues.map(dailyIssueLabel).join('、')}`;error.hidden=false;
   let first;
   for(const issue of visibleIssues){const field=$(issue.field==='finance'?'#daily-finance [name="text"]':reviewQuestions('daily',templatesForRecord(state.current).review).some(item=>item.id===issue.field)?`[data-answer="${issue.field}"]`:issue.field==='verifyDate'?'[data-verify-day][tabindex="0"]':`[data-simple="${issue.field}"]`);if(field){field.setAttribute('aria-invalid','true');const ids=new Set((field.getAttribute('aria-describedby')||'').split(' ').filter(Boolean));ids.add('daily-flow-error');field.setAttribute('aria-describedby',[...ids].join(' '));first ||= field}}
-  openDailyAnswer(first);first?.focus();first?.scrollIntoView({block:'center',behavior:'auto'});
+  openDailyAnswer(first);first?.focus();first?.scrollIntoView({block:'center',behavior:waterfall?'smooth':'auto'});
 }
 function bindDailyFlow(){
   bindDailyCalendar();
@@ -560,7 +604,51 @@ function setExtendedPromptHeading(title,prompt){
 }
 function showExtendedPrompt(promptId,focus=false){
   $('.daily-flow')?.reviewTransition?.cancel();
-  const type=state.current.type,config=EXTENDED_FLOW[type],prompts=currentExtendedPrompts(),index=prompts.findIndex(prompt=>prompt.id===promptId),intro=index<0,prompt=prompts[index],flow=$('.extended-review-flow');
+  const type=state.current.type,config=EXTENDED_FLOW[type],prompts=currentExtendedPrompts(),flow=$('.extended-review-flow'),w=Number(globalThis.innerWidth)||0,cw=Number(document.documentElement?.clientWidth)||0,waterfall=w>0&&w<=760&&(cw===0||cw<=760)&&globalThis.matchMedia?.('(max-width: 760px)')?.matches===true;
+  if(waterfall){
+    const activeIds=new Set(prompts.map(p=>p.id)),activeStages=new Set(prompts.map(p=>p.stage)),locked=$('#daily-editor').dataset.dailyLocked==='true',template=templatesForRecord(state.current).review;
+    state.extendedPrompt=prompts[0]?.id||null;
+    flow.dataset.mobileWaterfall='true';flow.dataset.reviewPhase=`${type}-${config.stages[0].id}`;flow.dataset.dailyScene='extended';flow.dataset.dailyCurrentPrompt='waterfall';flow.dataset.dailySide='right';
+    cancelDailyTypewriter();setDailyImmersive(true);
+    $('#daily-intro').hidden=false;$('#daily-editor').hidden=false;
+    $$('[data-extended-art]',flow).forEach((img,idx)=>{img.hidden=idx!==0});
+    $$('[data-daily-pane]').forEach(pane=>{
+      const stageIdx=config.stages.findIndex(s=>s.id===pane.dataset.dailyPane),stage=config.stages[stageIdx];
+      pane.hidden=!activeStages.has(pane.dataset.dailyPane);
+      if(!pane.hidden&&stage&&!pane.querySelector('.mobile-waterfall-stage-head')){
+        const head=document.createElement('div');head.className='mobile-waterfall-stage-head';
+        const num=document.createElement('span');num.className='mobile-stage-num';num.textContent=String(stageIdx+1).padStart(2,'0');
+        const label=document.createElement('strong');label.textContent=stage.label;
+        head.append(num,label);pane.prepend(head);
+      }
+    });
+    $$('[data-daily-prompt]').forEach(question=>{
+      const pIndex=prompts.findIndex(item=>item.id===question.dataset.dailyPrompt);
+      question.hidden=pIndex<0;
+      if(pIndex>=0&&!question.querySelector('.mobile-waterfall-prompt-head')){
+        const p=prompts[pIndex],copy=extendedPromptCopy(p,template);
+        const head=document.createElement('header');head.className='mobile-waterfall-prompt-head';
+        const meta=document.createElement('div');meta.className='mobile-prompt-meta';
+        const num=document.createElement('span');num.className='mobile-prompt-num';num.textContent=String(pIndex+1).padStart(2,'0');
+        const tag=document.createElement('span');tag.className=`mobile-prompt-req ${p.required?'is-required':'is-optional'}`;tag.textContent=locked?'已归档':p.required?'必填':'选填';
+        meta.append(num,tag);
+        const h3=document.createElement('h3');h3.className='mobile-prompt-title';h3.textContent=copy.title||'';
+        const desc=document.createElement('p');desc.className='mobile-prompt-desc';desc.textContent=copy.description||'';
+        head.append(meta,h3,desc);question.prepend(head);
+      }
+    });
+    $('#daily-current-group').hidden=false;$('#daily-current-group').textContent=TYPES[type].label;
+    $('[data-daily-back]').hidden=true;$('[data-daily-next]').hidden=true;
+    if($('#complete-record'))$('#complete-record').hidden=locked;
+    if($('#daily-finish'))$('#daily-finish').hidden=!locked;
+    if($('#delete-draft'))$('#delete-draft').hidden=locked;
+    $('[data-extended-afterword]')?.toggleAttribute('hidden',false);
+    $('#daily-step-hint').textContent=locked?'这份记录已归档锁定，仅供查阅。':'下滑依次填写，选填项可直接留空，完成后在底部锁定。';
+    if(activeIds.has('verifyDate'))renderDailyCalendar($('#daily-verification-calendar').dataset.verifyMonthValue);
+    return;
+  }
+  flow.removeAttribute('data-mobile-waterfall');$('[data-daily-back]').hidden=false;
+  const index=prompts.findIndex(prompt=>prompt.id===promptId),intro=index<0,prompt=prompts[index];
   state.extendedPrompt=intro?null:prompt.id;
   $('#daily-intro').hidden=!intro;$('#daily-editor').hidden=intro;
   $$('[data-daily-pane]').forEach(pane=>pane.hidden=intro||pane.dataset.dailyPane!==prompt.stage);
@@ -596,8 +684,9 @@ function extendedIssueLabel(issue){
 }
 function showExtendedIssues(issues){
   clearDailyIssues();if(!issues.length)return;
-  const issue=issues[0];showExtendedPrompt(issue.field==='ifCondition'?'ifThen':issue.field);
-  const visibleIssues=['ifCondition','ifThen'].includes(issue.field)?issues.filter(item=>['ifCondition','ifThen'].includes(item.field)):[issue];
+  const waterfall=$('.daily-flow')?.dataset.mobileWaterfall==='true',issue=issues[0];
+  if(!waterfall)showExtendedPrompt(issue.field==='ifCondition'?'ifThen':issue.field);
+  const visibleIssues=waterfall?issues:['ifCondition','ifThen'].includes(issue.field)?issues.filter(item=>['ifCondition','ifThen'].includes(item.field)):[issue];
   const error=$('#daily-flow-error');error.textContent=`请填写：${visibleIssues.map(extendedIssueLabel).join('、')}`;error.hidden=false;
   let first;
   for(const item of visibleIssues){
@@ -605,7 +694,7 @@ function showExtendedIssues(issues){
     if(!field)continue;
     field.setAttribute('aria-invalid','true');const ids=new Set((field.getAttribute('aria-describedby')||'').split(' ').filter(Boolean));ids.add('daily-flow-error');field.setAttribute('aria-describedby',[...ids].join(' '));first ||= field;
   }
-  if(first){openDailyAnswer(first);first.focus();first.scrollIntoView({block:'center',behavior:'auto'})}
+  if(first){openDailyAnswer(first);first.focus();first.scrollIntoView({block:'center',behavior:waterfall?'smooth':'auto'})}
 }
 function bindExtendedFlow(){
   bindDailyCalendar();
@@ -721,6 +810,9 @@ function bindReview(){
     if(finance)finance.financeController=mountDailyFinance(finance,financeUiOptions(finance,{date:period,readonly:editor.dataset.dailyLocked==='true',snapshot:state.current.data.financeSnapshot,draft:state.current.data.financeDraft||{},isCurrent:()=>$('#daily-editor')===editor&&state.current?.type==='daily'&&state.current.period===period&&(!recordId||state.current.id===recordId),onDraftChange:draft=>{if($('#daily-editor')===editor&&state.current?.type==='daily'&&state.current.period===period){state.current.data.financeDraft=draft;state.dirty=true;clearDailyIssues()}}}));
   }else bindExtendedFlow();
   bindReviewWheel();
+  const mq=globalThis.matchMedia?.('(max-width: 760px)'),watchedEditor=$('#daily-editor');
+  const syncWaterfall=()=>{if(!watchedEditor?.isConnected||$('#daily-editor')!==watchedEditor){mq?.removeEventListener?.('change',syncWaterfall);return}if(state.current?.type==='daily')showDailyPrompt(state.dailyPrompt);else if(state.current)showExtendedPrompt(state.extendedPrompt)};
+  mq?.addEventListener?.('change',syncWaterfall);
 }
 function renderReviewFromCurrent(){const keep=clone(state.current);renderReview(keep.type,keep.period,false,keep,{dailySection:state.dailySection,dailyPrompt:state.dailyPrompt,extendedPrompt:state.extendedPrompt,dirty:true})}
 function collectCurrent(){if(!state.current)return;const d=state.current.data||(state.current.data={});d.answers=d.answers||{};$$('[data-answer]').forEach(el=>{const k=el.dataset.answer,i=Number(el.dataset.index);d.answers[k]=d.answers[k]||[];d.answers[k][i]=el.value});$$('[data-simple]').forEach(el=>d[el.dataset.simple]=el.value);$$('[data-metric-action]').forEach(el=>{const i=Number(el.dataset.metricAction);d.metrics[i].action=el.value});$$('[data-metric-status]').forEach(el=>{const i=Number(el.dataset.metricStatus);d.metrics[i].status=el.value});if($('#record-title'))state.current.title=$('#record-title').value;if(state.current.status==='draft'){const snapshot=currentTemplateSnapshot(state.current.type);if(state.current.type==='daily')snapshot.review.financeEnabled=templatesForRecord(state.current).review.financeEnabled===true;d.templateSnapshot=snapshot}}

@@ -262,7 +262,7 @@
   gap:2px;
 }
 .date-upcoming-stamp span{font-size:.64rem;font-weight:650}
-.date-upcoming-stamp b{font:750 1rem/1 Georgia,"Noto Serif SC",serif;font-variant-numeric:tabular-nums}
+.date-upcoming-stamp b{font:800 1.04rem/1 var(--font-serif);font-variant-numeric:tabular-nums}
 
 .date-marks-upcoming-copy{
   min-width:0;
@@ -298,7 +298,7 @@
   white-space:nowrap;
 }
 .date-marks-upcoming-days strong{
-  font:750 .94rem/1 Georgia,"Noto Serif SC",serif;
+  font:800 .98rem/1 var(--font-serif);
   color:inherit;
   margin-inline:2px;
 }
@@ -708,7 +708,8 @@
   color:var(--c-ink);
 }
 .date-mark-metric-pill strong {
-  font:700 1.02rem/1.15 Georgia,"Noto Serif SC",serif;
+  font:800 1.06rem/1.15 var(--font-serif);
+  font-variant-numeric:tabular-nums;
 }
 .date-mark-metric-pill small {
   margin-inline-start:2px;

@@ -189,7 +189,7 @@
 .workspace-motion-copy p{margin:5px 0 0;color:var(--workspace-muted);font-size:.66rem;line-height:1.8;overflow-wrap:anywhere}
 .workspace-range-control{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
 .workspace-range-control input[type="range"]{width:184px;height:6px;border-radius:999px;accent-color:var(--workspace-tone,#0284c7);cursor:pointer}
-.workspace-range-value{display:inline-flex;align-items:center;justify-content:center;min-width:54px;padding:4px 10px;border:1px solid rgba(255,255,255,.82);border-radius:999px;background:rgba(255,255,255,.78);box-shadow:var(--glass-shadow-sm);color:var(--workspace-ink);font:700 .74rem/1.3 "JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.workspace-range-value{display:inline-flex;align-items:center;justify-content:center;min-width:54px;padding:4px 10px;border:1px solid rgba(255,255,255,.82);border-radius:999px;background:rgba(255,255,255,.78);box-shadow:var(--glass-shadow-sm);color:var(--workspace-ink);font:800 .78rem/1.3 var(--font-serif);font-variant-numeric:tabular-nums}
 .workspace-range-reset{padding:2px 4px;border:0;background:transparent;color:var(--workspace-tone,#0284c7);font-size:.7rem;font-weight:650;cursor:pointer}
 .workspace-range-reset[hidden]{display:none}
 .workspace-motion-form .btn{min-height:40px;padding:8px 15px;white-space:normal;font-size:.7rem;box-shadow:none}
