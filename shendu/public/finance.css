@@ -425,80 +425,90 @@ body.reduce-motion .finance-page *,body.reduce-motion .finance-dialog *,body.red
 :is(.finance-day-card-amount>strong,.finance-detail-metric>strong,.finance-day-detail-list .finance-entry-amount) .fin-int{font-weight:800;letter-spacing:-.022em}
 :is(.finance-day-card-amount>strong,.finance-detail-metric>strong,.finance-day-detail-list .finance-entry-amount) .fin-dec{font-size:.70em;font-weight:750;letter-spacing:-.01em;opacity:.76}
 
-/* Porcelain-Crystal Day Calendar Slip — Zero Nested Inner Box, Pure Spatial Calm */
-.finance-day-card{--card-halo:rgba(46,158,132,.10);position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:14px;width:100%;min-width:0;min-height:172px;padding:19px 21px 16px;border:1px solid rgba(255,255,255,.94);border-top-color:#ffffff;border-left-color:#ffffff;border-right-color:rgba(148,163,184,.18);border-bottom-color:rgba(148,163,184,.25);border-radius:22px;background:var(--glass-noise),radial-gradient(95% 85% at 100% 0%,var(--card-halo) 0%,transparent 64%),radial-gradient(110% 90% at 0% 0%,rgba(255,255,255,.96) 0%,transparent 58%),linear-gradient(155deg,rgba(255,255,255,.88) 0%,rgba(250,252,255,.72) 100%);backdrop-filter:blur(32px) saturate(180%);-webkit-backdrop-filter:blur(32px) saturate(180%);color:#1c3952;font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","HarmonyOS Sans SC","Noto Sans SC",sans-serif;text-align:left;cursor:pointer;box-shadow:inset 0 1.5px 0 #ffffff,0 1px 2px rgba(15,23,42,.03),0 14px 32px -18px rgba(20,44,68,.11);transition:transform .28s cubic-bezier(.22,1.14,.36,1),border-color .22s ease,box-shadow .28s ease,background .24s ease;overflow:hidden}
-.finance-day-card[data-badge-tone="1"]{--card-halo:rgba(218,138,68,.11)}
-.finance-day-card[data-badge-tone="2"]{--card-halo:rgba(72,138,214,.10)}
-.finance-day-card[data-badge-tone="3"]{--card-halo:rgba(210,104,98,.10)}
-.finance-day-card[data-badge-tone="4"]{--card-halo:rgba(140,106,206,.10)}
-.finance-day-card::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(130deg,rgba(255,255,255,.52) 0%,rgba(255,255,255,0) 40%);pointer-events:none}
+/* Refractive Crystal Day Card — Left Date/Categories, Right Hero Amount, 3D Gradient Progress Groove */
+.finance-day-card{--card-halo:rgba(46,158,132,.11);position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:14px;width:100%;min-width:0;min-height:178px;padding:19px 20px 15px;border:1px solid rgba(255,255,255,.94);border-top-color:#ffffff;border-left-color:#ffffff;border-right-color:rgba(148,163,184,.20);border-bottom-color:rgba(148,163,184,.28);border-radius:24px;background:var(--glass-noise),radial-gradient(95% 85% at 100% 0%,var(--card-halo) 0%,transparent 64%),radial-gradient(110% 90% at 0% 0%,rgba(255,255,255,.96) 0%,transparent 58%),linear-gradient(152deg,rgba(255,255,255,.88) 0%,rgba(246,250,255,.70) 100%);backdrop-filter:blur(32px) saturate(185%);-webkit-backdrop-filter:blur(32px) saturate(185%);color:#1c3952;font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","HarmonyOS Sans SC","Noto Sans SC",sans-serif;text-align:left;cursor:pointer;box-shadow:inset 0 1.5px 0 #ffffff,inset 0 -1px 0 rgba(255,255,255,.55),0 1px 2px rgba(15,23,42,.03),0 16px 34px -18px rgba(20,44,68,.12);transition:transform .28s cubic-bezier(.22,1.14,.36,1),border-color .22s ease,box-shadow .28s ease,background .24s ease;overflow:hidden}
+.finance-day-card[data-badge-tone="1"]{--card-halo:rgba(218,138,68,.12)}
+.finance-day-card[data-badge-tone="2"]{--card-halo:rgba(72,138,214,.11)}
+.finance-day-card[data-badge-tone="3"]{--card-halo:rgba(210,104,98,.11)}
+.finance-day-card[data-badge-tone="4"]{--card-halo:rgba(140,106,206,.11)}
+.finance-day-card::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(130deg,rgba(255,255,255,.54) 0%,rgba(255,255,255,0) 42%);pointer-events:none}
 .finance-day-card::after{content:none!important;display:none!important}
-.finance-day-card:hover{transform:translateY(-3px);border-color:#ffffff;box-shadow:inset 0 1.5px 0 #fff,0 1px 3px rgba(15,23,42,.04),0 22px 42px -18px rgba(20,44,68,.16)}
+.finance-day-card:hover{transform:translateY(-3px);border-color:#ffffff;box-shadow:inset 0 1.5px 0 #fff,0 2px 4px rgba(15,23,42,.04),0 22px 44px -18px rgba(20,44,68,.17)}
 .finance-day-card:focus-visible{outline:2px solid #2b5878;outline-offset:3px}
-.finance-day-card.is-selected{border-color:#ffffff;background:var(--glass-noise),radial-gradient(110% 90% at 100% 0%,rgba(38,116,136,.13) 0%,transparent 62%),linear-gradient(155deg,rgba(255,255,255,.97) 0%,rgba(244,249,254,.88) 100%);box-shadow:inset 0 2px 0 #ffffff,0 0 0 1.5px rgba(34,94,122,.24),0 22px 44px -18px rgba(20,48,74,.18)}
+.finance-day-card.is-selected{border-color:#ffffff;background:var(--glass-noise),radial-gradient(110% 90% at 100% 0%,rgba(56,142,216,.14) 0%,transparent 64%),linear-gradient(152deg,rgba(255,255,255,.97) 0%,rgba(241,247,254,.86) 100%);box-shadow:inset 0 2px 0 #ffffff,0 0 0 1.5px rgba(42,108,162,.24),0 22px 46px -18px rgba(20,48,74,.19)}
 
 .finance-day-card-head{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0}
 .finance-day-card-date{display:inline-flex;align-items:center;gap:10px;min-width:0}
-.finance-day-card-title{margin:0;font:800 2.02rem/.92 var(--font-serif);letter-spacing:-.03em;color:#1b3a54;font-variant-numeric:tabular-nums;white-space:nowrap;transition:transform .24s cubic-bezier(.22,1.14,.36,1),color .18s ease}
+.finance-day-card-title{margin:0;font:800 2.12rem/.92 var(--font-serif);letter-spacing:-.03em;color:#1b3a54;font-variant-numeric:tabular-nums;white-space:nowrap;transition:transform .24s cubic-bezier(.22,1.14,.36,1),color .18s ease}
 .finance-day-card.is-income .finance-day-card-title,.finance-day-card.is-refund .finance-day-card-title{color:#134f43}
 .finance-day-card.is-selected .finance-day-card-title{color:#134a69}
 .finance-day-card:hover .finance-day-card-title{transform:translateY(-1px)}
-.finance-day-card-date-meta{display:flex;flex-direction:column;justify-content:center;gap:2px;padding-left:10px;border-left:1px solid rgba(120,144,168,.24);min-width:0}
-.finance-day-card-date-meta>span{font:750 .71rem/1.12 var(--font-serif);color:#3c5e79;letter-spacing:.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
-.finance-day-card-date-meta>small{font-size:.63rem;font-weight:500;color:#7b90a3;line-height:1.12;white-space:nowrap}
+.finance-day-card-date-meta{display:flex;flex-direction:column;justify-content:center;gap:2px;padding-left:10px;border-left:1.5px solid rgba(120,144,168,.25);min-width:0}
+.finance-day-card-date-meta>span{font:750 .72rem/1.12 var(--font-serif);color:#3c5e79;letter-spacing:.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.finance-day-card-date-meta>small{font-size:.64rem;font-weight:550;color:#788ea2;line-height:1.12;white-space:nowrap}
 .finance-day-card-date-meta em{font-style:normal;font-weight:700;color:#127564}
 
-/* Delicate Watercolor Jewel Count Micro-Capsule */
-.finance-day-card-count{--pill-bg:rgba(225,247,240,.76);--pill-border:rgba(38,150,124,.22);--pill-ink:#146b57;--pill-arrow:#229479;flex-shrink:0;margin-left:auto;display:inline-flex;align-items:center;gap:3.5px;padding:3px 9.5px;border:1px solid var(--pill-border);border-top-color:rgba(255,255,255,.92);border-radius:99px;background:var(--pill-bg);box-shadow:inset 0 1px 0 rgba(255,255,255,.88);font:800 .69rem/1.2 var(--font-serif);color:var(--pill-ink);font-variant-numeric:tabular-nums;white-space:nowrap;transition:all .2s ease}
-.finance-day-card[data-badge-tone="1"] .finance-day-card-count{--pill-bg:rgba(254,242,226,.80);--pill-border:rgba(206,128,58,.24);--pill-ink:#96501a;--pill-arrow:#c46e29}
-.finance-day-card[data-badge-tone="2"] .finance-day-card-count{--pill-bg:rgba(229,242,255,.80);--pill-border:rgba(62,128,206,.22);--pill-ink:#20538e;--pill-arrow:#3b77bd}
-.finance-day-card[data-badge-tone="3"] .finance-day-card-count{--pill-bg:rgba(254,236,236,.80);--pill-border:rgba(202,94,92,.22);--pill-ink:#963b3e;--pill-arrow:#c2575a}
-.finance-day-card[data-badge-tone="4"] .finance-day-card-count{--pill-bg:rgba(241,235,255,.80);--pill-border:rgba(130,94,198,.22);--pill-ink:#5a3b94;--pill-arrow:#7d58bf}
-.finance-day-card-count::after{content:"↗";font-family:var(--font-sans);font-weight:650;font-size:.64rem;color:var(--pill-arrow);transition:transform .22s ease,color .18s ease}
+/* Tactile Jewel Count Capsule */
+.finance-day-card-count{--pill-bg:linear-gradient(135deg,rgba(224,247,240,.92) 0%,rgba(202,240,228,.78) 100%);--pill-border:rgba(38,150,124,.26);--pill-ink:#136955;--pill-arrow:#209479;flex-shrink:0;margin-left:auto;display:inline-flex;align-items:center;gap:3.5px;padding:3.5px 10px;border:1px solid var(--pill-border);border-top-color:rgba(255,255,255,.94);border-radius:99px;background:var(--pill-bg);box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 3px 8px -4px rgba(17,104,84,.14);font:800 .71rem/1.2 var(--font-serif);color:var(--pill-ink);font-variant-numeric:tabular-nums;white-space:nowrap;transition:all .2s ease}
+.finance-day-card[data-badge-tone="1"] .finance-day-card-count{--pill-bg:linear-gradient(135deg,rgba(255,243,227,.94) 0%,rgba(252,227,196,.80) 100%);--pill-border:rgba(206,128,58,.28);--pill-ink:#96501a;--pill-arrow:#c46e29}
+.finance-day-card[data-badge-tone="2"] .finance-day-card-count{--pill-bg:linear-gradient(135deg,rgba(229,242,255,.94) 0%,rgba(205,228,252,.80) 100%);--pill-border:rgba(62,128,206,.26);--pill-ink:#20538e;--pill-arrow:#3b77bd}
+.finance-day-card[data-badge-tone="3"] .finance-day-card-count{--pill-bg:linear-gradient(135deg,rgba(255,237,237,.94) 0%,rgba(252,216,215,.80) 100%);--pill-border:rgba(202,94,92,.26);--pill-ink:#963b3e;--pill-arrow:#c2575a}
+.finance-day-card[data-badge-tone="4"] .finance-day-card-count{--pill-bg:linear-gradient(135deg,rgba(242,236,255,.94) 0%,rgba(226,214,252,.80) 100%);--pill-border:rgba(130,94,198,.26);--pill-ink:#5a3b94;--pill-arrow:#7d58bf}
+.finance-day-card-count::after{content:"↗";font-family:var(--font-sans);font-weight:700;font-size:.66rem;color:var(--pill-arrow);transition:transform .22s ease,color .18s ease}
 .finance-day-card:hover .finance-day-card-count{filter:saturate(1.1);transform:translateY(-.5px)}
 .finance-day-card:hover .finance-day-card-count::after{transform:translate(1.5px,-1.5px);color:var(--pill-ink)}
-.finance-day-card.is-selected .finance-day-card-count{border-color:rgba(255,255,255,.36);background:linear-gradient(135deg,#195c61 0%,#22537d 100%);box-shadow:0 4px 10px -3px rgba(25,84,108,.32);color:#ffffff}
+.finance-day-card.is-selected .finance-day-card-count{border-color:rgba(255,255,255,.40);background:linear-gradient(135deg,#195c61 0%,#22537d 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 5px 12px -3px rgba(25,84,108,.34);color:#ffffff}
 .finance-day-card.is-selected .finance-day-card-count::after{color:#d8f0fc;transform:translate(1px,-1px)}
 
-/* Calm Focused Hero Figure Block */
-.finance-day-card-mid{position:relative;z-index:1;display:flex;flex-direction:column;gap:3px;width:100%;min-width:0;padding:2px 0 1px}
-.finance-day-card-amount-label{font-size:.65rem;font-weight:550;color:#8c7460;letter-spacing:.05em;white-space:nowrap}
-.finance-day-card.is-income .finance-day-card-amount-label,.finance-day-card.is-refund .finance-day-card-amount-label{color:#497568}
-.finance-day-card.is-neutral .finance-day-card-amount-label{color:#6e8396}
-.finance-day-card-amount{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px;min-width:0}
-.finance-day-card-amount>strong{padding-block:0;font:800 clamp(1.78rem,2.1vw,2.04rem)/1.05 var(--font-serif);font-variant-numeric:tabular-nums;color:#35596e;white-space:nowrap}
-.finance-day-card.is-expense .finance-day-card-amount>strong{color:#8f4c1e}
-.finance-day-card.is-income .finance-day-card-amount>strong,.finance-day-card.is-refund .finance-day-card-amount>strong{color:#126954}
-.finance-day-card-sub{padding:1.5px 7px;border-radius:99px;background:rgba(18,105,84,.08);font:700 .64rem/1.35 var(--font-serif);color:#126954;font-variant-numeric:tabular-nums;white-space:nowrap}
-
-/* Hairline Editorial Foot — Categories Left, Share Right, Micro-Filament Below */
-.finance-day-card-foot{position:relative;z-index:1;display:flex;flex-direction:column;gap:7px;width:100%;margin-top:auto;padding:11px 0 0;border:0;border-top:1px solid rgba(148,163,184,.16);border-radius:0;background:transparent;box-shadow:none}
-.finance-day-card-meta-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0}
-.finance-day-card-cats{display:inline-flex;align-items:center;flex-wrap:nowrap;gap:8px;min-width:0;overflow:hidden;font-size:.68rem;color:#4a6175;line-height:1.2}
+/* Middle Row: Frosted Category Wafers on Left <---> Right-Aligned Sculpted Hero Amount */
+.finance-day-card-mid{position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;width:100%;min-width:0;padding:3px 0 1px}
+.finance-day-card-cats{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0;font-size:.69rem;color:#3d576e;line-height:1.2}
 .finance-day-card-cats.is-empty{display:none}
-.finance-day-card-cats>span{display:inline-flex;align-items:center;gap:4px;min-width:0;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.finance-day-card-cats>span{display:inline-flex;align-items:center;gap:4.5px;padding:3px 8.5px;border-radius:99px;border:1px solid rgba(255,255,255,.92);border-bottom-color:rgba(148,163,184,.20);background:rgba(255,255,255,.72);box-shadow:inset 0 1px 0 #fff,0 2px 5px -3px rgba(15,23,42,.08);font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .finance-day-card-cats>span>i{width:5.5px;height:5.5px;border-radius:50%;flex-shrink:0}
-.finance-day-card-share{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:baseline;gap:5px;line-height:1.15;font-variant-numeric:tabular-nums}
-.finance-day-card-share>span{font-size:.63rem;font-weight:500;color:#8596a6;white-space:nowrap}
-.finance-day-card-share>em{font:800 .78rem/1.1 var(--font-serif);font-style:normal;color:#8f4c1e;white-space:nowrap}
-.finance-day-card.is-income .finance-day-card-share>em,.finance-day-card.is-refund .finance-day-card-share>em{color:#126954}
-.finance-day-card.is-neutral .finance-day-card-share>em{color:#5c7487}
 
-.finance-day-card-bar{position:static;display:block;width:100%;height:2.5px;border-radius:99px;background:rgba(148,163,184,.14);overflow:hidden;pointer-events:none}
-.finance-day-card-bar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#df944d 0%,#a8551e 100%);transition:width .28s cubic-bezier(.16,1,.3,1)}
-.finance-day-card.is-income .finance-day-card-bar>i,.finance-day-card.is-refund .finance-day-card-bar>i{background:linear-gradient(90deg,#34b599 0%,#126954 100%)}
+.finance-day-card-figure{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:0;text-align:right}
+.finance-day-card-amount-label{font-size:.65rem;font-weight:600;color:#8c6e55;letter-spacing:.04em;white-space:nowrap}
+.finance-day-card.is-income .finance-day-card-amount-label,.finance-day-card.is-refund .finance-day-card-amount-label{color:#3d7062}
+.finance-day-card.is-neutral .finance-day-card-amount-label{color:#6e8396}
+.finance-day-card-amount{display:inline-flex;align-items:baseline;justify-content:flex-end;flex-wrap:wrap;gap:5px 8px;min-width:0}
+.finance-day-card-amount>strong{padding-block:0;font:800 clamp(1.78rem,2.1vw,2.04rem)/1.02 var(--font-serif);font-variant-numeric:tabular-nums;color:#35596e;white-space:nowrap}
+.finance-day-card.is-expense .finance-day-card-amount>strong{color:#944e1d}
+.finance-day-card.is-income .finance-day-card-amount>strong,.finance-day-card.is-refund .finance-day-card-amount>strong{color:#116954}
+.finance-day-card-sub{padding:1.5px 7px;border-radius:99px;background:rgba(18,105,84,.10);font:700 .64rem/1.35 var(--font-serif);color:#126954;font-variant-numeric:tabular-nums;white-space:nowrap}
 
-/* Single-Surface Porcelain Statement Sheet — Zero Nested Colored Boxes */
+/* 3D Recessed Frosted Glass Groove + Luminous Multi-Stop Liquid Gradient Bar */
+.finance-day-card-foot{position:relative;z-index:1;display:flex;flex-direction:column;gap:7px;width:100%;margin-top:auto;padding:9px 12px 10px;border:1px solid rgba(255,255,255,.88);border-top-color:rgba(148,163,184,.20);border-radius:14px;background:linear-gradient(180deg,rgba(225,234,244,.44) 0%,rgba(242,247,253,.68) 100%);box-shadow:inset 0 1.5px 3px rgba(15,28,48,.06),0 1px 0 #ffffff}
+.finance-day-card.is-income .finance-day-card-foot,.finance-day-card.is-refund .finance-day-card-foot{border-top-color:rgba(46,158,132,.18);background:linear-gradient(180deg,rgba(220,244,235,.44) 0%,rgba(240,251,247,.68) 100%)}
+.finance-day-card-share{display:flex;align-items:baseline;justify-content:space-between;gap:8px;width:100%;line-height:1.15;font-variant-numeric:tabular-nums}
+.finance-day-card-share>span{font-size:.65rem;font-weight:550;color:#64788c;white-space:nowrap}
+.finance-day-card-share>em{font:800 .82rem/1.1 var(--font-serif);font-style:normal;color:#264663;white-space:nowrap}
+.finance-day-card.is-expense .finance-day-card-share>em{color:#8f4c1e}
+.finance-day-card.is-income .finance-day-card-share>em,.finance-day-card.is-refund .finance-day-card-share>em{color:#116954}
+
+.finance-day-card-bar{position:relative;display:block;width:100%;height:6px;border-radius:99px;background:rgba(148,163,184,.22);box-shadow:inset 0 1.5px 2.5px rgba(15,23,42,.12),0 1px 0 rgba(255,255,255,.92);overflow:hidden;pointer-events:none}
+.finance-day-card.is-income .finance-day-card-bar,.finance-day-card.is-refund .finance-day-card-bar{background:rgba(16,185,129,.18)}
+.finance-day-card-bar>i{position:relative;display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#38bdf8 0%,#5b7cfa 52%,#8b5cf6 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.58),0 1px 6px rgba(91,124,250,.34);transition:width .28s cubic-bezier(.16,1,.3,1)}
+.finance-day-card.is-income .finance-day-card-bar>i,.finance-day-card.is-refund .finance-day-card-bar>i{background:linear-gradient(90deg,#34d399 0%,#10b981 54%,#0d9488 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.58),0 1px 6px rgba(16,185,129,.32)}
+
+/* Tactile Multi-Layered Glass Statement Folio (Expanded Detail Panel) */
 @keyframes financeDetailReveal{from{opacity:0;transform:translate3d(8px,4px,0) scale(.99)}to{opacity:1;transform:none}}
-.finance-day-detail{position:sticky;top:82px;padding:24px 26px 22px;border:1px solid rgba(255,255,255,.95);border-top-color:#ffffff;border-left-color:#ffffff;border-right-color:rgba(148,163,184,.20);border-bottom-color:rgba(148,163,184,.28);border-radius:26px;background:var(--glass-noise),radial-gradient(115% 85% at 0% 0%,rgba(255,255,255,.97) 0%,transparent 60%),linear-gradient(155deg,rgba(255,255,255,.90) 0%,rgba(247,250,254,.76) 100%);backdrop-filter:blur(36px) saturate(185%);-webkit-backdrop-filter:blur(36px) saturate(185%);box-shadow:inset 0 1.5px 0 #ffffff,0 1px 3px rgba(15,23,42,.03),0 24px 52px -22px rgba(20,46,72,.14);font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","HarmonyOS Sans SC","Noto Sans SC",sans-serif;min-width:0;animation:financeDetailReveal .26s cubic-bezier(.16,1,.3,1)}
-.finance-day-detail-top{display:flex;flex-direction:column;gap:14px;padding:0 0 16px;margin-bottom:8px;border:0;border-bottom:1px solid rgba(148,163,184,.18);border-radius:0;background:transparent;box-shadow:none}
+.finance-day-detail{position:sticky;top:82px;padding:20px;border:1px solid rgba(255,255,255,.95);border-top-color:#ffffff;border-left-color:#ffffff;border-right-color:rgba(148,163,184,.22);border-bottom-color:rgba(148,163,184,.30);border-radius:26px;background:var(--glass-noise),radial-gradient(120% 85% at 100% 0%,rgba(186,218,248,.22) 0%,transparent 58%),radial-gradient(115% 85% at 0% 0%,rgba(255,255,255,.96) 0%,transparent 60%),linear-gradient(155deg,rgba(255,255,255,.86) 0%,rgba(241,246,252,.72) 100%);backdrop-filter:blur(36px) saturate(185%);-webkit-backdrop-filter:blur(36px) saturate(185%);box-shadow:inset 0 1.5px 0 #ffffff,0 2px 4px rgba(15,23,42,.03),0 26px 54px -22px rgba(20,46,72,.16);font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","HarmonyOS Sans SC","Noto Sans SC",sans-serif;min-width:0;animation:financeDetailReveal .26s cubic-bezier(.16,1,.3,1)}
+.finance-day-detail-top{position:relative;display:flex;flex-direction:column;gap:14px;padding:17px 20px;margin-bottom:14px;border:1px solid rgba(255,255,255,.94);border-top-color:#ffffff;border-bottom-color:rgba(148,163,184,.20);border-radius:20px;background:linear-gradient(135deg,rgba(255,255,255,.92) 0%,rgba(238,245,252,.76) 100%);box-shadow:inset 0 1.5px 0 #ffffff,0 10px 24px -16px rgba(20,48,76,.12)}
+/* Single-metric day: sleek 2-column horizontal header slab (Date Left <---> Total + Close Right) */
+.finance-day-detail[data-metric-count="1"] .finance-day-detail-top{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"title strip close";align-items:center;gap:10px 18px}
+.finance-day-detail[data-metric-count="1"] .finance-day-detail-head{display:contents}
+.finance-day-detail[data-metric-count="1"] .finance-day-detail-title{grid-area:title}
+.finance-day-detail[data-metric-count="1"] .finance-day-detail-strip{grid-area:strip;padding:0;border:0;background:transparent;box-shadow:none}
+.finance-day-detail[data-metric-count="1"] .finance-detail-metric{flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+.finance-day-detail[data-metric-count="1"] .finance-day-close{grid-area:close;align-self:start}
 .finance-day-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
-.finance-day-detail-title{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
-.finance-detail-kicker{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:.69rem;font-weight:600;color:#52748e;letter-spacing:.04em;font-variant-numeric:tabular-nums}
-.finance-detail-kicker::before{content:"";width:5.5px;height:5.5px;border-radius:50%;background:linear-gradient(135deg,#2a8a7e,#3875b0);box-shadow:0 0 0 2.5px rgba(56,125,176,.14)}
-.finance-day-detail-head h3{margin:0;color:#193852;font:800 1.46rem/1.2 var(--font-serif);letter-spacing:.01em;font-variant-numeric:tabular-nums}
-.finance-day-close{flex-shrink:0;min-height:29px;padding:4px 13px;border:1px solid rgba(148,163,184,.26);border-top-color:#ffffff;border-radius:99px;background:rgba(255,255,255,.82);box-shadow:inset 0 1px 0 #fff,0 2px 6px -2px rgba(15,23,42,.06);color:#3c5d78;font-size:.71rem;font-weight:600;cursor:pointer;transition:all .18s ease}
-.finance-day-close:hover{background:#1c4d66;border-color:#1c4d66;color:#ffffff;transform:translateY(-1px)}
+.finance-day-detail-title{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
+.finance-detail-kicker{display:inline-flex;align-items:center;gap:6px;margin:0;padding:2.5px 9px;border-radius:99px;border:1px solid rgba(186,210,232,.56);background:rgba(255,255,255,.78);font-size:.67rem;font-weight:650;color:#3d6684;letter-spacing:.03em;font-variant-numeric:tabular-nums}
+.finance-detail-kicker::before{content:"";width:5.5px;height:5.5px;border-radius:50%;background:linear-gradient(135deg,#2a8a7e,#3875b0);box-shadow:0 0 0 2px rgba(56,125,176,.16)}
+.finance-day-detail-head h3{margin:0;color:#183650;font:800 1.48rem/1.18 var(--font-serif);letter-spacing:.01em;font-variant-numeric:tabular-nums}
+.finance-day-close{flex-shrink:0;min-height:30px;padding:4px 13px;border:1px solid rgba(148,163,184,.28);border-top-color:#ffffff;border-radius:99px;background:linear-gradient(180deg,#ffffff 0%,#eef4fa 100%);box-shadow:inset 0 1px 0 #fff,0 3px 7px -3px rgba(15,23,42,.10);color:#355670;font-size:.71rem;font-weight:650;cursor:pointer;transition:all .18s ease}
+.finance-day-close:hover{background:linear-gradient(135deg,#1b5968,#255580);border-color:rgba(255,255,255,.4);color:#ffffff;transform:translateY(-1px)}
 .finance-day-close:active{transform:scale(.96)}
 
 /* ==========================================================================
@@ -676,50 +686,61 @@ body.reduce-motion .finance-page *,body.reduce-motion .finance-dialog *,body.red
 .finance-spread-state.is-error{color:#a14839}
 .finance-spread-more{display:block;margin:18px auto 4px}
 
-/* Editorial Summary Strip & Zero-Clutter Monogram Ledger Rows */
-.finance-day-detail-strip{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:12px 24px;padding:12px 16px;margin:0;border:1px solid rgba(255,255,255,.88);border-radius:14px;background:linear-gradient(90deg,rgba(248,250,253,.62) 0%,rgba(255,255,255,.82) 100%);box-shadow:inset 0 1px 0 #ffffff}
-.finance-detail-metric{flex:1 1 140px;display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
-.finance-detail-metric+.finance-detail-metric{padding-left:20px;border-left:1px solid rgba(148,163,184,.22)}
-.finance-detail-metric>span{font-size:.72rem;font-weight:600;color:#6c7e90;letter-spacing:.03em;white-space:nowrap}
-.finance-detail-metric>strong{font:800 1.66rem/1.05 var(--font-serif);font-variant-numeric:tabular-nums;color:#8f4c1e;white-space:nowrap}
+/* Tactile 4-Zone Crystal Transaction Wafers — Balanced Horizontal Composition */
+.finance-day-detail-strip{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:12px 24px;padding:11px 15px;margin:0;border:1px solid rgba(255,255,255,.88);border-top-color:rgba(148,163,184,.18);border-radius:14px;background:linear-gradient(180deg,rgba(228,236,246,.42) 0%,rgba(246,250,254,.72) 100%);box-shadow:inset 0 1.5px 3px rgba(15,28,48,.05),0 1px 0 #ffffff}
+.finance-detail-metric{flex:1 1 130px;display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.finance-detail-metric+.finance-detail-metric{padding-left:18px;border-left:1px solid rgba(148,163,184,.22)}
+.finance-detail-metric>span{font-size:.69rem;font-weight:600;color:#6c7e90;letter-spacing:.03em;white-space:nowrap}
+.finance-detail-metric>strong{font:800 1.72rem/1.02 var(--font-serif);font-variant-numeric:tabular-nums;color:#944e1d;white-space:nowrap}
 .finance-detail-metric+.finance-detail-metric>strong{font-size:1.36rem}
-.finance-detail-metric.is-expense>strong{color:#8f4c1e}
-.finance-detail-metric.is-income>strong{color:#126954}
+.finance-detail-metric.is-expense>strong{color:#944e1d}
+.finance-detail-metric.is-income>strong{color:#116954}
 .finance-detail-metric.is-refund>strong{color:#156a80}
 
-.finance-day-detail-list{position:relative;display:flex;flex-direction:column;gap:0;padding:0}
+.finance-day-detail-list{position:relative;display:flex;flex-direction:column;gap:10px;padding:0}
 .finance-day-detail-list::before{content:none!important;display:none!important}
-.finance-day-detail-list .finance-entry{position:relative;display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:3px 14px;align-items:center;padding:15px 10px;margin:0 -10px;border:0;border-radius:16px;background:transparent;box-shadow:none;transition:background-color .18s ease,transform .2s ease}
-.finance-day-detail-list .finance-entry:not(:last-child)::after{content:"";position:absolute;left:62px;right:10px;bottom:0;height:1px;background:linear-gradient(90deg,rgba(148,163,184,.20) 0%,rgba(148,163,184,.08) 100%)}
-.finance-day-detail-list .finance-entry:hover{background:rgba(255,255,255,.72)}
-.finance-day-detail-list .finance-entry-dot{display:grid!important;place-items:center;position:relative;left:auto;top:auto;grid-column:1;grid-row:1/3;align-self:center;width:38px;height:38px;margin:0;border-radius:12px;border:1px solid color-mix(in srgb,var(--entry-accent,#64748b) 24%,#ffffff);background:linear-gradient(145deg,rgba(255,255,255,.95) 0%,color-mix(in srgb,var(--entry-accent,#64748b) 16%,rgba(248,250,253,.92)) 100%);box-shadow:inset 0 1px 0 #ffffff,0 4px 10px -5px color-mix(in srgb,var(--entry-accent,#64748b) 34%,transparent)}
-.finance-day-detail-list .finance-entry-dot::before{content:attr(data-cat-glyph);font:800 .92rem/1 var(--font-serif);color:color-mix(in srgb,var(--entry-accent,#475569) 86%,#183046)}
+.finance-day-detail-list .finance-entry{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) auto minmax(98px,auto);gap:0 16px;align-items:center;padding:14px 18px 14px 17px;margin:0;border:1px solid rgba(255,255,255,.95);border-top-color:#ffffff;border-bottom-color:rgba(148,163,184,.24);border-radius:18px;background:linear-gradient(155deg,rgba(255,255,255,.95) 0%,rgba(246,249,254,.80) 100%);box-shadow:inset 0 1.5px 0 #ffffff,0 1px 2px rgba(15,23,42,.04),0 10px 24px -16px rgba(15,28,48,.13);overflow:hidden;transition:transform .22s cubic-bezier(.22,1.14,.36,1),background .18s ease,box-shadow .22s ease}
+.finance-day-detail-list .finance-entry::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3.5px;border-radius:0 4px 4px 0;background:linear-gradient(180deg,color-mix(in srgb,var(--entry-accent,#64748b) 88%,#fff) 0%,var(--entry-accent,#64748b) 100%);box-shadow:1px 0 8px color-mix(in srgb,var(--entry-accent,#64748b) 35%,transparent)}
+.finance-day-detail-list .finance-entry:not(:last-child)::after{content:none}
+.finance-day-detail-list .finance-entry:hover{background:#ffffff;transform:translateY(-1.5px);box-shadow:inset 0 1.5px 0 #fff,0 14px 28px -14px rgba(15,28,48,.16),0 2px 6px -2px rgba(15,28,48,.05)}
+
+.finance-day-detail-list .finance-entry-dot{display:grid!important;place-items:center;position:relative;left:auto;top:auto;grid-column:1;grid-row:1;align-self:center;width:44px;height:44px;margin:0;border-radius:14px;border:1px solid color-mix(in srgb,var(--entry-accent,#64748b) 28%,#ffffff);background:radial-gradient(120% 120% at 25% 15%,#ffffff 0%,color-mix(in srgb,var(--entry-accent,#64748b) 20%,rgba(245,248,253,.94)) 100%);box-shadow:inset 0 1.5px 0 #ffffff,inset 0 0 0 2px rgba(255,255,255,.55),0 6px 14px -6px color-mix(in srgb,var(--entry-accent,#64748b) 42%,rgba(15,23,42,.14))}
+.finance-day-detail-list .finance-entry-dot::before{content:attr(data-cat-glyph);font:800 .98rem/1 var(--font-serif);color:color-mix(in srgb,var(--entry-accent,#475569) 88%,#162d42)}
 .finance-day-detail-list .finance-entry-dot::after{content:none!important;display:none!important}
-.finance-day-detail-list .finance-entry-copy{grid-column:2;grid-row:1;align-self:end;min-width:0}
-.finance-day-detail-list .finance-entry-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 9px}
-.finance-day-detail-list .finance-entry-heading h3{margin:0;color:#183247;font:650 .95rem/1.35 ui-sans-serif,-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans SC",sans-serif;overflow-wrap:anywhere}
-.finance-entry-tags{display:inline-flex;align-items:center;flex-wrap:wrap;gap:0}
-.finance-day-detail-list .finance-entry-tag{display:inline-flex!important;align-items:center;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:#788c9e!important;font-size:.71rem!important;line-height:1.35!important;font-weight:550!important}
-.finance-day-detail-list .finance-entry-tag.kind-expense{color:#9a6236!important}
-.finance-day-detail-list .finance-entry-tag.kind-income{color:#1b735d!important}
-.finance-day-detail-list .finance-entry-tag.kind-refund{color:#1f6f85!important}
-.finance-day-detail-list .finance-entry-tag.finance-entry-tag-category{color:color-mix(in srgb,var(--entry-accent,#526a80) 76%,#334e63)!important}
-.finance-day-detail-list .finance-entry-tags>:not(:first-child)::before{content:"·";margin:0 5px;color:#b8c6d4;font-weight:400}
-.finance-day-detail-list .finance-entry-copy>p{margin:3px 0 0;padding:0;border:0;border-radius:0;background:transparent;font-size:.74rem;line-height:1.48;color:#5c7489}
-.finance-day-detail-list .finance-entry-copy>small{display:inline-flex;align-items:center;margin-top:2px;font-size:.68rem;color:#5c7489}
-.finance-day-detail-list .finance-entry-end{grid-column:3;grid-row:1/3;align-self:center;padding-top:0;text-align:right}
-.finance-day-detail-list .finance-entry-amount{font:800 1.24rem/1.12 var(--font-serif);font-variant-numeric:tabular-nums;color:#126954}
-.finance-day-detail-list .finance-entry-amount.kind-expense{color:#8f4c1e}
+
+.finance-day-detail-list .finance-entry-copy{grid-column:2;grid-row:1;align-self:center;display:flex;flex-direction:column;gap:5px;min-width:0}
+.finance-day-detail-list .finance-entry-heading{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px}
+.finance-day-detail-list .finance-entry-heading h3{margin:0;color:#163046;font:700 .98rem/1.3 ui-sans-serif,-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans SC",sans-serif;overflow-wrap:anywhere}
+.finance-entry-tags{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px}
+.finance-day-detail-list .finance-entry-tag{display:inline-flex!important;align-items:center;padding:1.5px 8px!important;border:1px solid rgba(203,216,230,.65)!important;border-top-color:#ffffff!important;border-radius:99px!important;background:rgba(244,248,252,.86)!important;box-shadow:inset 0 1px 0 #fff!important;color:#566f85!important;font-size:.66rem!important;line-height:1.32!important;font-weight:600!important}
+.finance-day-detail-list .finance-entry-tag.finance-entry-tag-category{border-color:color-mix(in srgb,var(--entry-accent,#526a80) 28%,#ffffff)!important;background:color-mix(in srgb,var(--entry-accent,#526a80) 13%,rgba(255,255,255,.92))!important;color:color-mix(in srgb,var(--entry-accent,#526a80) 86%,#1b354b)!important}
+.finance-day-detail-list .finance-entry-tag.kind-expense{border-color:rgba(214,142,84,.24)!important;background:rgba(254,246,238,.88)!important;color:#985420!important}
+.finance-day-detail-list .finance-entry-tag.kind-income{border-color:rgba(42,158,128,.24)!important;background:rgba(235,250,244,.88)!important;color:#116b56!important}
+.finance-day-detail-list .finance-entry-tag.kind-refund{border-color:rgba(42,144,174,.24)!important;background:rgba(235,247,253,.88)!important;color:#15687d!important}
+.finance-day-detail-list .finance-entry-tags>:not(:first-child)::before{content:none}
+
+.finance-entry-meter{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.finance-entry-meter-track{display:block;width:68px;height:4px;border-radius:99px;background:rgba(148,163,184,.18);box-shadow:inset 0 1px 1px rgba(15,23,42,.08);overflow:hidden;flex-shrink:0}
+.finance-entry-meter-track>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,color-mix(in srgb,var(--entry-accent,#5b7cfa) 75%,#38bdf8) 0%,var(--entry-accent,#5b7cfa) 100%)}
+.finance-entry-meter-text{font-size:.66rem;font-weight:550;color:#788da1;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.finance-day-detail-list .finance-entry-copy>p{margin:1px 0 0;padding:0;border:0;border-radius:0;background:transparent;font-size:.74rem;line-height:1.45;color:#5a7388}
+.finance-day-detail-list .finance-entry-copy>small{display:inline-flex;align-items:center;margin-top:1px;font-size:.68rem;color:#5a7388}
+
+.finance-day-detail-list .finance-entry-footer{grid-column:3;grid-row:1;align-self:center;display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;padding:0;margin:0;border:0}
+.finance-day-detail-list .finance-receipt-link{display:inline-flex;align-items:center;gap:4px;min-height:27px!important;padding:3px 11px!important;border:1px solid rgba(114,174,218,.34)!important;border-top-color:#ffffff!important;border-radius:999px;background:linear-gradient(180deg,rgba(244,250,255,.96) 0%,rgba(227,241,252,.88) 100%)!important;box-shadow:inset 0 1px 0 #fff,0 2px 6px -3px rgba(27,92,130,.16)!important;color:#1b5d80!important;font-size:.69rem!important;font-weight:600;font-variant-numeric:tabular-nums;text-decoration:none;white-space:nowrap;transition:all .16s ease}
+.finance-day-detail-list .finance-receipt-link:hover{background:linear-gradient(135deg,#1d6082,#24557a)!important;border-color:#1d6082!important;color:#ffffff!important;text-decoration:none;transform:translateY(-.5px)}
+.finance-day-detail-list .finance-entry-no-receipt{min-height:24px!important;padding:2px 9px!important;border-radius:999px;background:rgba(241,245,250,.72);font-size:.67rem!important;color:#8fa2b4;white-space:nowrap}
+.finance-day-detail-list .finance-entry-actions{display:inline-flex;align-items:center;gap:6px;margin-left:0}
+.finance-day-detail-list .finance-entry-actions:not(:empty)::before{content:none}
+.finance-day-detail-list .finance-entry-actions .finance-entry-refund-btn{min-height:27px!important;padding:3px 11px!important;border:1px solid rgba(206,164,126,.34)!important;border-top-color:#ffffff!important;border-radius:999px;background:linear-gradient(180deg,rgba(255,252,248,.96) 0%,rgba(248,238,227,.88) 100%)!important;box-shadow:inset 0 1px 0 #fff,0 2px 6px -3px rgba(140,83,36,.13)!important;color:#895224!important;font-size:.69rem!important;font-weight:600;text-decoration:none;white-space:nowrap;transition:all .16s ease}
+.finance-day-detail-list .finance-entry-actions .finance-entry-refund-btn:hover{background:linear-gradient(135deg,#98541f,#7c4114)!important;border-color:#8a4a1a!important;color:#ffffff!important;text-decoration:none;transform:translateY(-.5px)}
+
+.finance-day-detail-list .finance-entry-end{grid-column:4;grid-row:1;align-self:center;padding-left:6px;border-left:1px solid rgba(148,163,184,.16);text-align:right}
+.finance-day-detail-list .finance-entry-amount{font:800 1.28rem/1.1 var(--font-serif);font-variant-numeric:tabular-nums;color:#116954}
+.finance-day-detail-list .finance-entry-amount.kind-expense{color:#944e1d}
 .finance-day-detail-list .finance-entry-amount.kind-refund{color:#156a80}
 .finance-day-detail-list .finance-entry-amount.kind-transfer{color:#5c7487}
-.finance-day-detail-list .finance-entry-footer{grid-column:2;grid-row:2;align-self:start;display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:4px 7px;padding-top:1px;margin-top:0;border-top:0}
-.finance-day-detail-list .finance-receipt-link{display:inline-flex;align-items:center;gap:4px;min-height:20px!important;padding:0!important;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;color:#27688a!important;font-size:.70rem!important;font-weight:550;font-variant-numeric:tabular-nums;text-decoration:none;transition:color .16s ease}
-.finance-day-detail-list .finance-receipt-link:hover{color:#134866!important;text-decoration:underline;text-underline-offset:3px}
-.finance-day-detail-list .finance-entry-no-receipt{min-height:20px!important;padding:0!important;font-size:.69rem!important;color:#98aab9}
-.finance-day-detail-list .finance-entry-actions{display:inline-flex;align-items:center;gap:6px;margin-left:0}
-.finance-day-detail-list .finance-entry-actions:not(:empty)::before{content:"·";margin-right:7px;color:#b8c6d4}
-.finance-day-detail-list .finance-entry-actions .finance-entry-refund-btn{min-height:20px!important;padding:0!important;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;color:#8e603a!important;font-size:.70rem!important;font-weight:550;text-decoration:none;transition:color .16s ease}
-.finance-day-detail-list .finance-entry-actions .finance-entry-refund-btn:hover{color:#6b3c16!important;text-decoration:underline;text-underline-offset:3px}
 .finance-pie strong,.finance-pie em,.finance-pie-note strong,.finance-year-col-val,.finance-receipt-amount{font-family:var(--font-serif)!important;font-weight:800!important;font-variant-numeric:tabular-nums}
 
 @media(max-width:1180px){

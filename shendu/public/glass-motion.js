@@ -1,11 +1,17 @@
 // Self-contained optical glass pointer physics, liquid nav FLIP, staggered
-// route entrance choreography, and interactive desktop overview arc scrubbing.
+// route entrance choreography, interactive desktop overview arc scrubbing,
+// and reconstructed Native Mobile iOS App Shell (<= 760px).
 (() => {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
   const isReduced = () =>
     document.body?.classList.contains('reduce-motion') ||
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+
+  const isMobileViewport = () =>
+    window.innerWidth > 0 &&
+    window.innerWidth <= 760 &&
+    window.matchMedia?.('(max-width: 760px)')?.matches === true;
 
   const INTERACTIVE_GLASS_SELECTOR = [
     '.card:not(.folio-card):not(.skeleton)',
@@ -72,7 +78,7 @@
   window.addEventListener('popstate', snapshotActiveNav, { passive: true });
 
   const animateNavFlip = () => {
-    if (!lastNavSnap || isReduced()) return;
+    if (!lastNavSnap || isReduced() || isMobileViewport()) return;
     if (performance.now() - lastNavSnap.at > 1500) {
       lastNavSnap = null;
       return;
@@ -294,7 +300,6 @@
       const track = win.querySelector('.overview-reel-track');
       const durSec = parseFloat(track?.style.getPropertyValue('--reel-duration') || '80') || 80;
       const totalMs = durSec * 1000;
-      // Moving pointer right (+dx) moves cards right, which decreases offset-distance (100% -> 0%), i.e. +time
       const msPerPx = 1000 / 42;
       const deltaMs = dx * msPerPx;
       for (const anim of anims) {
@@ -398,11 +403,379 @@
     }, { passive: false });
   };
 
-  // 5. Observe #app & #modal-root renders to keep enhancements synchronized
+  // 5. Reconstructed Native iOS Mobile App Architecture (<= 760px)
+  // Completely replaces desktop page stacking with a floating bottom 5-tab dock,
+  // top profile/space pill, and segmented view controllers on Finance, Actions,
+  // History, Date-Marks, Workspace, and Review Sheets.
+  const MOBILE_TABS = [
+    {
+      route: 'overview',
+      label: '概览',
+      svg: '<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2.2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2.2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2.2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2.2"/>'
+    },
+    {
+      route: 'finance',
+      label: '收支',
+      svg: '<rect x="3" y="5.5" width="18" height="13.5" rx="3"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1.25" fill="currentColor" stroke="none"/>'
+    },
+    {
+      route: 'actions',
+      label: '验证',
+      badge: true,
+      svg: '<path d="M12 3.2 4.5 6.6v4.9c0 4.8 3.2 8.1 7.5 9.3 4.3-1.2 7.5-4.5 7.5-9.3V6.6L12 3.2Z"/><path d="m8.8 12.1 2.2 2.2 4.3-4.4"/>'
+    },
+    {
+      route: 'history',
+      label: '历史',
+      svg: '<path d="M5.5 4.2h11.2a2.3 2.3 0 0 1 2.3 2.3v13.3l-3.4-2-3.4 2-3.3-2-3.4 2V6.5a2.3 2.3 0 0 1 2.3-2.3Z"/><path d="M8.5 9h7M8.5 12.6h4.8"/>'
+    },
+    {
+      route: 'date-marks',
+      label: '纪念日',
+      svg: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3.2v3.3M16 3.2v3.3M3.5 9.6h17"/><path d="m12 12.3 1.1 2.2 2.4.35-1.75 1.7.42 2.4L12 17.8l-2.17 1.15.42-2.4-1.75-1.7 2.4-.35L12 12.3Z"/>'
+    }
+  ];
+
+  const HISTORY_CHIPS = [
+    ['all', '全部'],
+    ['daily', '每日'],
+    ['weekly', '每周'],
+    ['monthly', '每月'],
+    ['quarterly', '季度'],
+    ['yearly', '年度'],
+    ['decision', '重大决策']
+  ];
+
+  const triggerHeaderNav = route => {
+    const target =
+      document.querySelector(`#site-header .header-nav [data-nav="${route}"]`) ||
+      document.querySelector(`#site-header .account-menu [data-nav="${route}"]`) ||
+      document.querySelector(`#mobile-nav [data-nav="${route}"]`);
+    target?.click();
+  };
+
+  const detectActiveRoute = () => {
+    const navActive = document.querySelector('#site-header .header-nav .header-link.active');
+    if (navActive?.dataset.nav) return navActive.dataset.nav;
+    const menuActive = document.querySelector('#site-header .account-menu .header-menu-item.active');
+    if (menuActive?.dataset.nav) return menuActive.dataset.nav;
+    if (document.querySelector('.workspace-stage')) return 'stage-settings';
+    if (document.querySelector('.workspace-activity')) return 'activity';
+    if (document.querySelector('.workspace-guide')) return 'guide';
+    return '';
+  };
+
+  let tabbarEl = null;
+  const ensureMobileTabbar = () => {
+    if (tabbarEl && tabbarEl.isConnected) return tabbarEl;
+    tabbarEl = document.createElement('nav');
+    tabbarEl.className = 'mobile-ios-tabbar mobile-only-chrome';
+    tabbarEl.setAttribute('aria-label', '底部主导航');
+    tabbarEl.hidden = true;
+    tabbarEl.innerHTML = `<div class="mobile-ios-tabbar-track">${MOBILE_TABS.map(tab => `
+      <button type="button" class="mobile-ios-tab" data-mobile-tab="${tab.route}">
+        <span class="mobile-ios-tab-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${tab.svg}</svg>
+          ${tab.badge ? '<em class="mobile-ios-tab-badge" data-mobile-tab-badge hidden></em>' : ''}
+        </span>
+        <span class="mobile-ios-tab-label">${tab.label}</span>
+      </button>`).join('')}</div>`;
+    tabbarEl.addEventListener('click', e => {
+      const btn = e.target.closest('[data-mobile-tab]');
+      if (!btn) return;
+      triggerHeaderNav(btn.dataset.mobileTab);
+    });
+    document.body.appendChild(tabbarEl);
+    return tabbarEl;
+  };
+
+  const syncMobileAppShell = () => {
+    const mobile = isMobileViewport();
+    const shell = document.querySelector('#app > .app-shell');
+    const header = document.getElementById('site-header');
+    const immersive = Boolean(shell?.classList.contains('daily-immersive') || document.querySelector('.daily-flow'));
+    const hasModal = Boolean(document.querySelector('#modal-root .modal'));
+
+    if (!mobile) {
+      if (tabbarEl) tabbarEl.hidden = true;
+      for (const el of document.querySelectorAll('[data-mobile-fin-view],[data-mobile-actions-view],[data-mobile-marks-view]')) {
+        delete el.dataset.mobileFinView;
+        delete el.dataset.mobileActionsView;
+        delete el.dataset.mobileMarksView;
+      }
+      return;
+    }
+
+    // A. Bottom 5-Tab iOS Dock
+    const bar = ensureMobileTabbar();
+    const showBar = Boolean(shell && header && !immersive && !hasModal);
+    if (bar.hidden !== !showBar) bar.hidden = !showBar;
+    const activeRoute = detectActiveRoute();
+    const pendingText = header?.querySelector('[data-header-action-count] .header-count')?.textContent?.trim() || '';
+    for (const btn of bar.querySelectorAll('[data-mobile-tab]')) {
+      const isCurrent = btn.dataset.mobileTab === activeRoute;
+      if (btn.classList.contains('is-active') !== isCurrent) {
+        btn.classList.toggle('is-active', isCurrent);
+      }
+      if (isCurrent) {
+        if (btn.getAttribute('aria-current') !== 'page') btn.setAttribute('aria-current', 'page');
+      } else if (btn.hasAttribute('aria-current')) {
+        btn.removeAttribute('aria-current');
+      }
+    }
+    const badgeEl = bar.querySelector('[data-mobile-tab-badge]');
+    if (badgeEl) {
+      const showBadge = Boolean(pendingText && Number(pendingText) > 0);
+      if (badgeEl.hidden !== !showBadge) badgeEl.hidden = !showBadge;
+      if (showBadge && badgeEl.textContent !== pendingText) badgeEl.textContent = pendingText;
+    }
+
+    // B. Top Bar Native Space/Profile Capsule (replaces clumsy web hamburger menu)
+    if (header) {
+      const actionsHost = header.querySelector('.header-actions');
+      const avatarChar = header.querySelector('.header-avatar')?.textContent?.trim() || '我';
+      const inSpace = ['settings', 'backup', 'users', 'stage-settings', 'activity', 'guide'].includes(activeRoute);
+      if (actionsHost) {
+        let spaceBtn = actionsHost.querySelector('.mobile-top-space-btn');
+        if (!spaceBtn) {
+          spaceBtn = document.createElement('button');
+          spaceBtn.type = 'button';
+          spaceBtn.className = 'mobile-top-space-btn mobile-only-chrome';
+          spaceBtn.setAttribute('aria-label', '我的空间与设置');
+          spaceBtn.innerHTML = `<span class="mobile-top-space-avatar" aria-hidden="true"></span><span class="mobile-top-space-text">空间</span>`;
+          spaceBtn.addEventListener('click', () => {
+            triggerHeaderNav('settings');
+          });
+          actionsHost.appendChild(spaceBtn);
+        }
+        const av = spaceBtn.querySelector('.mobile-top-space-avatar');
+        if (av && av.textContent !== avatarChar) av.textContent = avatarChar;
+        if (spaceBtn.classList.contains('is-active') !== inSpace) {
+          spaceBtn.classList.toggle('is-active', inSpace);
+        }
+      }
+    }
+
+    // C. Workspace Sub-Pages Segmented Bar (Settings / Backup / Users)
+    const workspacePage = document.querySelector('.workspace-page:not(.date-marks-page)');
+    if (workspacePage && ['settings', 'backup', 'users'].includes(activeRoute)) {
+      let wsTabs = workspacePage.querySelector('.mobile-workspace-tabs');
+      if (!wsTabs) {
+        wsTabs = document.createElement('div');
+        wsTabs.className = 'mobile-ios-seg mobile-workspace-tabs mobile-only-chrome';
+        wsTabs.setAttribute('role', 'tablist');
+        wsTabs.innerHTML = [
+          ['settings', '偏好设置'],
+          ['backup', '数据备份'],
+          ['users', '账户安全']
+        ].map(([key, label]) => `<button type="button" class="mobile-ios-seg-btn" data-mobile-ws-nav="${key}">${label}</button>`).join('');
+        wsTabs.addEventListener('click', e => {
+          const b = e.target.closest('[data-mobile-ws-nav]');
+          if (b) triggerHeaderNav(b.dataset.mobileWsNav);
+        });
+        workspacePage.prepend(wsTabs);
+      }
+      for (const b of wsTabs.querySelectorAll('[data-mobile-ws-nav]')) {
+        const on = b.dataset.mobileWsNav === activeRoute;
+        if (b.classList.contains('is-active') !== on) b.classList.toggle('is-active', on);
+      }
+    }
+
+    // D. Mobile Finance Wallet 3-Tab Segmented Controller (账目明细 / 记一笔 / 分类图表)
+    const finPage = document.querySelector('.finance-page:not(.finance-annual-page)');
+    if (finPage) {
+      if (!finPage.dataset.mobileFinView) finPage.dataset.mobileFinView = 'ledger';
+      const studio = finPage.querySelector('.finance-studio');
+      if (studio && !finPage.querySelector('.mobile-fin-seg')) {
+        const seg = document.createElement('div');
+        seg.className = 'mobile-ios-seg mobile-fin-seg mobile-only-chrome';
+        seg.setAttribute('role', 'tablist');
+        seg.setAttribute('aria-label', '财务视图切换');
+        seg.innerHTML = [
+          ['ledger', '账目明细'],
+          ['write', '记一笔'],
+          ['charts', '分类图表']
+        ].map(([k, label]) => `<button type="button" class="mobile-ios-seg-btn" data-mobile-fin-tab="${k}">${label}</button>`).join('');
+        seg.addEventListener('click', e => {
+          const btn = e.target.closest('[data-mobile-fin-tab]');
+          if (!btn) return;
+          const next = btn.dataset.mobileFinTab;
+          finPage.dataset.mobileFinView = next;
+          for (const b of seg.querySelectorAll('[data-mobile-fin-tab]')) {
+            b.classList.toggle('is-active', b.dataset.mobileFinTab === next);
+          }
+          if (next === 'write') {
+            finPage.querySelector('[data-finance-create] textarea')?.focus();
+          }
+        });
+        studio.after(seg);
+
+        // If user clicks any "[data-focus-entry]" button inside empty ledger state, switch to 'write' tab
+        finPage.addEventListener('click', e => {
+          if (e.target.closest('[data-focus-entry]') && isMobileViewport()) {
+            finPage.dataset.mobileFinView = 'write';
+            for (const b of seg.querySelectorAll('[data-mobile-fin-tab]')) {
+              b.classList.toggle('is-active', b.dataset.mobileFinTab === 'write');
+            }
+          }
+        });
+      }
+      const curFin = finPage.dataset.mobileFinView || 'ledger';
+      for (const b of finPage.querySelectorAll('[data-mobile-fin-tab]')) {
+        const on = b.dataset.mobileFinTab === curFin;
+        if (b.classList.contains('is-active') !== on) b.classList.toggle('is-active', on);
+      }
+    }
+
+    // E. Mobile Actions 2-Tab Segmented Controller (等待验证 / 已经验证)
+    const actionsPage = document.querySelector('.actions-page');
+    if (actionsPage) {
+      if (!actionsPage.dataset.mobileActionsView) actionsPage.dataset.mobileActionsView = 'pending';
+      const hero = actionsPage.querySelector('.actions-hero');
+      const counts = [...actionsPage.querySelectorAll('.archive-section-count strong')].map(n => n.textContent?.trim() || '0');
+      const pCount = counts[0] || '0';
+      const vCount = counts[1] || '0';
+      let seg = actionsPage.querySelector('.mobile-actions-seg');
+      if (hero && !seg) {
+        seg = document.createElement('div');
+        seg.className = 'mobile-ios-seg mobile-actions-seg mobile-only-chrome';
+        seg.setAttribute('role', 'tablist');
+        seg.innerHTML = `
+          <button type="button" class="mobile-ios-seg-btn" data-mobile-actions-tab="pending"><span>等待验证</span><em data-p-count></em></button>
+          <button type="button" class="mobile-ios-seg-btn" data-mobile-actions-tab="verified"><span>已经验证</span><em data-v-count></em></button>`;
+        seg.addEventListener('click', e => {
+          const btn = e.target.closest('[data-mobile-actions-tab]');
+          if (!btn) return;
+          actionsPage.dataset.mobileActionsView = btn.dataset.mobileActionsTab;
+          for (const b of seg.querySelectorAll('[data-mobile-actions-tab]')) {
+            b.classList.toggle('is-active', b === btn);
+          }
+        });
+        hero.after(seg);
+      }
+      if (seg) {
+        const pe = seg.querySelector('[data-p-count]');
+        const ve = seg.querySelector('[data-v-count]');
+        if (pe && pe.textContent !== pCount) pe.textContent = pCount;
+        if (ve && ve.textContent !== vCount) ve.textContent = vCount;
+        const curAct = actionsPage.dataset.mobileActionsView || 'pending';
+        for (const b of seg.querySelectorAll('[data-mobile-actions-tab]')) {
+          const on = b.dataset.mobileActionsTab === curAct;
+          if (b.classList.contains('is-active') !== on) b.classList.toggle('is-active', on);
+        }
+      }
+    }
+
+    // F. Mobile History Horizontal Type Chip Rail (synced 2-way with #history-type)
+    const historyPage = document.querySelector('.history-page');
+    const typeSelect = historyPage?.querySelector('#history-type');
+    if (historyPage && typeSelect) {
+      const filters = historyPage.querySelector('.history-filters');
+      let chipRail = historyPage.querySelector('.mobile-history-chips');
+      if (filters && !chipRail) {
+        chipRail = document.createElement('div');
+        chipRail.className = 'mobile-history-chips mobile-only-chrome';
+        chipRail.setAttribute('role', 'tablist');
+        chipRail.setAttribute('aria-label', '按复盘类型筛选');
+        chipRail.innerHTML = HISTORY_CHIPS.map(([val, label]) =>
+          `<button type="button" class="mobile-history-chip" data-mobile-history-type="${val}">${label}</button>`
+        ).join('');
+        chipRail.addEventListener('click', e => {
+          const btn = e.target.closest('[data-mobile-history-type]');
+          if (!btn) return;
+          const val = btn.dataset.mobileHistoryType;
+          if (typeSelect.value !== val) {
+            typeSelect.value = val;
+            typeSelect.dispatchEvent(new Event('input', { bubbles: true }));
+            typeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          for (const b of chipRail.querySelectorAll('[data-mobile-history-type]')) {
+            b.classList.toggle('is-active', b.dataset.mobileHistoryType === val);
+          }
+        });
+        filters.before(chipRail);
+      }
+      if (chipRail) {
+        const curType = typeSelect.value || 'all';
+        for (const b of chipRail.querySelectorAll('[data-mobile-history-type]')) {
+          const on = b.dataset.mobileHistoryType === curType;
+          if (b.classList.contains('is-active') !== on) b.classList.toggle('is-active', on);
+        }
+      }
+    }
+
+    // G. Mobile Date-Marks 2-Tab Segmented Controller (纪念日清单 / 月历视图)
+    const marksPage = document.querySelector('.date-marks-page');
+    if (marksPage) {
+      if (!marksPage.dataset.mobileMarksView) marksPage.dataset.mobileMarksView = 'list';
+      const hero = marksPage.querySelector('.date-marks-hero');
+      let seg = marksPage.querySelector('.mobile-marks-seg');
+      if (hero && !seg) {
+        seg = document.createElement('div');
+        seg.className = 'mobile-ios-seg mobile-marks-seg mobile-only-chrome';
+        seg.setAttribute('role', 'tablist');
+        seg.innerHTML = `
+          <button type="button" class="mobile-ios-seg-btn" data-mobile-marks-tab="list">纪念日清单</button>
+          <button type="button" class="mobile-ios-seg-btn" data-mobile-marks-tab="calendar">月历视图</button>`;
+        seg.addEventListener('click', e => {
+          const btn = e.target.closest('[data-mobile-marks-tab]');
+          if (!btn) return;
+          marksPage.dataset.mobileMarksView = btn.dataset.mobileMarksTab;
+          for (const b of seg.querySelectorAll('[data-mobile-marks-tab]')) {
+            b.classList.toggle('is-active', b === btn);
+          }
+        });
+        hero.after(seg);
+      }
+      if (seg) {
+        const curMarks = marksPage.dataset.mobileMarksView || 'list';
+        for (const b of seg.querySelectorAll('[data-mobile-marks-tab]')) {
+          const on = b.dataset.mobileMarksTab === curMarks;
+          if (b.classList.contains('is-active') !== on) b.classList.toggle('is-active', on);
+        }
+      }
+    }
+
+    // H. Mobile Review Sheet Top Quick-Save Pill (synced with #save-draft)
+    const reviewFlow = document.querySelector('.daily-flow[data-mobile-chapters="true"]');
+    if (reviewFlow) {
+      const topHead = reviewFlow.querySelector('.daily-flow-head');
+      const saveDraftBtn = reviewFlow.querySelector('#save-draft');
+      const exitBtn = topHead?.querySelector('.daily-exit');
+      if (topHead && exitBtn) {
+        let topSave = topHead.querySelector('.mobile-review-top-save');
+        if (!topSave) {
+          topSave = document.createElement('button');
+          topSave.type = 'button';
+          topSave.className = 'mobile-review-top-save mobile-only-chrome';
+          topSave.textContent = '保存';
+          topSave.addEventListener('click', () => {
+            reviewFlow.querySelector('#save-draft')?.click();
+          });
+          exitBtn.before(topSave);
+        }
+        const canSave = Boolean(saveDraftBtn && !saveDraftBtn.hidden);
+        if (topSave.hidden !== !canSave) topSave.hidden = !canSave;
+        if (canSave && topSave.disabled !== saveDraftBtn.disabled) {
+          topSave.disabled = saveDraftBtn.disabled;
+        }
+      }
+    }
+  };
+
+  // 6. Observe #app & #modal-root renders to keep enhancements synchronized
+  let syncing = false;
   const syncAll = () => {
-    enhanceSurface();
-    animateNavFlip();
-    bindInteractiveReel();
+    if (syncing) return;
+    syncing = true;
+    try {
+      enhanceSurface();
+      animateNavFlip();
+      bindInteractiveReel();
+      syncMobileAppShell();
+    } finally {
+      syncing = false;
+    }
   };
 
   const init = () => {
@@ -414,6 +787,7 @@
     const modalRoot = document.getElementById('modal-root');
     if (app) observer.observe(app, { childList: true, subtree: true });
     if (modalRoot) observer.observe(modalRoot, { childList: true, subtree: true });
+    window.addEventListener('resize', syncAll, { passive: true });
   };
 
   if (document.readyState === 'loading') {
