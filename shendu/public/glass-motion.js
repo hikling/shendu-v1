@@ -447,18 +447,33 @@
   ];
 
   const triggerHeaderNav = route => {
-    const target =
-      document.querySelector(`#site-header .header-nav [data-nav="${route}"]`) ||
-      document.querySelector(`#site-header .account-menu [data-nav="${route}"]`) ||
-      document.querySelector(`#mobile-nav [data-nav="${route}"]`);
-    target?.click();
+    const direct = document.querySelector(`#site-header .header-nav [data-nav="${route}"]`);
+    if (direct) {
+      direct.click();
+      return;
+    }
+    const proxy = document.querySelector('#site-header .header-nav .header-link[data-nav]');
+    if (proxy) {
+      const prev = proxy.dataset.nav;
+      proxy.dataset.nav = route;
+      try {
+        proxy.click();
+      } finally {
+        proxy.dataset.nav = prev;
+      }
+    }
   };
 
   const detectActiveRoute = () => {
     const navActive = document.querySelector('#site-header .header-nav .header-link.active');
     if (navActive?.dataset.nav) return navActive.dataset.nav;
-    const menuActive = document.querySelector('#site-header .account-menu .header-menu-item.active');
-    if (menuActive?.dataset.nav) return menuActive.dataset.nav;
+    const pathRoute = (window.location.pathname || '').replace(/^\/+|\/+$/g, '');
+    if (['settings', 'backup', 'users', 'stage-settings', 'activity', 'guide', 'finance-annual'].includes(pathRoute)) {
+      return pathRoute === 'finance-annual' ? 'finance' : pathRoute;
+    }
+    if (document.querySelector('.workspace-settings')) return 'settings';
+    if (document.querySelector('.workspace-backup')) return 'backup';
+    if (document.querySelector('#workspace-users-title')) return 'users';
     if (document.querySelector('.workspace-stage')) return 'stage-settings';
     if (document.querySelector('.workspace-activity')) return 'activity';
     if (document.querySelector('.workspace-guide')) return 'guide';
@@ -511,6 +526,7 @@
     const showBar = Boolean(shell && header && !immersive && !hasModal);
     if (bar.hidden !== !showBar) bar.hidden = !showBar;
     const activeRoute = detectActiveRoute();
+    if (bar.dataset.activeRoute !== activeRoute) bar.dataset.activeRoute = activeRoute;
     const pendingText = header?.querySelector('[data-header-action-count] .header-count')?.textContent?.trim() || '';
     for (const btn of bar.querySelectorAll('[data-mobile-tab]')) {
       const isCurrent = btn.dataset.mobileTab === activeRoute;
@@ -608,7 +624,9 @@
             finPage.querySelector('[data-finance-create] textarea')?.focus();
           }
         });
-        studio.after(seg);
+        const summaryEl = studio.querySelector('.finance-summary');
+        if (summaryEl) summaryEl.after(seg);
+        else studio.after(seg);
 
         // If user clicks any "[data-focus-entry]" button inside empty ledger state, switch to 'write' tab
         finPage.addEventListener('click', e => {
