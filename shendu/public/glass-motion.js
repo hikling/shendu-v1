@@ -441,9 +441,9 @@
     ['daily', '每日'],
     ['weekly', '每周'],
     ['monthly', '每月'],
-    ['quarterly', '季度'],
+    ['quarterly', '90 天'],
     ['yearly', '年度'],
-    ['decision', '重大决策']
+    ['decision', '决策']
   ];
 
   const triggerHeaderNav = route => {
@@ -452,16 +452,8 @@
       direct.click();
       return;
     }
-    const proxy = document.querySelector('#site-header .header-nav .header-link[data-nav]');
-    if (proxy) {
-      const prev = proxy.dataset.nav;
-      proxy.dataset.nav = route;
-      try {
-        proxy.click();
-      } finally {
-        proxy.dataset.nav = prev;
-      }
-    }
+    // Keep the requested workspace route stable across the unsaved-changes dialog.
+    document.getElementById('app')?.dispatchEvent(new CustomEvent('phone-workspace-nav', {detail: route}));
   };
 
   const detectActiveRoute = () => {
@@ -504,12 +496,54 @@
     return tabbarEl;
   };
 
+  // These switch existing views in place. Native buttons keep their normal
+  // keyboard behavior, unlike tabs with a roving tabindex.
+  const selectMobileButton = (button, active) => {
+    button.classList.toggle('is-active', active);
+    if (button.getAttribute('aria-pressed') !== String(active)) {
+      button.setAttribute('aria-pressed', String(active));
+    }
+  };
+
+  const mobileIconButton = (name, label, icon) => {
+    const button = document.createElement('button');
+    button.className = name + ' mobile-only-chrome';
+    button.type = 'button';
+    button.setAttribute('aria-label', label);
+    button.innerHTML = `<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>`;
+    return button;
+  };
+
+  const installFinanceTools = page => {
+    const toolbar = page.querySelector('.finance-hero-actions');
+    const filters = page.querySelector('.finance-filters');
+    const disclosure = (name, label, icon, open = false) => {
+      const btn = mobileIconButton(name, label, icon);
+      btn.setAttribute('aria-expanded', String(open));
+      btn.addEventListener('click', () => {
+        btn.setAttribute('aria-expanded', String(btn.getAttribute('aria-expanded') !== 'true'));
+      });
+      return btn;
+    };
+    if (toolbar && !page.querySelector('.mobile-fin-tools-toggle')) {
+      toolbar.before(disclosure('mobile-fin-tools-toggle', '账本工具',
+        '<path stroke-width="3.5" d="M5 12h.01M12 12h.01M19 12h.01"/>'));
+    }
+    if (filters && !filters.querySelector('.mobile-fin-filter-toggle')) {
+      const kind = filters.querySelector('[name="kind"]');
+      const deleted = filters.querySelector('[name="deleted"]');
+      const toggle = disclosure('mobile-fin-filter-toggle', '筛选账目',
+        '<path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>',
+        Boolean(kind?.value || deleted?.checked));
+      filters.appendChild(toggle);
+    }
+  };
+
   const syncMobileAppShell = () => {
     const mobile = isMobileViewport();
     const shell = document.querySelector('#app > .app-shell');
     const header = document.getElementById('site-header');
     const immersive = Boolean(shell?.classList.contains('daily-immersive') || document.querySelector('.daily-flow'));
-    const hasModal = Boolean(document.querySelector('#modal-root .modal'));
 
     if (!mobile) {
       if (tabbarEl) tabbarEl.hidden = true;
@@ -523,7 +557,7 @@
 
     // A. Bottom 5-Tab iOS Dock
     const bar = ensureMobileTabbar();
-    const showBar = Boolean(shell && header && !immersive && !hasModal);
+    const showBar = Boolean(shell && header && !immersive);
     if (bar.hidden !== !showBar) bar.hidden = !showBar;
     const activeRoute = detectActiveRoute();
     if (bar.dataset.activeRoute !== activeRoute) bar.dataset.activeRoute = activeRoute;
@@ -558,7 +592,7 @@
           spaceBtn.type = 'button';
           spaceBtn.className = 'mobile-top-space-btn mobile-only-chrome';
           spaceBtn.setAttribute('aria-label', '我的空间与设置');
-          spaceBtn.innerHTML = `<span class="mobile-top-space-avatar" aria-hidden="true"></span><span class="mobile-top-space-text">空间</span>`;
+          spaceBtn.innerHTML = `<span class="mobile-top-space-avatar" aria-hidden="true"></span>`;
           spaceBtn.addEventListener('click', () => {
             triggerHeaderNav('settings');
           });
@@ -575,11 +609,18 @@
     // C. Workspace Sub-Pages Segmented Bar (Settings / Backup / Users)
     const workspacePage = document.querySelector('.workspace-page:not(.date-marks-page)');
     if (workspacePage && ['settings', 'backup', 'users'].includes(activeRoute)) {
+      const hero = workspacePage.querySelector('.workspace-hero');
+      if (hero && !hero.querySelector('.mobile-workspace-close')) {
+        const close = mobileIconButton('mobile-workspace-close', '返回概览', '<path d="m6 6 12 12M18 6 6 18"/>');
+        close.addEventListener('click', () => triggerHeaderNav('overview'));
+        hero.appendChild(close);
+      }
       let wsTabs = workspacePage.querySelector('.mobile-workspace-tabs');
       if (!wsTabs) {
         wsTabs = document.createElement('div');
         wsTabs.className = 'mobile-ios-seg mobile-workspace-tabs mobile-only-chrome';
-        wsTabs.setAttribute('role', 'tablist');
+        wsTabs.setAttribute('role', 'group');
+        wsTabs.setAttribute('aria-label', '我的空间');
         wsTabs.innerHTML = [
           ['settings', '偏好设置'],
           ['backup', '数据备份'],
@@ -589,23 +630,25 @@
           const b = e.target.closest('[data-mobile-ws-nav]');
           if (b) triggerHeaderNav(b.dataset.mobileWsNav);
         });
-        workspacePage.prepend(wsTabs);
+        if (hero) hero.after(wsTabs);
+        else workspacePage.prepend(wsTabs);
       }
       for (const b of wsTabs.querySelectorAll('[data-mobile-ws-nav]')) {
         const on = b.dataset.mobileWsNav === activeRoute;
-        if (b.classList.contains('is-active') !== on) b.classList.toggle('is-active', on);
+        selectMobileButton(b, on);
       }
     }
 
     // D. Mobile Finance Wallet 3-Tab Segmented Controller (账目明细 / 记一笔 / 分类图表)
     const finPage = document.querySelector('.finance-page:not(.finance-annual-page)');
     if (finPage) {
+      installFinanceTools(finPage);
       if (!finPage.dataset.mobileFinView) finPage.dataset.mobileFinView = 'ledger';
       const studio = finPage.querySelector('.finance-studio');
       if (studio && !finPage.querySelector('.mobile-fin-seg')) {
         const seg = document.createElement('div');
         seg.className = 'mobile-ios-seg mobile-fin-seg mobile-only-chrome';
-        seg.setAttribute('role', 'tablist');
+        seg.setAttribute('role', 'group');
         seg.setAttribute('aria-label', '财务视图切换');
         seg.innerHTML = [
           ['ledger', '账目明细'],
@@ -618,7 +661,7 @@
           const next = btn.dataset.mobileFinTab;
           finPage.dataset.mobileFinView = next;
           for (const b of seg.querySelectorAll('[data-mobile-fin-tab]')) {
-            b.classList.toggle('is-active', b.dataset.mobileFinTab === next);
+            selectMobileButton(b, b.dataset.mobileFinTab === next);
           }
           if (next === 'write') {
             finPage.querySelector('[data-finance-create] textarea')?.focus();
@@ -633,7 +676,7 @@
           if (e.target.closest('[data-focus-entry]') && isMobileViewport()) {
             finPage.dataset.mobileFinView = 'write';
             for (const b of seg.querySelectorAll('[data-mobile-fin-tab]')) {
-              b.classList.toggle('is-active', b.dataset.mobileFinTab === 'write');
+              selectMobileButton(b, b.dataset.mobileFinTab === 'write');
             }
           }
         });
@@ -641,7 +684,7 @@
       const curFin = finPage.dataset.mobileFinView || 'ledger';
       for (const b of finPage.querySelectorAll('[data-mobile-fin-tab]')) {
         const on = b.dataset.mobileFinTab === curFin;
-        if (b.classList.contains('is-active') !== on) b.classList.toggle('is-active', on);
+        selectMobileButton(b, on);
       }
     }
 
@@ -657,7 +700,8 @@
       if (hero && !seg) {
         seg = document.createElement('div');
         seg.className = 'mobile-ios-seg mobile-actions-seg mobile-only-chrome';
-        seg.setAttribute('role', 'tablist');
+        seg.setAttribute('role', 'group');
+        seg.setAttribute('aria-label', '行动状态');
         seg.innerHTML = `
           <button type="button" class="mobile-ios-seg-btn" data-mobile-actions-tab="pending"><span>等待验证</span><em data-p-count></em></button>
           <button type="button" class="mobile-ios-seg-btn" data-mobile-actions-tab="verified"><span>已经验证</span><em data-v-count></em></button>`;
@@ -666,7 +710,7 @@
           if (!btn) return;
           actionsPage.dataset.mobileActionsView = btn.dataset.mobileActionsTab;
           for (const b of seg.querySelectorAll('[data-mobile-actions-tab]')) {
-            b.classList.toggle('is-active', b === btn);
+            selectMobileButton(b, b === btn);
           }
         });
         hero.after(seg);
@@ -679,12 +723,12 @@
         const curAct = actionsPage.dataset.mobileActionsView || 'pending';
         for (const b of seg.querySelectorAll('[data-mobile-actions-tab]')) {
           const on = b.dataset.mobileActionsTab === curAct;
-          if (b.classList.contains('is-active') !== on) b.classList.toggle('is-active', on);
+          selectMobileButton(b, on);
         }
       }
     }
 
-    // F. Mobile History Horizontal Type Chip Rail (synced 2-way with #history-type)
+    // F. Keep the history filter buttons in sync with the original type select.
     const historyPage = document.querySelector('.history-page');
     const typeSelect = historyPage?.querySelector('#history-type');
     if (historyPage && typeSelect) {
@@ -693,7 +737,7 @@
       if (filters && !chipRail) {
         chipRail = document.createElement('div');
         chipRail.className = 'mobile-history-chips mobile-only-chrome';
-        chipRail.setAttribute('role', 'tablist');
+        chipRail.setAttribute('role', 'group');
         chipRail.setAttribute('aria-label', '按复盘类型筛选');
         chipRail.innerHTML = HISTORY_CHIPS.map(([val, label]) =>
           `<button type="button" class="mobile-history-chip" data-mobile-history-type="${val}">${label}</button>`
@@ -708,16 +752,16 @@
             typeSelect.dispatchEvent(new Event('change', { bubbles: true }));
           }
           for (const b of chipRail.querySelectorAll('[data-mobile-history-type]')) {
-            b.classList.toggle('is-active', b.dataset.mobileHistoryType === val);
+            selectMobileButton(b, b.dataset.mobileHistoryType === val);
           }
         });
-        filters.before(chipRail);
+        filters.after(chipRail);
       }
       if (chipRail) {
         const curType = typeSelect.value || 'all';
         for (const b of chipRail.querySelectorAll('[data-mobile-history-type]')) {
           const on = b.dataset.mobileHistoryType === curType;
-          if (b.classList.contains('is-active') !== on) b.classList.toggle('is-active', on);
+          selectMobileButton(b, on);
         }
       }
     }
@@ -731,7 +775,8 @@
       if (hero && !seg) {
         seg = document.createElement('div');
         seg.className = 'mobile-ios-seg mobile-marks-seg mobile-only-chrome';
-        seg.setAttribute('role', 'tablist');
+        seg.setAttribute('role', 'group');
+        seg.setAttribute('aria-label', '纪念日视图');
         seg.innerHTML = `
           <button type="button" class="mobile-ios-seg-btn" data-mobile-marks-tab="list">纪念日清单</button>
           <button type="button" class="mobile-ios-seg-btn" data-mobile-marks-tab="calendar">月历视图</button>`;
@@ -740,7 +785,7 @@
           if (!btn) return;
           marksPage.dataset.mobileMarksView = btn.dataset.mobileMarksTab;
           for (const b of seg.querySelectorAll('[data-mobile-marks-tab]')) {
-            b.classList.toggle('is-active', b === btn);
+            selectMobileButton(b, b === btn);
           }
         });
         hero.after(seg);
@@ -749,7 +794,7 @@
         const curMarks = marksPage.dataset.mobileMarksView || 'list';
         for (const b of seg.querySelectorAll('[data-mobile-marks-tab]')) {
           const on = b.dataset.mobileMarksTab === curMarks;
-          if (b.classList.contains('is-active') !== on) b.classList.toggle('is-active', on);
+          selectMobileButton(b, on);
         }
       }
     }
@@ -766,7 +811,7 @@
           topSave = document.createElement('button');
           topSave.type = 'button';
           topSave.className = 'mobile-review-top-save mobile-only-chrome';
-          topSave.textContent = '保存';
+          topSave.textContent = '保存草稿';
           topSave.addEventListener('click', () => {
             reviewFlow.querySelector('#save-draft')?.click();
           });

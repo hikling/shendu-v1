@@ -1,4 +1,4 @@
-import {showOpeningReminder} from './opening-reminder.js?v=1.0.0-glass6';
+import {showOpeningReminder} from './opening-reminder.js?v=1.0.0-phone1';
 import {backupScheduleLabel} from './backup-schedule.js?v=1.0.0-backups1';
 import {normalizeReviewMetricIds,reconcileReviewMetrics} from './review-metrics.js?v=1.0.0-custom1';
 import {reviewQuestions,reviewDisabledFields} from './review-schema.js?v=1.0.0-finance1';
@@ -112,6 +112,9 @@ const reviewNavigation=createReviewNavigator({
     requestAnimationFrame(()=>{
       if(state.route!==context.route)return;
       const trigger=context.recordId?$$('[data-open-record]').find(button=>button.dataset.openRecord===context.recordId):null;
+      if(context.route==='actions'&&globalThis.matchMedia?.('(max-width: 760px)')?.matches&&trigger?.closest('.actions-section:not(.actions-section-pending)')){
+        $('[data-mobile-actions-tab="verified"]')?.click();
+      }
       trigger?.focus({preventScroll:true});
       window.scrollTo({top:context.scrollY,behavior:'instant'});
     });
@@ -311,6 +314,65 @@ function bindOverviewArc(){
 function overviewBurst(){
   return `<span class="overview-type-burst" aria-hidden="true">${Array.from({length:12},(_,index)=>{const angle=index*Math.PI/6,reach=.78+(index%3)*.06;return `<i style="--burst-x:${(Math.sin(angle)*reach).toFixed(3)};--burst-y:${(-Math.cos(angle)*reach).toFixed(3)};--burst-turn:${index*53}deg;--burst-delay:${90+index%3*16}ms"></i>`}).join('')}</span>`;
 }
+// Keep the existing six guarded navigation targets. Only mount their
+// illustrated phone labels when the phone layout is actually used.
+function syncPhoneOverview(){
+  const page=$('.overview-page');
+  if(!page)return;
+  if(!globalThis.matchMedia?.('(max-width: 760px)')?.matches){
+    if($('.phone-daily-copy',page)){
+      $$('.phone-entry,.phone-view-all',page).forEach(el=>el.remove());
+      $('.overview-reel-head',page)?.setAttribute('aria-hidden','true');
+      $('#site-header .mobile-reminder-btn')?.remove();
+    }
+    return;
+  }
+  if($('.phone-daily-copy',page))return;
+  const day=today(),date=new Date(day+'T00:00:00Z');
+  const weekday=new Intl.DateTimeFormat('zh-CN',{weekday:'long',timeZone:'UTC'}).format(date);
+  const record=state.records.find(item=>item.type==='daily'&&item.period===day);
+  const cta=!record?'开始复盘':record.status==='draft'?'继续填写':'查看复盘';
+  const entries={
+    daily:['每日复盘','daily/journal'],weekly:['每周','extended/weekly-pattern'],
+    monthly:['每月','extended/monthly-result'],quarterly:['90 天','extended/quarterly-direction'],
+    yearly:['年度','extended/yearly-coordinate'],decision:['决策','extended/decision-evidence']
+  };
+  for(const button of $$('[data-overview-type]',page)){
+    const key=button.dataset.overviewType,[label,art]=entries[key];
+    const copy=key==='daily'
+      ?`<span class="phone-daily-copy"><time datetime="${day}">${date.getUTCMonth()+1} 月 ${date.getUTCDate()} 日 · ${weekday}</time><strong>${label}</strong><span class="phone-daily-action">${cta} <span>→</span></span></span>`
+      :`<span>${label}</span>`;
+    button.insertAdjacentHTML('beforeend',`<span class="phone-entry mobile-only-chrome" aria-hidden="true"><img src="/assets/${art}.webp" alt="" width="160" height="160" draggable="false">${copy}</span>`);
+  }
+  const host=$('#site-header .header-actions');
+  if(host){
+    const bell=document.createElement('button');
+    bell.type='button';
+    bell.className='mobile-reminder-btn mobile-only-chrome';
+    bell.classList.toggle('has-pending',state.stats.pending>0);
+    bell.setAttribute('aria-label','今日提醒');
+    bell.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21a2.5 2.5 0 0 0 4 0"/></svg>';
+    bell.addEventListener('click',()=>{
+      const owner=state.bootOwner;
+      openAccountReminder(()=>page.isConnected&&owner===state.bootOwner,true);
+    });
+    host.prepend(bell);
+  }
+  const rail=$('.overview-reel-head',page);
+  if(rail){
+    const all=document.createElement('button');
+    all.type='button';
+    all.className='phone-view-all mobile-only-chrome';
+    all.textContent='查看全部 ›';
+    all.addEventListener('click',()=>attemptNavigate(()=>{
+      navigate('actions');
+      const actions=$('.actions-page');
+      if(actions)actions.dataset.mobileActionsView='verified';
+    }));
+    rail.removeAttribute('aria-hidden');
+    rail.appendChild(all);
+  }
+}
 function renderOverview(){
   const records=overviewRecords();
   const appearances=overviewRecordAppearances(records);
@@ -327,6 +389,7 @@ function renderOverview(){
   </div>`);
   $('.overview-reel-track')?.addEventListener('click',event=>{const button=event.target.closest('[data-overview-record]');if(!button)return;const record=records.find(item=>item.id===button.dataset.overviewRecord);if(record?.status==='verified')enterReview(record.type,record.period,false,record)});
   bindOverviewArc();
+  syncPhoneOverview();
 }
 
 const WORKSPACE_SCENES={backup:'backup',users:'users',account:'account',settings:'settings',stage:'stage',guide:'guide',activity:'activity'};
@@ -495,6 +558,19 @@ function setDailyPromptHeading(title,prompt){
   const phrases={sleep:'睡了多久',energy:'精力状态',risk:'风险或偏离',today:'记下来',cause:'发生',action:'最重要的一件事',ifCondition:'受阻',verifyDate:'验证',journal:'想留下'};
   setReviewPromptHeading(heading,title,prompt.id==='finance'?'花销':metric?.name||phrases[prompt.id]||'');
 }
+function syncPhoneChapterActions(chrome,isFirst,isLast,locked){
+  const back=$('[data-daily-back]'),next=$('[data-daily-next]');
+  back.hidden=false;
+  back.textContent=isFirst?'返回':'上一章';
+  if(next){
+    next.hidden=isLast;
+    const nextLabel=$('.mobile-chapter-tab.is-active + .mobile-chapter-tab strong',chrome)?.textContent;
+    if(next.firstChild?.nodeType===3)next.firstChild.nodeValue=nextLabel?`下一章 · ${nextLabel} `:'下一章 ';
+  }
+  $('#complete-record')?.toggleAttribute('hidden',locked||!isLast);
+  $('#daily-finish')?.toggleAttribute('hidden',!locked||!isLast);
+  $('#delete-draft')?.toggleAttribute('hidden',locked||!isLast);
+}
 function showDailyPrompt(promptId,focus=false){
   $('.daily-flow')?.reviewTransition?.cancel();
   promptId=dailyPromptOwner(promptId);
@@ -519,7 +595,7 @@ function showDailyPrompt(promptId,focus=false){
     }
     if(chrome){
       const tabs=$('.mobile-chapter-tabs',chrome),shortTab={evidence:'证据',reflection:'回看',action:'行动',journal:'日记'};
-      tabs.innerHTML=activeChapters.map((ch,idx)=>{const entry=prompts.find(p=>p.step===ch.id),active=ch.id===activeStep,tabLabel=activeChapters.length>3?(shortTab[ch.id]||ch.label):ch.label;return `<button type="button" class="mobile-chapter-tab${active?' is-active':''}" data-mobile-chapter-prompt="${esc(entry?.id||'')}" aria-label="${esc(ch.label)}" aria-current="${active?'step':'false'}"><span class="mobile-tab-idx">${idx+1}</span><strong>${esc(tabLabel)}</strong></button>`}).join('');
+      tabs.innerHTML=activeChapters.map((ch,idx)=>{const entry=prompts.find(p=>p.step===ch.id),active=ch.id===activeStep,tabLabel=shortTab[ch.id]||ch.label;return `<button type="button" class="mobile-chapter-tab${active?' is-active':''}" data-mobile-chapter-prompt="${esc(entry?.id||'')}" aria-label="${esc(ch.label)}" aria-current="${active?'step':'false'}"><span class="mobile-tab-idx">${idx+1}</span><strong>${esc(tabLabel)}</strong></button>`}).join('');
       const cnNums=['一','二','三','四','五','六'],artMap={evidence:'/assets/daily/sleep.webp?v=1.0.0-overview26',reflection:'/assets/daily/reflection.webp?v=1.0.0-overview26',action:'/assets/daily/action.webp?v=1.0.0-overview26',journal:'/assets/daily/journal.webp?v=1.0.0-overview26'},guideMap={evidence:'记录睡眠、精力与阶段线索，不想填的项可直接跳过。',reflection:'留下今天真实发生的事与原因，不记流水账。',action:'定下一件具体可开始的行动，并约定验证日期。',journal:'随手留下几句今日随笔，留空也可以直接完成。'};
       const introQuote=($('#daily-intro-text .sr-only')?.textContent||'').trim();
       $('.mobile-chapter-eyebrow',chrome).textContent=`第${cnNums[cIdx]||cIdx+1}章 · 共 ${activeChapters.length} 章${chapter.optional?' · 选填':''}`;
@@ -543,12 +619,9 @@ function showDailyPrompt(promptId,focus=false){
       }
     });
     $('#daily-current-group').hidden=false;$('#daily-current-group').textContent=TYPES.daily.label;
-    $('[data-daily-back]').hidden=isFirst;$('[data-daily-back]').textContent='上一章';
-    if(nextBtn){nextBtn.hidden=isLast;if(nextBtn.firstChild?.nodeType===3)nextBtn.firstChild.nodeValue='下一章 '}
-    if($('#complete-record'))$('#complete-record').hidden=locked||!isLast;
-    if($('#daily-finish'))$('#daily-finish').hidden=!locked||!isLast;
-    if($('#delete-draft'))$('#delete-draft').hidden=locked||!isLast;
+    syncPhoneChapterActions(chrome,isFirst,isLast,locked);
     $('[data-review-afterword]')?.toggleAttribute('hidden',!isLast);
+    $('#daily-step-status').textContent=chapter.label;
     $('#daily-step-hint').textContent=locked?'这份记录只供查看。':isLast?'核对无误后，可保存草稿或完成锁定。':'也可随时点击上方章节标签自由切换。';
     if(prompts.some(p=>p.step===activeStep&&p.id==='verifyDate'))renderDailyCalendar($('#daily-verification-calendar').dataset.verifyMonthValue);
     if(focus){$('.mobile-chapter-title',chrome)?.focus({preventScroll:true});$('.daily-flow-head')?.scrollIntoView({block:'start',behavior:'auto'})}
@@ -609,6 +682,7 @@ function bindDailyFlow(){
   $('[data-daily-back]').addEventListener('click',()=>{
     if($('.daily-flow')?.dataset.mobileChapters==='true'){
       const prompts=currentDailyPrompts(),steps=DAILY_STEPS.filter(s=>prompts.some(p=>p.step===s.id)),idx=steps.findIndex(s=>s.id===state.dailySection);
+      if(idx===0){reviewNavigation.exit();return}
       if(idx>0){const prev=prompts.find(p=>p.step===steps[idx-1].id);if(prev)move(prev.id)}
       return;
     }
@@ -656,7 +730,14 @@ function showExtendedPrompt(promptId,focus=false){
     }
     if(chrome){
       const tabs=$('.mobile-chapter-tabs',chrome);
-      tabs.innerHTML=activeChapters.map((ch,idx)=>{const entry=prompts.find(p=>p.stage===ch.id),active=ch.id===activeStage;return `<button type="button" class="mobile-chapter-tab${active?' is-active':''}" data-mobile-chapter-prompt="${esc(entry?.id||'')}" aria-current="${active?'step':'false'}"><span class="mobile-tab-idx">${idx+1}</span><strong>${esc(ch.label)}</strong></button>`}).join('');
+      const shortTabs={
+        weekly:{recap:'回看',pattern:'规律',next:'下周'},
+        monthly:{result:'结果',bottleneck:'瓶颈',experiment:'实验'},
+        quarterly:{evidence:'证据',direction:'方向',next:'下一阶段'},
+        yearly:{coordinate:'坐标',release:'取舍',next:'明年'},
+        decision:{question:'问题',evidence:'依据',choice:'选择',review:'回看'}
+      }[type];
+      tabs.innerHTML=activeChapters.map((ch,idx)=>{const entry=prompts.find(p=>p.stage===ch.id),active=ch.id===activeStage;return `<button type="button" class="mobile-chapter-tab${active?' is-active':''}" data-mobile-chapter-prompt="${esc(entry?.id||'')}" aria-label="${esc(ch.label)}" aria-current="${active?'step':'false'}"><span class="mobile-tab-idx">${idx+1}</span><strong>${esc(shortTabs[ch.id]||ch.label)}</strong></button>`}).join('');
       const cnNums=['一','二','三','四','五','六'],introQuote=($('#daily-intro-text .sr-only')?.textContent||'').trim();
       $('.mobile-chapter-eyebrow',chrome).textContent=`第${cnNums[cIdx]||cIdx+1}章 · 共 ${activeChapters.length} 章`;
       $('.mobile-chapter-title',chrome).textContent=chapter.label;
@@ -679,12 +760,9 @@ function showExtendedPrompt(promptId,focus=false){
       }
     });
     $('#daily-current-group').hidden=false;$('#daily-current-group').textContent=TYPES[type].label;
-    $('[data-daily-back]').hidden=isFirst;$('[data-daily-back]').textContent='上一章';
-    if(nextBtn){nextBtn.hidden=isLast;if(nextBtn.firstChild?.nodeType===3)nextBtn.firstChild.nodeValue='下一章 '}
-    if($('#complete-record'))$('#complete-record').hidden=locked||!isLast;
-    if($('#daily-finish'))$('#daily-finish').hidden=!locked||!isLast;
-    if($('#delete-draft'))$('#delete-draft').hidden=locked||!isLast;
+    syncPhoneChapterActions(chrome,isFirst,isLast,locked);
     $('[data-extended-afterword]')?.toggleAttribute('hidden',!isLast);
+    $('#daily-step-status').textContent=chapter.label;
     $('#daily-step-hint').textContent=locked?'这份记录只供查看。':isLast?'核对无误后，可保存草稿或完成锁定。':'也可随时点击上方章节标签自由切换。';
     if(prompts.some(p=>p.stage===activeStage&&p.id==='verifyDate'))renderDailyCalendar($('#daily-verification-calendar').dataset.verifyMonthValue);
     if(focus){$('.mobile-chapter-title',chrome)?.focus({preventScroll:true});$('.daily-flow-head')?.scrollIntoView({block:'start',behavior:'auto'})}
@@ -752,6 +830,7 @@ function bindExtendedFlow(){
   $('[data-daily-back]').addEventListener('click',()=>{
     if($('.daily-flow')?.dataset.mobileChapters==='true'){
       const prompts=currentExtendedPrompts(),stages=EXTENDED_FLOW[state.current.type].stages.filter(s=>prompts.some(p=>p.stage===s.id)),curStage=prompts.find(p=>p.id===state.extendedPrompt)?.stage,idx=stages.findIndex(s=>s.id===curStage);
+      if(idx===0){reviewNavigation.exit();return}
       if(idx>0){const prev=prompts.find(p=>p.stage===stages[idx-1].id);if(prev)move(prev.id)}
       return;
     }
@@ -1351,6 +1430,11 @@ function settingsGuideHtml(){return `<div class="guide-flow">${['定标','事实
 
 function renderGuide(){shell(`<section class="workspace-page workspace-guide" aria-labelledby="workspace-guide-title">${spacePageHead('guide',{title:'使用指南',description:'用事实改善下一次行动。',action:'<button type="button" class="workspace-return" data-nav="settings">← 返回设置</button>'})}<div class="prose guide-content workspace-panel">${settingsGuideHtml()}</div></section>`)}
 
+function openPhoneWorkspace({detail:route}){
+  if(!globalThis.matchMedia?.('(max-width: 760px)')?.matches||!['settings','backup','users'].includes(route))return;
+  closeHeaderMenus();
+  attemptNavigate(()=>navigate(route));
+}
 function openSettings(){attemptNavigate(()=>navigate('settings'))}
 function activityEntryHtml(entry){
   const labels={login:'登录慎独',logout:'退出登录',draft_saved:'保存草稿',draft_deleted:'删除草稿',review_completed:'提交并锁定复盘',action_verified:'提交行动验证',stage_updated:'修改阶段与复盘内容',preferences_updated:'修改动态偏好',backup_success:'外部备份成功',backup_failed:'外部备份失败',backup_target_created:'新增备份目标',backup_target_updated:'修改备份目标',backup_target_deleted:'删除备份目标',data_exported:'导出个人备份',data_imported:'恢复个人资料',site_exported:'导出整站备份',site_imported:'恢复整站资料',password_updated:'修改登录密码',backup_password_updated:'修改备份密码'};
@@ -1627,11 +1711,11 @@ function navigate(route){
 }
 
 async function refreshData(isCurrent=()=>true){const account=state.user,current=()=>state.user===account&&isCurrent();const [me,rec,stats]=await Promise.all([request('/api/me',{},current),request('/api/records',{},current),request('/api/stats',{},current)]);if(!current())return false;state.user=me.user;state.stage=me.stage;state.theme=me.theme;state.records=rec.records;state.stats=stats;applyTheme(state.theme);return true}
-function openAccountReminder(current) {
+function openAccountReminder(current, manual=false) {
   if (!current() || state.reauthOpen || $('#modal-root .modal')) return;
   const day = today();
   showOpeningReminder({
-    day, accountId: state.user.id, records: state.records, earliestVerification: earliestActualVerification, lunarDates: dateMarkLunar,
+    day, manual, accountId: state.user.id, records: state.records, earliestVerification: earliestActualVerification, lunarDates: dateMarkLunar,
     esc, openModal, closeModal, request, render: renderMarkup, isCurrent: current,
     onDaily: () => enterReview('daily', day),
     onVerify: id => attemptNavigate(() => { navigate('actions'); openVerification(id); }),
@@ -1661,5 +1745,7 @@ window.addEventListener('beforeunload',e=>{
 });
 function saveShortcut(event){if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'&&state.user!==null&&!state.saving&&!state.reauthOpen&&!(typeof document!=='undefined'&&document.querySelector?.('#modal-root .modal'))&&TYPES[state.route]&&state.current?.status==='draft'&&state.current.period===defaultPeriod(state.current.type)){event.preventDefault();saveCurrent().catch(()=>{})}}
 document.addEventListener('keydown',saveShortcut);
+$('#app').addEventListener('phone-workspace-nav',openPhoneWorkspace);
+globalThis.matchMedia?.('(max-width: 760px)')?.addEventListener?.('change',syncPhoneOverview);
 initializeToasts($('#toast-root'));
 init();

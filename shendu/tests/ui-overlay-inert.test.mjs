@@ -86,9 +86,9 @@ test('opening reminder can close while reading; retry and lunar dates belong to 
   assert.equal(app.inert,false);
 });
 
-function openReminderFor(accountId, day, request) {
+function openReminderFor(accountId, day, request, manual = false) {
   showOpeningReminder({
-    accountId, day, request, records: [], earliestVerification: () => day,
+    accountId, day, request, manual, records: [], earliestVerification: () => day,
     lunarDates: ui.dateMarkLunar, esc: escape, ...controls, render: ui.renderMarkup,
     isCurrent: () => true,
   });
@@ -125,6 +125,25 @@ test('the footer checkbox immediately sets or cancels the reminder preference fo
   open('alice', '2027-01-01');
   assert.ok($('.opening-reminder'));
   assert.equal($('.opening-footer [role="checkbox"]').getAttribute('aria-checked'), 'false');
+});
+
+test('opening the phone reminder manually preserves the muted day until explicitly changed', async t => {
+  t.after(() => { controls.closeModal(true); win.localStorage.clear(); });
+  const open = manual => openReminderFor('manual', '2026-12-12', async () => ({entries: []}), manual);
+  const checkbox = () => $('.opening-footer [role="checkbox"]');
+  open(false);
+  checkbox().click();
+  controls.closeModal(true);
+  open(true);
+  assert.equal(checkbox().getAttribute('aria-checked'), 'true');
+  controls.closeModal(true);
+  open(false);
+  assert.equal($('.opening-reminder'), null);
+  open(true);
+  checkbox().click();
+  controls.closeModal(true);
+  open(false);
+  assert.equal(checkbox().getAttribute('aria-checked'), 'false');
 });
 
 test('when browser storage is blocked the reminder remains usable and can be shown on re-entry', async t => {

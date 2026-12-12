@@ -19,10 +19,12 @@ export function openingTasks(records, day, earliestVerification) {
 }
 
 export function showOpeningReminder({day, accountId, records, earliestVerification, lunarDates, esc, openModal, closeModal,
-  request, render, isCurrent, onDaily, onVerify, onDates}) {
+  request, render, isCurrent, onDaily, onVerify, onDates, manual = false}) {
   const muteKey = `shendu.opening-reminder.muted-day.${accountId}`;
+  let muted = false;
   try {
-    if (window.localStorage.getItem(muteKey) === day) return;
+    muted = window.localStorage.getItem(muteKey) === day;
+    if (muted && !manual) return;
   } catch {
     // Browsers can deny storage access. The reminder still opens normally.
   }
@@ -55,7 +57,7 @@ export function showOpeningReminder({day, accountId, records, earliestVerificati
     </div>
     <footer class="opening-footer">
       <div class="opening-preference">
-        <label for="opening-mute-today"><input id="opening-mute-today" type="checkbox">今天不再提醒</label>
+        <label for="opening-mute-today"><input id="opening-mute-today" type="checkbox"${muted ? ' checked' : ''}>今天不再提醒</label>
         <small role="status" data-mute-status></small>
       </div>
       <button type="button" class="btn btn-primary" data-close>知道了</button>

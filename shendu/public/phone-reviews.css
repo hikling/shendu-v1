@@ -1,0 +1,591 @@
+/* A phone chapter keeps each mounted review field in its own frosted panel. */
+@media (max-width: 760px) {
+  .daily-immersive .main:has(.daily-flow) {
+    margin: 0;
+    padding: 0;
+  }
+
+  .daily-flow.daily-art-flow {
+    --daily-ink: var(--m-ink);
+    --daily-deep: var(--m-deep);
+    --daily-accent: var(--m-main);
+    --daily-stage-color: var(--m-ink);
+    --ink-2: var(--m-sub);
+    --muted: var(--m-sub);
+    --review-bottom: max(12px, env(safe-area-inset-bottom));
+    --review-writing-height: clamp(125px, 50svh - 283px, 165px);
+    min-height: calc(100dvh - env(safe-area-inset-top));
+    padding: 0 max(var(--m-gutter), env(safe-area-inset-right))
+      var(--review-bottom) max(var(--m-gutter), env(safe-area-inset-left));
+    background: transparent;
+    color: var(--m-ink);
+    font-family: var(--mobile-sans);
+  }
+
+  .daily-flow[data-mobile-chapters="true"],
+  .daily-flow[data-mobile-chapters="true"] #daily-editor:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Keep native exit and save actions, with the category and period centered. */
+  .daily-art-flow .daily-flow-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    min-height: 75px;
+    padding: 8px clamp(69px, 21vw, 85px);
+  }
+
+  .daily-flow-head .daily-stage {
+    white-space: normal;
+    text-align: center;
+  }
+
+  .daily-flow-head #daily-current-group {
+    color: var(--m-ink);
+    font: 800 clamp(17px, 4.9vw, 20px)/1.25 var(--mobile-songti);
+    letter-spacing: .02em;
+  }
+
+  .daily-flow .daily-flow-head > time {
+    min-width: 0;
+    color: var(--m-sub);
+    font: 450 12.5px/1.45 var(--mobile-sans);
+    letter-spacing: .01em;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .daily-flow-head .daily-top-actions {
+    position: absolute;
+    inset: 0;
+    justify-content: space-between;
+    gap: 0;
+    pointer-events: none;
+  }
+
+  .daily-flow-head .daily-top-actions button,
+  .mobile-chapter-tabs,
+  #daily-editor .daily-prompt:not([hidden]),
+  #daily-editor .daily-flow-footer {
+    border: 1px solid #ffffffbf;
+    border-top-color: #fffffff5;
+    background: var(--m-glass-surface);
+    -webkit-backdrop-filter: var(--m-glass-blur);
+    backdrop-filter: var(--m-glass-blur);
+    box-shadow: var(--m-shadow-glass);
+  }
+
+  .daily-flow-head .daily-top-actions button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 44px;
+    border-radius: 999px;
+    padding: 0 11px;
+    color: var(--m-main);
+    font: 650 13px/1.4 var(--mobile-sans);
+    letter-spacing: 0;
+    pointer-events: auto;
+  }
+
+  .daily-flow-head .daily-top-actions .daily-exit {
+    order: -1;
+    width: 44px;
+    padding: 0;
+    font-size: 0;
+    color: var(--m-ink);
+  }
+
+  .daily-flow-head .daily-exit::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border: solid currentColor;
+    border-width: 0 0 1.8px 1.8px;
+    transform: translateX(2px) rotate(45deg);
+  }
+
+  .daily-flow-head .daily-exit .mobile-action-arrow,
+  .daily-flow:has(.mobile-review-top-save:not([hidden])) #save-draft,
+  .daily-flow[data-mobile-chapters="true"] .daily-question-heading,
+  .mobile-chapter-eyebrow,
+  .mobile-tab-idx {
+    display: none !important;
+  }
+
+  .daily-art-flow .daily-intro {
+    align-self: center;
+    margin: auto;
+    padding: 8svh 6px;
+  }
+
+  .daily-art-flow #daily-intro-text {
+    color: var(--m-ink);
+    font-size: clamp(23px, 6.5vw, 34px);
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+
+  #daily-intro #daily-start {
+    min-height: 48px;
+    background: var(--m-primary);
+    color: white;
+  }
+
+  #daily-editor:not([hidden]) {
+    min-width: 0;
+    flex: 1;
+    gap: 14px;
+    margin: 0;
+    padding: 0 0 108px;
+  }
+
+  .mobile-chapter-tabs {
+    display: flex;
+    align-items: stretch;
+    padding: 4px;
+    border-radius: 28px;
+    background: var(--m-glass-tray);
+  }
+
+  .mobile-chapter-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 2px;
+    border: 0;
+    border-radius: 23px;
+    background: transparent;
+    font: 500 14px/1.35 var(--mobile-sans);
+    color: var(--m-sub);
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-chapter-tab strong {
+    font-weight: inherit;
+  }
+
+  .mobile-chapter-tab.is-active {
+    color: var(--m-main);
+    font-weight: 700;
+    background: linear-gradient(145deg, #fff, #ffffffbd);
+    box-shadow: inset 0 0 0 1px #fff, 0 2px 6px color-mix(in srgb, var(--m-deep) 14%, transparent);
+  }
+
+  .mobile-chapter-banner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(61px, 20vw, 84px);
+    gap: 6px;
+    align-items: center;
+    margin: 13px 3px 0 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-chapter-banner .mobile-chapter-title {
+    margin: 0;
+    color: var(--m-ink);
+    font: 800 clamp(23px, 6.5vw, 28px)/1.35 var(--mobile-songti);
+  }
+
+  .mobile-chapter-quote {
+    margin: 5px 0 0;
+    font: 450 13px/1.5 var(--mobile-sans);
+    color: var(--m-sub);
+    text-wrap: balance;
+  }
+
+  .mobile-chapter-art img {
+    display: block;
+    width: 100%;
+    height: 72px;
+    object-fit: contain;
+    pointer-events: none;
+  }
+
+  #daily-editor .daily-editor-content,
+  #daily-editor .daily-pane:not([hidden]),
+  #daily-editor .folio-card {
+    display: grid;
+    gap: 15px;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    padding: 0;
+  }
+
+  #daily-editor .daily-prompt:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+    padding: 18px 17px;
+    border-radius: 26px;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-folio-title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 7px;
+  }
+
+  .mobile-folio-title-row .mobile-prompt-title {
+    margin: 0;
+    color: var(--m-ink);
+    font: 800 clamp(16px, 4.48vw, 18px)/1.5 var(--mobile-songti);
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-folio-tag {
+    flex: none;
+    color: var(--m-sub);
+    font: 500 12.5px/1.5 var(--mobile-sans);
+  }
+
+  .mobile-folio-tag.is-required {
+    color: #953c41;
+  }
+
+  .mobile-prompt-desc {
+    color: var(--m-sub);
+    font: 400 13px/1.55 var(--mobile-sans);
+    margin: 5px 0 0;
+  }
+
+  /* The answer hint is already printed in each writing well. */
+  :is(.reflection-question, .extended-answer-prompt, .extended-title-prompt) .mobile-prompt-desc {
+    display: none;
+  }
+
+  #daily-editor .daily-prompt:has(.add-item) {
+    padding-bottom: 5px;
+  }
+
+  #daily-editor .daily-prompt :is(.question-embedded, .item-list, .item-row, .daily-answer) {
+    margin: 0;
+    min-width: 0;
+  }
+
+  #daily-editor .daily-answer,
+  #daily-editor .daily-editor-content :is(.gauge-card, .daily-date-picker) {
+    padding: 0;
+    border: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  #daily-editor .daily-answer:not(:only-child) {
+    border-bottom: 1px solid var(--m-line);
+    border-radius: 0;
+  }
+
+  #daily-editor .daily-answer > summary {
+    min-height: 44px;
+    padding: 7px 0;
+    gap: 8px;
+  }
+
+  #daily-editor .daily-answer:only-child[open] > summary {
+    display: none;
+  }
+
+  #daily-editor .daily-answer > .item-row {
+    padding: 0;
+    gap: 6px;
+  }
+
+  #daily-editor .daily-answer:not(:only-child) > .item-row {
+    padding-bottom: 10px;
+  }
+
+  #daily-editor .daily-answer .remove-btn {
+    min-width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+
+  #daily-editor .add-item {
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 0;
+    border: 0;
+    background: transparent;
+    color: var(--m-main);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  #daily-editor .daily-prompt:not(.daily-finance-prompt) textarea,
+  #daily-editor .gauge-number-field {
+    min-width: 0;
+    border: 1px solid #ffffffde;
+    border-radius: 16px;
+    color: #1c2c39;
+    background: var(--m-glass-well);
+    box-shadow: var(--m-shadow-well);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  #daily-editor .daily-prompt:not(.daily-finance-prompt) textarea {
+    padding: 13px 14px;
+    font: 400 16px/1.85 var(--mobile-sans);
+    letter-spacing: 0;
+    scroll-margin-block: 24px calc(106px + var(--review-bottom));
+  }
+
+  #daily-editor .daily-prompt .extended-title-input {
+    --review-writing-height: 56px;
+    line-height: 1.65;
+  }
+
+  #daily-editor .daily-prompt .extended-title-input[readonly] {
+    --review-writing-height: 84px;
+  }
+
+  #daily-editor .daily-prompt:not(.daily-finance-prompt) textarea::placeholder,
+  #daily-editor .gauge-reading input::placeholder {
+    font: 400 16px/1.65 var(--mobile-sans);
+    color: #536172;
+    opacity: 1;
+  }
+
+  #daily-editor .daily-prompt:not(.daily-finance-prompt) textarea:focus-visible,
+  #daily-editor .gauge-number-field:has(input:focus-visible) {
+    outline: 2px solid var(--m-main);
+    outline-offset: 1px;
+    background: #ffffffdf;
+  }
+
+  #daily-editor .daily-contingency-field + .daily-contingency-field {
+    margin-top: 0;
+  }
+
+  #daily-editor .daily-contingency-field label {
+    display: block;
+    margin: 0 0 7px;
+    font: 500 14px/1.5 var(--mobile-sans);
+    color: var(--m-ink);
+  }
+
+  #daily-editor .daily-date-picker {
+    align-self: center;
+  }
+
+  #daily-editor .daily-calendar-selection {
+    color: var(--m-ink);
+    font-size: 14px;
+    margin-bottom: 12px;
+  }
+
+  #daily-editor .daily-flow-error {
+    margin: 0;
+    font-size: 14px;
+  }
+
+  #daily-editor .daily-step-note {
+    margin: 0;
+    font-size: 13px;
+    color: var(--m-sub);
+  }
+
+  #daily-editor .metric-row {
+    gap: 12px;
+  }
+
+  #daily-editor .gauge-card {
+    --gauge: var(--m-main);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "state reading" "ref ref";
+    align-items: center;
+    gap: 14px 8px;
+  }
+
+  #daily-editor .gauge-reference {
+    grid-area: ref;
+    padding: 0 5px;
+    border: 0;
+  }
+
+  #daily-editor .gauge-reference-head {
+    display: flex;
+    margin-bottom: 17px;
+    gap: 3px 7px;
+    color: var(--m-sub);
+    font: 500 12px/1.4 var(--mobile-sans);
+  }
+
+  #daily-editor .gauge-state {
+    grid-area: state;
+    min-height: 0;
+    display: grid;
+    gap: 1px;
+    margin: 0;
+    padding: 0;
+    font-size: 13px;
+    color: var(--m-sub);
+  }
+
+  #daily-editor .gauge-reading {
+    grid-area: reading;
+    min-width: 0;
+  }
+
+  #daily-editor .gauge-number-field {
+    gap: 7px;
+    min-height: 48px;
+    padding: 2px 12px;
+  }
+
+  #daily-editor .gauge-reading input {
+    height: 44px;
+    font-size: 22px;
+    line-height: 1.25;
+  }
+
+  #daily-editor .gauge-unit {
+    font-size: 13px;
+    color: var(--m-sub);
+  }
+
+  #daily-editor .gauge-input-hint,
+  #daily-editor .gauge-card:has(:placeholder-shown) .gauge-state {
+    display: none;
+  }
+
+  #daily-editor .gauge-card:has(:placeholder-shown) .gauge-reading {
+    grid-column: 1 / -1;
+  }
+
+  #daily-editor .gauge-reading input:placeholder-shown {
+    flex: 1;
+    font-size: 16px;
+  }
+
+  #daily-editor .gauge-scale > span {
+    white-space: nowrap;
+  }
+
+  /* Keep the actions in reach independently of the chapter length. On a
+     short viewport the buttons return to normal flow for keyboard access. */
+  #daily-editor .daily-flow-footer {
+    position: fixed;
+    left: max(14px, env(safe-area-inset-left));
+    right: max(14px, env(safe-area-inset-right));
+    bottom: var(--review-bottom);
+    z-index: 3;
+    width: auto;
+    margin: auto 0 0;
+    padding: 6px 7px 7px;
+    border-radius: 32px;
+    grid-template-columns: minmax(78px, 1fr) minmax(0, 1.8fr);
+    gap: 2px 8px;
+    background: var(--m-glass-elevated);
+    -webkit-backdrop-filter: var(--m-glass-blur-heavy);
+    backdrop-filter: var(--m-glass-blur-heavy);
+    box-shadow: var(--m-shadow-floating);
+  }
+
+  #daily-editor .daily-flow-footer .save-state {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    font: 450 12px/1.5 var(--mobile-sans);
+    color: var(--m-sub);
+    text-align: center;
+  }
+
+  #daily-editor .daily-flow-actions {
+    grid-column: 2;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  #daily-editor .daily-flow-footer .btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 46px;
+    padding: 8px;
+    gap: 6px;
+    justify-content: center;
+    border-radius: 99px;
+    font: 630 14px/1.4 var(--mobile-sans);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  #daily-editor .daily-flow-footer .btn-primary {
+    color: white;
+    background: var(--m-primary);
+    border-color: #fff7;
+    box-shadow: inset 0 1px 1px #ffffff7f, 0 4px 10px -6px var(--m-deep);
+  }
+
+  #daily-editor .daily-flow-footer [data-daily-back]::before {
+    content: "←";
+  }
+
+  #daily-editor :is(button, input, summary) {
+    scroll-margin-block: 20px calc(106px + var(--review-bottom));
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    #daily-editor .daily-flow-footer { background: #fafcfe; }
+  }
+
+  @media (max-width: 359px) {
+    .daily-art-flow .daily-flow-head {
+      min-height: 68px;
+      padding-inline: 67px;
+    }
+
+    .daily-flow .daily-flow-head > time {
+      font-size: 11.5px;
+    }
+
+    .daily-flow-head .daily-top-actions .mobile-review-top-save {
+      min-width: 44px;
+      font-size: 12px;
+      padding-inline: 8px;
+    }
+
+    .mobile-chapter-tab,
+    #daily-editor .daily-flow-footer .btn {
+      font-size: 13px;
+    }
+
+    .mobile-chapter-banner {
+      grid-template-columns: minmax(0, 1fr) 54px;
+      margin: 9px 0 0 3px;
+    }
+
+    .mobile-chapter-art img {
+      height: 56px;
+    }
+
+    #daily-editor .daily-prompt:not([hidden]) {
+      padding-inline: 12px;
+    }
+  }
+
+  @media (max-height: 520px) {
+    #daily-editor:not([hidden]) { padding-bottom: 0; }
+    #daily-editor .daily-flow-footer {
+      position: relative;
+      inset: auto;
+      width: 100%;
+    }
+  }
+}

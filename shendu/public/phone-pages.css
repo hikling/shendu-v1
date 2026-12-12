@@ -1,0 +1,623 @@
+/* The archive, verification and personal pages share the same phone artboard.
+   Keep existing controls mounted; the switchers only change the visible pane. */
+@media (max-width: 760px) {
+  #app :is(.history-page, .actions-page, .workspace-page) {
+    --page-inset: clamp(13px, 4.6vw, 19px);
+    --workspace-ink: var(--m-ink);
+    --workspace-tone: var(--m-main);
+    --workspace-muted: var(--m-sub);
+    --workspace-line: var(--m-line);
+    color: var(--m-ink);
+    font: 15px/1.55 var(--mobile-sans);
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Page titles and primary shortcuts */
+  #app :is(.history-page, .actions-page, .date-marks-page) .history-hero,
+  #app .workspace-page .workspace-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    min-height: 92px;
+    margin: 0;
+    padding: 25px 3px 19px;
+    border: none;
+    background: none;
+    box-shadow: none;
+  }
+  #app :is(.history-page, .actions-page, .date-marks-page) .history-hero-copy,
+  #app .workspace-page .workspace-hero-copy {
+    display: contents;
+  }
+  #app :is(.history-page, .actions-page, .workspace-page) h1 {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    color: var(--m-ink);
+    font: 800 clamp(25px, 7.6vw, 30px)/1.32 var(--mobile-songti);
+    letter-spacing: .01em;
+    overflow-wrap: anywhere;
+  }
+  #app :is(.history-page, .actions-page, .date-marks-page) :is(.history-hero-art, .history-hero-note),
+  #app .workspace-hero :is(.workspace-hero-art, .workspace-description),
+  #app .date-marks-today,
+  #app .history-page .history-ledger-image { display: none; }
+  #app :is(.workspace-stage, .workspace-backup) .workspace-hero .workspace-description {
+    display: block;
+    flex-basis: 100%;
+    order: 2;
+    margin: 1px 0 0;
+    color: var(--m-sub);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  #app :is(.history-hero-actions, .date-marks-hero-actions, .workspace-hero-action) {
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+  }
+  #app :is(.history-page, .actions-page) .history-write,
+  #app .date-marks-page :is(.date-marks-create, .date-section-add),
+  #app .workspace-page :is(.workspace-return, .mobile-workspace-close) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 44px;
+    height: auto;
+    padding: 8px 13px;
+    margin: 0;
+    color: var(--m-ink);
+    font: 650 14px/1.4 var(--mobile-sans);
+    text-align: left;
+    white-space: normal;
+    border-radius: 24px;
+    border: 1px solid #ffffffdf;
+    background: var(--m-glass-tray);
+    box-shadow: var(--m-shadow-glass);
+    -webkit-backdrop-filter: var(--m-glass-blur);
+    backdrop-filter: var(--m-glass-blur);
+  }
+  #app .workspace-page .mobile-workspace-close { width: 44px; padding: 0; font-size: 24px; }
+  #app .history-page .history-hero { gap: 6px; }
+  #app .history-page .history-hero .history-write { padding-inline: 11px; }
+  #app .history-page .history-hero .history-write .mobile-action-arrow { display: none; }
+  #app .history-page h1 { flex-grow: 0; }
+  #app .history-page .history-hero-actions { order: 1; margin-left: auto; }
+  #app .history-page .history-archive-visual {
+    container-type: normal;
+    aspect-ratio: auto;
+    width: auto;
+    margin: 0;
+  }
+  #app .history-page .history-ledger-count {
+    position: static;
+    width: auto;
+    height: auto;
+    align-items: baseline;
+    gap: 3px;
+    padding: 0;
+    color: var(--m-sub);
+  }
+  #app .history-page .history-ledger-count :is(strong, span) { font: 500 13px/1.4 var(--mobile-sans); }
+  #app .history-page .history-ledger-count::before { content: "共"; font-size: 13px; }
+
+  /* Glass across independent surfaces, never on a row and its parent together. */
+  #app :is(.history-page .history-record-grid, .actions-page .action-archive-card,
+            .actions-page .actions-empty, .date-marks-upcoming, .date-mark-card,
+            .date-mark-empty, .date-marks-page [data-date-calendar],
+            .date-marks-page [data-date-agenda], .workspace-settings-menu,
+            .workspace-page .workspace-panel, .workspace-stage .stage-settings-section) {
+    min-width: 0;
+    border-radius: 26px;
+    border: 1px solid #ffffffce;
+    border-top-color: #fffffff2;
+    background: var(--m-glass-surface);
+    box-shadow: var(--m-shadow-glass);
+    -webkit-backdrop-filter: var(--m-glass-blur);
+    backdrop-filter: var(--m-glass-blur);
+  }
+
+  /* Archive controls. Month is available as soon as a year is selected. */
+  #app .history-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0 0 14px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  #app .history-page:has(.mobile-history-chips) .history-type-filter,
+  #app .history-month-filter:has(select:disabled) { display: none; }
+  #app .history-filters:has(#history-month:disabled) { grid-template-columns: minmax(0, 1fr) 110px; }
+  #app .history-filters .history-search-field { grid-column: 1 / -1; }
+  #app .history-filters:has(#history-month:disabled) .history-search-field { grid-column: 1; }
+  #app .history-filter-caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #app .history-page :is(.history-search, .history-filter-select [data-slot="select-trigger"], .history-filter-select select:not(.sd-choice-native)),
+  .mobile-history-chips {
+    min-width: 0;
+    border-radius: 26px;
+    border: 1px solid #ffffffdf;
+    background: var(--m-glass-tray);
+    box-shadow: var(--m-shadow-glass);
+    -webkit-backdrop-filter: var(--m-glass-blur);
+    backdrop-filter: var(--m-glass-blur);
+    color: var(--m-ink);
+  }
+  #app .history-page :is(.history-search, .history-filter-select [data-slot="select-trigger"], .history-filter-select select:not(.sd-choice-native)) {
+    min-height: 46px;
+    height: 46px;
+    padding: 0 29px 0 13px;
+    font-size: 16px;
+  }
+  #app .history-page .history-filter-select .sd-select [data-slot="select-trigger"] {
+    padding-inline: 13px 10px;
+    font-size: 14px;
+    gap: 4px;
+  }
+  #app .history-page .history-search:placeholder-shown { padding-right: 8px; }
+  #app .history-page .history-search:not(:placeholder-shown) { padding-right: 43px; }
+  @media (max-width: 355px) {
+    #app .history-page .history-search:placeholder-shown { padding-inline: 10px 4px; }
+    #app .history-page .history-search-field .history-search::placeholder { font-size: 13px; }
+    #app .history-filters:has(#history-month:disabled) { grid-template-columns: minmax(0, 1fr) 100px; }
+    #app .history-page .history-filter-select .sd-select [data-slot="select-trigger"] { padding-inline: 10px 7px; font-size: 13px; }
+  }
+  #app .history-page .history-search::placeholder { color: var(--m-sub); opacity: .95; font-size: 14px; }
+  #app .history-page .history-search-clear:not([hidden]) {
+    width: 38px;
+    height: 38px;
+    right: 4px;
+    font-size: 20px;
+  }
+  .mobile-history-chips {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+    padding: 4px;
+  }
+  .mobile-history-chip {
+    flex: 1 0 auto;
+    min-height: 42px;
+    border: none;
+    border-radius: 22px;
+    background: transparent;
+    color: var(--m-sub);
+    padding: 0 3px;
+    font: 500 13px/1.4 var(--mobile-sans);
+    white-space: nowrap;
+  }
+  .mobile-history-chip.is-active {
+    background: linear-gradient(145deg, #fff, #ffffffbd);
+    box-shadow: inset 0 0 0 1px #fff, 0 2px 5px color-mix(in srgb, var(--m-deep) 13%, transparent);
+    color: var(--m-main);
+    font-weight: 700;
+  }
+  #app .history-page .history-results-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    margin: 8px 0;
+    padding: 0 3px;
+  }
+  #app .history-page .archive-section-title-row::after,
+  #app .history-page #history-results-desc { display: none; }
+  #app .history-page .archive-section-label { flex-wrap: wrap; gap: 7px; }
+  #app .history-page #history-records-title { font-size: 19px; }
+  #app .history-page .archive-section-count :is(strong, span) { font-size: 13px; color: var(--m-sub); }
+  #app .history-page .history-reset { min-height: 44px; font-size: 13px; padding: 0; }
+
+  /* Compact record stream, retaining each native record button. */
+  #app .history-page .history-record-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0 var(--page-inset);
+  }
+  #app .history-page .history-record {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(43px, 15vw, 64px);
+    gap: 5px 10px;
+    align-items: center;
+    padding: 16px 0;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    transform: none;
+  }
+  #app .history-record-grid > :not(:first-child) .history-record,
+  #app .history-page .history-record + .history-record { border-top: 1px solid var(--m-line); }
+  #app .history-record .history-record-body { display: contents; }
+  #app .history-record .history-record-top { justify-content: start; gap: 6px; }
+  #app .history-record :is(.history-status, .history-category) {
+    letter-spacing: 0;
+    text-shadow: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  #app .history-record .history-status i { background: currentColor; box-shadow: none; width: 4px; height: 4px; }
+  #app .history-record .history-record-foot,
+  #app .history-record .history-record-art::before { display: none; }
+  #app .history-record .history-record-copy { gap: 3px; padding: 0; }
+  #app .history-record :is(.history-category, .history-status, .history-period-weekday, .history-record-period) {
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    font: 500 13px/1.5 var(--mobile-sans);
+    color: var(--m-sub);
+  }
+  #app .history-record .history-record-title {
+    color: var(--m-ink);
+    font-size: 16px;
+    line-height: 1.5;
+    letter-spacing: 0;
+    -webkit-line-clamp: 2;
+  }
+  #app .history-record .history-record-title.is-period-title { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+  #app .history-record .history-record-excerpt { font-size: 14px; line-height: 1.55; color: var(--m-sub); -webkit-line-clamp: 1; }
+  #app .history-record .history-record-art {
+    grid-area: 1 / 2 / 3;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    align-self: center;
+  }
+  #app .history-record .history-record-art img { filter: none; }
+
+  @media (min-width: 380px) {
+    #app .history-record:has(.history-record-period) {
+      grid-template-columns: max-content minmax(0, 1fr) clamp(43px, 15vw, 64px);
+      gap: 4px 8px;
+    }
+    #app .history-record:has(.history-record-period) .history-record-copy { display: contents; }
+    #app .history-record:has(.history-record-period) .history-record-art { grid-area: 1 / 3 / 4; }
+    #app .history-record:has(.history-record-period) :is(.history-record-title, .history-record-excerpt) { grid-column: 1 / 3; }
+    #app .history-record .history-record-period { justify-content: end; gap: 2px 4px; }
+    #app .history-record :is(.history-period-weekday, .history-record-period) { font-size: 12px; }
+  }
+
+  /* Verification details keep the original action and both dates readable. */
+  .actions-page[data-mobile-actions-view="pending"] .actions-section:not(.actions-section-pending),
+  .actions-page[data-mobile-actions-view="verified"] .actions-section-pending,
+  .actions-page[data-mobile-actions-view] .actions-section > .actions-section-head { display: none; }
+  #app .actions-page .actions-section { margin: 0; padding: 0; }
+  #app .actions-page .actions-pending-surface,
+  #app .history-page .history-empty,
+  #app .date-marks-page .date-marks-dashboard,
+  #app .date-marks-page .date-marks-sidebar {
+    border: none;
+    background: none;
+    padding: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  #app .actions-page .action-archive-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  #app .actions-page .action-archive-card { padding: var(--page-inset); }
+  #app .actions-page .action-archive-body {
+    grid-template-columns: minmax(0, 1fr) clamp(58px, 19vw, 80px);
+    gap: 10px 12px;
+    align-items: center;
+    padding: 10px 0;
+    min-height: 0;
+  }
+  #app .actions-page .action-archive-copy { padding: 0; min-width: 0; align-self: center; }
+  #app .actions-page .action-archive-art { grid-row: 1; align-self: center; height: auto; aspect-ratio: 1; margin: 0; }
+  #app .actions-page .action-archive-art span,
+  #app .actions-page .action-archive-art::before { display: none; }
+  #app .actions-page .action-archive-art img { filter: none; }
+  #app .actions-page .action-archive-top :is(.history-category, .action-state) {
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    color: var(--m-sub);
+  }
+  #app .actions-page .action-archive-top :is(.today, .overdue) { color: #a2323a; }
+  #app .actions-page .action-archive-top .verified { color: #056257; }
+  #app .actions-page .action-state i { background: currentColor; box-shadow: none; }
+  #app .actions-page .action-record-period { color: var(--m-sub); margin: 0 0 4px; }
+  #app .actions-page .action-archive-copy h3 { font-size: 19px; line-height: 1.5; color: var(--m-ink); }
+  #app .actions-page :is(.history-category, .action-record-period, .action-state) { font-size: 13px; white-space: normal; }
+  #app .actions-page .action-archive-body > .verification-times {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(134px, 100%), 1fr));
+    grid-column: 1 / -1;
+    gap: 8px;
+    padding: 0;
+    margin: 0;
+    border: none;
+  }
+  #app .actions-page .verification-times :is(small, strong) { font-size: 13px; line-height: 1.55; color: var(--m-sub); white-space: normal; }
+  #app .actions-page .verification-times .badge { grid-column: 1 / -1; justify-self: start; }
+  #app .actions-page .action-reading { border: none; background: none; box-shadow: none; }
+  #app .actions-page :is(.action-reading-plan, .action-reading-outcome > section) { padding: 8px 0; }
+  #app .actions-page .action-reading h4 { font-size: 13px; color: var(--m-sub); }
+  #app .actions-page .action-reading p { font-size: 16px; line-height: 1.7; margin: 3px 0 0; color: var(--m-ink); }
+  #app .actions-page .action-reading-outcome { grid-template-columns: minmax(0, 1fr); background: none; border-top: 1px solid var(--m-line); }
+  #app .actions-page .action-reading-outcome > section + section { border-left: 0; border-top: 1px solid var(--m-line); }
+  #app .actions-page .action-archive-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+    padding-top: 12px;
+    margin-top: 8px;
+    border-top: 1px solid var(--m-line);
+  }
+  #app .actions-page :is(.action-record-open, .action-verify-button) {
+    padding: 8px 0;
+    flex: 0 1 auto;
+    gap: 4px;
+    border: none;
+    border-radius: 24px;
+    box-shadow: none;
+    background: none;
+    min-height: 44px;
+    font-size: 14px;
+    color: var(--m-main);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #app .actions-page .action-verify-button:not(:disabled) { color: white; padding-inline: 12px; background: var(--m-primary); }
+  #app .actions-page .action-verify-button:disabled { opacity: 1; color: var(--m-sub); }
+  #app :is(.history-page .history-empty, .actions-page .actions-empty) {
+    display: grid;
+    grid-template-columns: clamp(64px, 21vw, 100px) minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    min-height: 0;
+    padding-block: 22px;
+    text-align: left;
+  }
+  #app .actions-page .actions-empty { padding-inline: var(--page-inset); }
+  #app :is(.history-empty, .actions-empty) img { width: 100%; height: auto; margin: 0; }
+  #app :is(.history-empty, .actions-empty) h3 { font-size: 17px; line-height: 1.45; margin: 0; color: var(--m-ink); }
+  #app :is(.history-empty, .actions-empty) p { font-size: 14px; line-height: 1.6; margin: 5px 0; color: var(--m-sub); }
+
+  /* Upcoming events and the full calendar keep their own mounted controls. */
+  .date-marks-page[data-mobile-marks-view="list"] .date-marks-dashboard > [data-date-calendar],
+  .date-marks-page[data-mobile-marks-view="list"] .date-marks-sidebar > [data-date-agenda],
+  .date-marks-page[data-mobile-marks-view="calendar"] [data-date-contents]:has(.date-marks-register),
+  .date-marks-page[data-mobile-marks-view="calendar"] .date-marks-sidebar > [data-date-upcoming] { display: none; }
+  #app .date-marks-page .date-marks-dashboard:not([hidden]),
+  #app .date-marks-page .date-marks-sidebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin: 0;
+  }
+  #app .date-marks-page .date-marks-dashboard { overflow: visible; }
+  #app .date-marks-page :is(.date-marks-calendar-today, .date-marks-calendar-add) { min-height: 44px !important; }
+  #app .date-marks-page .date-marks-calendar-agenda.sd-surface { border-bottom: none !important; }
+  #app .date-marks-page .date-marks-upcoming { padding: var(--page-inset); }
+  #app .date-marks-page .date-mark-section-head { margin-bottom: 6px; }
+  #app .date-marks-page .date-mark-section-head h2::before { display: none; }
+  #app .date-marks-page .date-marks-upcoming-list { gap: 0; margin: 0; }
+  #app .date-marks-page .date-marks-upcoming-row {
+    display: grid;
+    grid-template-columns: 43px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 3px 12px;
+    margin: 0;
+    padding: 14px 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  #app .date-marks-page .date-marks-upcoming-row + .date-marks-upcoming-row { border-top: 1px solid var(--m-line); }
+  #app .date-marks-upcoming-row .date-upcoming-stamp { width: 43px; height: 48px; border-radius: 16px; }
+  #app .date-marks-upcoming-row .date-marks-upcoming-title { font-size: 16px; color: var(--m-ink); }
+  #app .date-marks-upcoming-row .date-marks-upcoming-meta { font-size: 13px; line-height: 1.55; color: var(--m-sub); }
+  #app .date-marks-upcoming-row .date-marks-upcoming-days { font-size: 13px; color: var(--m-ink); }
+  #app .date-marks-upcoming-row .date-marks-upcoming-days strong { font-size: 21px; color: var(--m-main); }
+  #app .date-marks-page :is(.date-mark-section-head h2, .date-register-head h2, .date-section-title) { font-size: 20px; color: var(--m-ink); }
+  #app .date-marks-page .date-marks-register { margin-top: 20px; }
+  #app .date-marks-page .date-marks-showcase-groups { gap: 18px; }
+  #app .date-marks-page .date-mark-list { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  #app .date-marks-page .date-mark-empty { padding: 18px; line-height: 1.6; font-size: 14px; color: var(--m-sub); }
+  #app .date-marks-page .date-mark-cover { background: linear-gradient(140deg, #fff8, #ffffff18); }
+  #app .date-marks-page .date-mark-cover::before,
+  #app .date-marks-page .date-mark-cover::after { display: none; }
+  #app .date-marks-page .date-mark-cover h3 { text-shadow: none; }
+  #app .date-marks-page .date-mark-cover h3 { font-size: 20px; color: var(--m-ink); }
+  #app .date-mark-card .date-card-action { min-height: 44px; }
+  #app .date-mark-card .date-mark-note { font-size: 15px; line-height: 1.65; color: var(--m-ink); }
+
+  /* Use natural document order except for the injected workspace switcher. */
+  #app .workspace-page:has(.mobile-workspace-tabs) {
+    display: flex;
+    flex-direction: column;
+  }
+  #app .workspace-page:has(.mobile-workspace-tabs) .workspace-hero { order: -1; }
+  #app .workspace-page .workspace-panel { padding: var(--page-inset); }
+  #app .workspace-page .workspace-panel :is(h2, h3) { line-height: 1.45; overflow-wrap: anywhere; }
+  #app .workspace-page .workspace-panel h2 { font-size: 20px; }
+  #app .workspace-settings .workspace-settings-menu {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0 var(--page-inset);
+  }
+  #app .workspace-settings .settings-menu-item {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) 12px;
+    align-items: center;
+    gap: 12px;
+    min-height: 76px;
+    height: auto;
+    padding: 12px 0;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    transform: none;
+    text-align: left;
+  }
+  #app .workspace-settings-menu > :not(:first-child) .settings-menu-item,
+  #app .workspace-settings .settings-menu-item + .settings-menu-item { border-top: 1px solid var(--m-line); }
+  #app .workspace-settings .settings-menu-item::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border: solid var(--m-sub);
+    border-width: 1.5px 1.5px 0 0;
+    transform: rotate(45deg);
+  }
+  #app .workspace-settings .workspace-setting-art { grid-area: 1 / 1; width: 36px; height: 36px; margin: 0; }
+  #app .workspace-settings .workspace-setting-copy { grid-area: 1 / 2; min-width: 0; }
+  #app .workspace-settings .workspace-setting-enter { display: none; }
+  #app .workspace-settings .settings-menu-item strong,
+  #app .workspace-settings .workspace-motion-copy label { font: 650 16px/1.45 var(--mobile-sans); color: var(--m-ink); }
+  #app .workspace-settings .settings-menu-item small,
+  #app .workspace-settings .workspace-motion-copy p { font-size: 13px; line-height: 1.55; color: var(--m-sub); margin: 3px 0 0; }
+  #app .workspace-settings .workspace-motion-form { margin: 16px 0 0; padding-block: 0 14px; }
+  #app .workspace-settings .workspace-preference-row { min-width: 0; gap: 10px; padding: 12px 0; border-color: var(--m-line); }
+  #app .workspace-settings .workspace-glass-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  #app .workspace-settings .workspace-range-control { width: 100%; min-width: 0; max-width: none; }
+  #app .workspace-range-control #settings-glass-opacity { flex: 1 1 52%; height: 30px; min-width: 120px; padding: 0; accent-color: var(--m-main); border: none; box-shadow: none; }
+  #app .workspace-range-control .workspace-range-reset { min-height: 40px; font-size: 13px; }
+
+  /* Keep the native checkbox and its accessible state; only draw a thumb. */
+  @media (forced-colors: none) {
+    #app .workspace-preference-row .sd-checkbox {
+      display: grid;
+      place-content: center;
+      position: relative;
+      width: 46px;
+      height: 44px;
+      border: 0;
+      box-shadow: none;
+      background: transparent;
+      border-radius: 24px;
+    }
+    #app .workspace-preference-row [data-slot="checkbox-indicator"] { display: none; }
+    #app .workspace-preference-row .sd-checkbox::before {
+      content: "";
+      width: 44px;
+      height: 27px;
+      border-radius: 16px;
+      background: #697b89;
+    }
+    #app .workspace-preference-row .sd-checkbox::after {
+      content: "";
+      position: absolute;
+      top: 11px;
+      left: 4px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: white;
+    }
+    #app .workspace-preference-row .sd-checkbox[data-state="checked"]::before { background: #087b85; }
+    #app .workspace-preference-row .sd-checkbox[data-state="checked"]::after { left: 20px; }
+  }
+  #app .workspace-settings .workspace-preferences-actions { padding: 0; margin-top: 2px; }
+  #app .workspace-settings .workspace-preferences-actions .btn {
+    width: 100%;
+    min-height: 46px;
+    border-radius: 24px;
+    background: var(--m-primary);
+    color: white;
+  }
+  #app .workspace-page :is(.workspace-backup-grid, .workspace-account-grid) { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  #app .workspace-page :is(.workspace-return, .btn, .settings-menu-item, .workspace-panel-head) { white-space: normal; }
+  #app .workspace-page .btn { min-height: 44px; }
+  #app .workspace-page :is(input:not([type="range"], [type="checkbox"], [type="radio"]), textarea, select),
+  #modal-root :is(.verification-dialog, .workspace-dialog) :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+    font-size: 16px;
+  }
+  #app .workspace-page .field :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+    max-width: 100%;
+    min-width: 0;
+    border-radius: 14px;
+    background: var(--m-glass-well);
+    box-shadow: var(--m-shadow-well);
+    color: var(--m-ink);
+  }
+  #app .workspace-page .guide-content { columns: 1; }
+  #app .workspace-page :is(.guide-content h3, .guide-step b, .settings-section-title h3, .subsection h3) { color: var(--m-ink); }
+  #app .workspace-page :is(.guide-content p, .guide-content li, .guide-step span, .settings-section-title p, .help) { color: var(--m-sub); }
+  #app .workspace-stage .subsection { background: var(--m-glass-tray); border-color: var(--m-line); }
+  #app .workspace-stage :is(.help, .settings-section-title p) { font-size: 13px; }
+  #app .workspace-page .guide-content :is(p, li) { font-size: 15px; line-height: 1.8; }
+  #app .workspace-page .activity-panel { padding: var(--page-inset); }
+  #app .workspace-page .stage-settings-section { padding: var(--page-inset); }
+  #app .workspace-page :is(.stage-settings-section, .workspace-panel, .workspace-details, .workspace-panel-head, .template-question-row) { min-width: 0; }
+  /* A single row would leave only ~40px for the actual Gregorian date at 320px. */
+  #modal-root .date-marks-dialog .date-mark-solar-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 7px;
+    padding: 6px;
+  }
+  #modal-root .date-marks-dialog .date-mark-solar-bar input.date-mark-solar-manual {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 9px;
+    font-size: 16px;
+  }
+  #modal-root .date-marks-dialog .date-mark-solar-trigger { grid-column: 2; min-height: 40px; }
+  #modal-root .date-marks-dialog :is(.date-mark-solar-lunar, .date-mark-solar-hint) { justify-self: start; white-space: normal; }
+  #modal-root .date-marks-dialog :is(.date-mark-solar-trigger[aria-expanded="true"], .date-mark-solar-preset.is-active) {
+    background: var(--route-deep, #913f65);
+    color: white;
+  }
+  #modal-root .date-marks-dialog .sd-solar-picker-popover { padding: 10px 6px; }
+  #modal-root .date-marks-dialog .date-mark-solar-head {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) 40px;
+    gap: 6px;
+  }
+  #modal-root .date-marks-dialog .date-mark-solar-ym {
+    grid-area: 1 / 1 / 2 / -1;
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+  }
+  #modal-root .date-marks-dialog .date-mark-solar-ym select[data-date-native] {
+    min-height: 40px !important;
+    padding: 4px !important;
+    font-size: 16px !important;
+  }
+  #modal-root .date-marks-dialog .date-mark-solar-arrow { width: 40px; height: 40px; }
+  #modal-root .date-marks-dialog .date-mark-solar-today { min-height: 40px !important; }
+  #modal-root .date-marks-dialog .date-mark-solar-presets {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.2fr 1fr;
+  }
+  #modal-root .date-marks-dialog .date-mark-solar-preset { min-height: 36px; padding: 4px 1px; }
+  #modal-root .date-marks-dialog .date-mark-lunar-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #modal-root .date-marks-dialog .date-mark-lunar-fields .field:first-child { grid-column: 1 / -1; }
+  #modal-root :is(.date-marks-dialog, .verification-dialog) .modal-actions .btn { min-height: 44px; }
+}
