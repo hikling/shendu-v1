@@ -30,21 +30,8 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         spinner.color = Palette.teal
         spinner.hidesWhenStopped = true
         configureRecovery()
-        let gesture = UILongPressGestureRecognizer(target: self, action: #selector(openSettings(_:)))
-        gesture.numberOfTouchesRequired = 2
-        gesture.minimumPressDuration = 0.70
-        // This shortcut only needs two fingers. Never hold a one-finger tap
-        // waiting for the shortcut recognizer to fail.
-        gesture.delaysTouchesBegan = false
-        gesture.delaysTouchesEnded = false
-        gesture.cancelsTouchesInView = false
-        view.addGestureRecognizer(gesture)
 
         if let saved = Connection.saved() { connect(saved) } else { presentSettings() }
-    }
-
-    @objc private func openSettings(_ sender: UILongPressGestureRecognizer) {
-        if sender.state == .began { presentSettings() }
     }
 
     @objc func presentSettings() {
@@ -127,6 +114,8 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         browser.scrollView.contentInsetAdjustmentBehavior = .never
         browser.scrollView.delaysContentTouches = false
         browser.scrollView.canCancelContentTouches = true
+        // A two-finger pinch must not start a pan that steals the next tap.
+        browser.scrollView.panGestureRecognizer.maximumNumberOfTouches = 1
         lockScale(browser)
         browser.navigationDelegate = self
         browser.uiDelegate = self
@@ -263,6 +252,16 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 UIApplication.shared.open(url)
             } else if action.targetFrame?.isMainFrame == true && spinner.isAnimating {
                 fail("站点跳转到了其他地址。\n请填写慎独实际使用的 HTTPS 域名。")
+            }
+            return
+        }
+        // A first-party settings row opens the native screen without installing
+        // a global touch recognizer or letting the web page change preferences.
+        if url.scheme == "https", url.path == "/.shendu/iphone-settings" {
+            decisionHandler(.cancel)
+            if webView === page, action.navigationType == .linkActivated,
+               action.sourceFrame.isMainFrame, action.targetFrame?.isMainFrame == true {
+                presentSettings()
             }
             return
         }

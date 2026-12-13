@@ -69,6 +69,7 @@ def verify(ipa, client_dir=None):
                 source.read_bytes().replace(b"\r\n", b"\n"), "Wrong viewport script")
         script = bundle.read(prefix + "Client/Client.js").decode("utf8")
         for marker in ("mobile-ios-tabbar", "phone-chapter-picker", "phone-recaps", "--m-overlay-blur",
+                       "/.shendu/iphone-settings",
                        "data:image/svg+xml;base64,", "shenduClient"):
             require(marker in script, "Missing iPhone behavior " + marker)
         for marker in ("phone-nav-handle", "上滑打开导航", "test_session=local", "tap-probe.js", "review-smoke.js"):

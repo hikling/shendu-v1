@@ -56,6 +56,8 @@ class Handler(BaseHTTPRequestHandler):
             body, mime = (tests / "review-smoke.js").read_bytes(), "text/javascript"
         elif path == "/tap-probe.js" and (temp / "tap-test").exists():
             body, mime = (tests / "TapTests" / "tap-probe.js").read_bytes(), "text/javascript"
+        elif path == "/tap-contact" and (temp / "tap-test").exists():
+            body, mime = b"done", "text/plain"
         elif path == "/tap-ready" and (temp / "tap-test").exists():
             query = parse_qs(urlsplit(self.path).query)
             self.server.tap_target = {"index": int(query["index"][0]), "x": float(query["x"][0]),
@@ -101,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def log_request(self, code="-", size="-"):
-        if code != 200 or self.path.startswith(("/smooth", "/original", "/failed", "/capture-", "/tap-passed", "/tap-ready", "/tap-probe")):
+        if code != 200 or self.path.startswith(("/smooth", "/original", "/failed", "/capture-", "/tap-passed", "/tap-ready", "/tap-probe", "/tap-contact")):
             super().log_request(code, size)
 
 

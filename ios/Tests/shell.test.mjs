@@ -129,6 +129,20 @@ test('review owns its footer through scrolling, locking and sign-out', async t =
   assert.deepEqual(visits, ['date-marks']);
 });
 
+test('server settings have a single explicit iPhone entry inside the preferences menu', async t => {
+  const {render, find, all} = fixture(t);
+  const workspace = '<section class="workspace-page workspace-settings"><div class="workspace-settings-menu"><button data-settings-target="guide">指南</button></div></section>';
+  await render('settings', workspace);
+  const entry = find('.workspace-settings-menu > a:first-child');
+  assert.equal(entry.getAttribute('href'), '/.shendu/iphone-settings');
+  assert.equal(entry.querySelector('strong').textContent, '服务器与显示设置');
+  assert.ok(entry.nextElementSibling.matches('[data-settings-target="guide"]'));
+  await render('settings', workspace);
+  assert.equal(all('.iphone-settings').length, 1);
+  await render('backup', workspace);
+  assert.equal(find('.iphone-settings'), null);
+});
+
 test('workspace choice waits for the guarded destination, including async backup and user content', async t => {
   let pending;
   const {find, all, render} = fixture(t, value => { pending = () => render(value, page); });

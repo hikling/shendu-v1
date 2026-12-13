@@ -22,7 +22,8 @@ final class TapTests: XCTestCase {
         // WKWebView can group button labels differently across OS versions.
         // Wait for the fixture to measure the center of each visible, uncovered
         // button in the full-screen viewport. Never retry a missed tap.
-        let steps = ["close reminder", "history", "overview", "recap", "next", "previous", "back"]
+        let steps = ["close reminder", "history", "overview", "recap", "next", "previous", "back",
+                     "profile", "server settings"]
         for index in 0...steps.count {
             let deadline = Date().addingTimeInterval(index == 0 ? 40 : 15)
             while true {
@@ -36,7 +37,15 @@ final class TapTests: XCTestCase {
                     XCTFail("WebKit did not reach step \(index), last target \(String(describing: target.index))")
                     return
                 }
-                if index == steps.count && target.passed { return }
+                if index == steps.count && target.passed {
+                    let site = app.textFields["site"]
+                    XCTAssertTrue(site.waitForExistence(timeout: 10))
+                    let cancel = app.buttons["connection.cancel"]
+                    XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+                    cancel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                    XCTAssertFalse(site.exists)
+                    return
+                }
                 if index < steps.count && target.index == index {
                     let x = try XCTUnwrap(target.x)
                     let y = try XCTUnwrap(target.y)

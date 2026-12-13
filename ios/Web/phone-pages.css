@@ -881,6 +881,9 @@
     gap: 0;
     padding: 0 var(--m-pad);
   }
+  #app .workspace-settings .iphone-settings { text-decoration: none; }
+  /* Preserve the shared account setting when saving from a touch-only device. */
+  #app .workspace-settings .workspace-preference-row:has(#settings-review-wheel) { display: none; }
   #app .workspace-settings .settings-menu-item {
     display: grid;
     position: relative;

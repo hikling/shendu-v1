@@ -97,6 +97,17 @@ function group(page, className, label, field, options, choose) {
 function mountWorkspace(page, route, navigate) {
   if (!workspace.some(([key]) => route === key)) return;
   const hero = page.querySelector('.workspace-hero');
+  const menu = page.querySelector('.workspace-settings-menu');
+  if (route === 'settings' && menu) {
+    const link = page.ownerDocument.createElement('a');
+    link.className = 'settings-menu-item iphone-settings';
+    link.href = '/.shendu/iphone-settings';
+    link.innerHTML = `<span class="workspace-setting-copy"><strong>服务器与显示设置</strong>
+      <small>连接地址与流畅模式</small><span class="workspace-setting-enter" aria-hidden="true"></span></span>
+      <span class="workspace-art workspace-setting-art" aria-hidden="true"><span class="workspace-art-paper"></span>
+        <img src="/assets/workspace/settings.webp" alt="" width="800" height="800" draggable="false"></span>`;
+    menu.prepend(link);
+  }
   const tabs = group(page, 'mobile-workspace-tabs', '我的空间', 'mobileWsNav', workspace, navigate);
   tabs.select(route);
   if (hero) {

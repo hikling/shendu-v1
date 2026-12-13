@@ -144,13 +144,14 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         controls.layer.shadowRadius = 25
         controls.layer.shadowOpacity = 0.065
 
-        let footer = caption("下次自动连接。双指长按页面可更改设置。", style: .footnote)
+        let footer = caption("下次自动连接。轻点头像可更改设置。", style: .footnote)
         footer.textAlignment = .center
         let body = column([heading, controls, footer], gap: 19)
         body.setCustomSpacing(32, after: heading)
         if onCancel != nil {
             let cancel = UIButton(type: .system)
             cancel.setTitle("返回", for: .normal)
+            cancel.accessibilityIdentifier = "connection.cancel"
             cancel.titleLabel?.font = .preferredFont(forTextStyle: .body)
             cancel.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
             cancel.addTarget(self, action: #selector(cancelSettings), for: .touchUpInside)

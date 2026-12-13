@@ -20,8 +20,9 @@ if ! TEST_RUNNER_SHENDU_TAP_PORT="$port" xcodebuild test \
   tail -n 100 "$tmp/xctest.log"
   xcrun xcresulttool get test-results summary --path "$tmp/taps.xcresult" || true
   xcrun xcresulttool export attachments --path "$tmp/taps.xcresult" --output-path "$tmp/attachments" || true
-  for shot in "$tmp/attachments"/tap-failure*.png; do
-    if [[ -f "$shot" ]]; then cp "$shot" "$4/tap-failure.png"; fi
+  # xcresulttool exports PNGs by UUID, not their suggested attachment names.
+  for shot in "$tmp/attachments"/*.png; do
+    if [[ -f "$shot" ]]; then cp "$shot" "$4/tap-${shot##*/}"; fi
   done
   exit 1
 fi
@@ -32,4 +33,4 @@ if [[ -f "$tmp/failed" || ! -f "$tmp/tap-passed" ]]; then
   echo "WebKit did not confirm the tap sequence and fixed scale. Check the fixture log." >&2
   exit 1
 fi
-echo "Verified single taps, chapter navigation and fixed scale after a simulator pinch."
+echo "Verified single taps, chapter navigation, server settings and fixed scale after a simulator pinch."
