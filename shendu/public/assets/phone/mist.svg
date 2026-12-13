@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 236" fill="none">
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#ffdfad" stop-opacity=".62"/>
+      <stop offset="1" stop-color="#fff4d8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#f3ae77"/>
+      <stop offset="1" stop-color="#f8d5a5" stop-opacity=".64"/>
+    </linearGradient>
+    <linearGradient id="far" x2="0" y2="1">
+      <stop stop-color="#91bbb9" stop-opacity=".46"/>
+      <stop offset=".82" stop-color="#d3e3dc" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="mid" x2=".15" y2="1">
+      <stop stop-color="#589394" stop-opacity=".55"/>
+      <stop offset=".85" stop-color="#d2e4df" stop-opacity=".05"/>
+    </linearGradient>
+    <linearGradient id="near" x2=".1" y2="1">
+      <stop stop-color="#387478" stop-opacity=".63"/>
+      <stop offset=".9" stop-color="#b1d9ce" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="mist">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".46" stop-color="white" stop-opacity=".14"/>
+      <stop offset=".68" stop-color="white" stop-opacity=".92"/>
+      <stop offset=".95" stop-color="white"/>
+    </linearGradient>
+    <mask id="east"><path fill="url(#mist)" d="M0 0h480v236H0z"/></mask>
+    <path id="pine" d="m0 0 .7-12 1.2 5-.9-.5L3-4l-1.5-.7L4-1l-3-1 .4 3L0 2l.1-4-3.2.9 2.5-3.6L-2-4l2.1-3.4-1.3.4Z"/>
+  </defs>
+  <ellipse cx="366" cy="75" rx="111" ry="74" fill="url(#sky)"/>
+  <circle cx="366" cy="75" r="20" fill="url(#sun)" opacity=".82"/>
+  <g mask="url(#east)">
+    <path fill="url(#far)" d="M28 132c17-8 29-7 39-14l17-5 14 3 21-7 5 2 37-12 23 10 18-1 12-6 11 2 13-6 14-2 21-10 6 1 10-5 5 2 13-1 11 5 7-2 8 4 28 4 16-6 11 1 14-7 10 3 31-10 14 3 19-7 4 118H28Z"/>
+    <path fill="url(#far)" d="M12 130q25 4 68-16l17 4 21-7 28-6 25 9 23 2 16-5 17 2 35-4 18 2 36-11 9 2 19-5 31 6 17-10 9 3 17-4 10 6 32-8 20-12v106H12Z"/>
+    <path fill="url(#mid)" d="m480 62-12 4-21 12-10-1-22 14-8-1-20 14-17 3-18 9-12-1-26 9-26-1-31 12-38 2-17 12 55 20 223 7Z"/>
+    <path fill="url(#mid)" d="m2 115 51-6 19 4 35-12 52 10 42 19 17-1 35 8 21-5 24 4 14 5 14 2 24 11 36 8 31 3 15 7H0Z"/>
+    <path fill="url(#near)" d="m480 100-15 3-17 8-6-1-14 9-16 4-18 12-19 3-25 12-15 1-34 10-42 5-42 19 263 1Z"/>
+    <g fill="#4c8283" opacity=".31">
+      <use href="#pine" transform="translate(471 105) scale(.8)"/>
+      <use href="#pine" transform="translate(467 105) scale(.58)"/>
+      <use href="#pine" transform="translate(461 107) scale(.32)"/>
+      <use href="#pine" transform="translate(445 111) scale(.35)"/>
+      <use href="#pine" transform="translate(441 112) scale(.48)"/>
+      <use href="#pine" transform="translate(421 122) scale(.35)"/>
+      <use href="#pine" transform="translate(417 123) scale(.25)"/>
+    </g>
+    <path fill="url(#near)" opacity=".66" d="M480 139c-22-2-31 12-51 13l-27 9-24 4-21 6-32 3-31 12-75 13 261 37Z"/>
+    <path stroke="#fff" stroke-linecap="round" opacity=".69" d="M359 90h40m-15 3h18m-70-4h19m-99 26h68m-21 3h32m4 12h38m-25 2h15m-50 14h68m-49 4h20"/>
+  </g>
+  <g fill="#365f67" opacity=".67">
+    <path d="M290 77q5-1 9 2 2-5 9-6-6 2-8 8-5-4-10-4Z"/>
+    <path d="M310 84q4-1 7 1 2-4 7-4-5 2-6 6-4-3-8-3Z"/>
+    <path d="M288 91q3-.8 5 1 1-3 5-4-3 2-4 5-3-2-6-2Z"/>
+  </g>
+</svg>
