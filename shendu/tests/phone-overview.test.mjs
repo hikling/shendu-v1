@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {overviewVerifiedRecords} from '../public/overview-reel.js';
+import {phoneRecapGroups, createPhoneRecaps} from '../public/phone-overview.js';
+
+const types = {
+  daily: {label: '每日复盘'}, decision: {label: '重大决策'}, weekly: {label: '每周复盘'},
+  monthly: {label: '每月复盘'}, quarterly: {label: '90 天复盘'}, yearly: {label: '年度复盘'}
+};
+const make = (id, type, period, fields) => ({id, type, period, status: 'verified', ...fields});
+
+test('verified days sort newest first, retaining distinct decision records and the selected revision', () => {
+  const records = [
+    make('m', 'monthly', '2026-11', {verified_at: '2026-12-12T15:59:00Z'}),
+    make('w', 'weekly', '2026-W49', {verification: {actualAt: '2026-12-12T16:00:00Z'}}),
+    make('c', 'decision', '2026-12-12'), make('b', 'decision', '2026-12-12'),
+    make('d', 'daily', '2026-12-12', {verified_at: '2026-12-13T09:00:00Z'}),
+    make('old', 'daily', '2026-12-12', {verified_at: '2026-12-12T13:00:00Z'}),
+    make('q', 'quarterly', '2026-11-23', {verified_at: '2026-12-12T12:00:00Z'}),
+    make('y', 'yearly', '2025', {updated_at: '2026-01-01T02:00:00Z'}),
+    make('pending', 'daily', '2026-12-13', {status: 'completed'})
+  ];
+  const original = structuredClone(records);
+  const chosen = overviewVerifiedRecords(records, types);
+  const groups = phoneRecapGroups(chosen);
+  assert.deepEqual(groups.map(g => [g.day, g.items.map(r => r.id)]), [
+    ['2026-12-13', ['w']], ['2026-12-12', ['d', 'm', 'b', 'c']],
+    ['2026-11-23', ['q']], ['2026-01-01', ['y']]
+  ]);
+  assert.deepEqual(phoneRecapGroups([...chosen].reverse()), groups);
+  assert.deepEqual(records, original);
+});
+
+test('missing or malformed dates never combine unrelated records or turn into today', () => {
+  const groups = phoneRecapGroups([
+    make('1', 'daily', '2026-02-30'), make('2', 'monthly', '2026-02', {verified_at: 'unknown'}),
+    make('3', 'yearly', '2025', {created_at: '2025-12-31T18:23:00Z'}),
+    make('4', 'daily', '2026-02-03', {status: 'draft'})
+  ]);
+  assert.deepEqual(groups.map(g => [g.day, g.items.length]), [['2026-01-01', 1], ['', 1], ['', 1]]);
+});
+
+test('a single capsule opens directly, a shared date offers every record and returns focus to its day', t => {
+  const {window} = new JSDOM('<main></main><div id="modal-root"></div>');
+  const {document} = window;
+  globalThis.document = document;
+  t.after(() => { delete globalThis.document; window.close(); });
+  const opened = [], modal = document.querySelector('#modal-root');
+  const records = [
+    make('a', 'daily', '2026-12-13', {verification: {result: '<img src=x onerror=alert(1)>'}}),
+    make('b', 'decision', '2026-12-13', {title: '<script>danger</script>'}),
+    make('c', 'weekly', '2026-W49', {verified_at: '2026-12-13T12:00:00Z'}),
+    make('d', 'daily', '2026-12-12'), make('e', 'daily', '2026-11-29')
+  ];
+  const recaps = createPhoneRecaps({
+    records, types, artwork: new Map(), formatDate: value => value, summary: () => '正文',
+    esc: value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
+    openModal(html, size) { modal.innerHTML = `<div class="${size}">${html}</div>`; },
+    closeModal() { modal.replaceChildren(); }, openRecord: record => opened.push(record)
+  });
+  document.querySelector('main').append(recaps.root);
+  const days = recaps.root.querySelectorAll('.phone-recap');
+  assert.equal(days.length, 3);
+  assert.equal(recaps.root.querySelectorAll('.phone-recap-month').length, 2);
+  assert.equal(recaps.root.querySelector('[data-overview-type]'), null);
+  assert.match(days[0].textContent, /3 篇/);
+  assert.equal(days[0].querySelector('time').dateTime, '2026-12-13');
+  assert.equal(days[0].getAttribute('aria-haspopup'), 'dialog');
+  days[1].click();
+  assert.strictEqual(opened[0], records[3]);
+  assert.equal(modal.children.length, 0);
+  days[0].querySelector('strong').click();
+  const choices = modal.querySelectorAll('.phone-recap-choice');
+  assert.equal(choices.length, 3);
+  assert.match(choices[1].textContent, /2026-W49/);
+  assert.match(choices[2].textContent, /<script>/);
+  assert.equal(document.querySelector('img, script'), null);
+  choices[2].querySelector('strong').click();
+  assert.strictEqual(opened[1], records[1]);
+  assert.equal(modal.children.length, 0);
+  recaps.focusRecord('b');
+  assert.equal(document.activeElement, days[0]);
+  days[0].click();
+  recaps.dispose();
+  assert.equal(modal.children.length, 0);
+});

@@ -38,7 +38,7 @@
     margin: 0;
     font: var(--m-title);
     letter-spacing: .025em;
-    color: var(--m-ink);
+    color: var(--m-main);
   }
 
   .finance-page .finance-hero :is(.history-hero-note, .finance-hero-art),
@@ -139,6 +139,21 @@
     backdrop-filter: var(--m-glass-blur);
   }
 
+  /* The headline is a net total. Individual transactions retain the sign
+     and colour of their kind, including in the annual view and receipts. */
+  .finance-page :is(.finance-writing-head, .finance-section-head, .finance-chart-heading) h2,
+  .finance-page .finance-spread-heading h3 { color: var(--m-deep); }
+  :is(.finance-page, .finance-image-dialog) :is(.is-expense, .kind-expense) { --amount-ink: #9b4238; }
+  :is(.finance-page, .finance-image-dialog) :is(.is-income, .kind-income, .finance-stat-income) { --amount-ink: #086753; }
+  :is(.finance-page, .finance-image-dialog) :is(.is-refund, .kind-refund) { --amount-ink: #15687d; }
+  .finance-page .finance-stat-balance { --amount-ink: #345a93; }
+  .finance-page :is(.finance-day-card-amount, .finance-detail-metric, .finance-spread-metric, .finance-spread-day-sum) > strong,
+  .finance-page :is(.finance-annual-amount, .finance-day-detail-list .finance-entry-amount, .finance-spread-amount),
+  #modal-root .finance-image-dialog .finance-receipt-amount {
+    color: var(--amount-ink, var(--m-deep));
+  }
+  #app .finance-page :is(.fin-sign, .fin-yen, .fin-dec) { opacity: 1; }
+
   /* Keep decimal places together. Secondary amounts share one right edge. */
   body.sd-surface #app .finance-page :is(
     .finance-stat > strong, .finance-day-card-count, .finance-day-card-amount > strong,
@@ -191,9 +206,9 @@
     text-align: right;
     font-size: clamp(16px, 4.3vw, 19px);
     line-height: 1.35;
-    color: var(--m-ink);
+    color: var(--amount-ink, var(--m-deep));
   }
-  .finance-page .finance-stat > strong small { margin-right: .26em; opacity: .84; font-size: .76em; }
+  .finance-page .finance-stat > strong small { margin-right: .26em; opacity: 1; font-size: .76em; }
   .finance-page .finance-summary .finance-stat-expense {
     flex-direction: column;
     align-items: stretch;
@@ -421,7 +436,7 @@
   }
   .finance-page .finance-day-detail .finance-day-detail-head { display: flex; align-items: center; }
   .finance-page .finance-detail-kicker::before { display: none; }
-  .finance-page .finance-day-detail-head h3 { font: var(--m-section); color: var(--m-ink); }
+  .finance-page .finance-day-detail-head h3 { font: var(--m-section); color: var(--m-deep); }
   .finance-page .finance-day-detail .finance-day-close {
     min-height: 44px;
     min-width: 44px;
@@ -477,7 +492,10 @@
     background: color-mix(in srgb, var(--entry-accent) 12%, transparent);
     box-shadow: none;
   }
-  .finance-page .finance-day-detail-list .finance-entry-dot::before { font-size: 14px; }
+  .finance-page .finance-day-detail-list .finance-entry-dot::before {
+    font-size: 14px;
+    color: color-mix(in srgb, var(--entry-accent) 44%, #152f42);
+  }
   .finance-page .finance-day-detail-list .finance-entry-heading { gap: 2px 8px; }
   .finance-page .finance-day-detail-list .finance-entry-heading h3 { font-size: 16px; line-height: 1.5; color: var(--m-ink); }
   .finance-page .finance-day-detail-list .finance-entry-end { grid-column: 3; padding: 0; border: 0; align-self: start; }

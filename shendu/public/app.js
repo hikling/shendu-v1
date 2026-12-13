@@ -1,3 +1,6 @@
+import {createPhoneRecaps} from './phone-overview.js?v=1.0.0-phone3';
+import {syncPhoneChapters} from './phone-chapters.js?v=1.0.0-phone3';
+import {syncPhoneArchives} from './phone-archive.js?v=1.0.0-phone3';
 import {showOpeningReminder} from './opening-reminder.js?v=1.0.0-phone1';
 import {backupScheduleLabel} from './backup-schedule.js?v=1.0.0-backups1';
 import {normalizeReviewMetricIds,reconcileReviewMetrics} from './review-metrics.js?v=1.0.0-custom1';
@@ -114,7 +117,9 @@ const reviewNavigation=createReviewNavigator({
       const trigger=context.recordId?$$('[data-open-record]').find(button=>button.dataset.openRecord===context.recordId):null;
       if(context.route==='actions'&&globalThis.matchMedia?.('(max-width: 760px)')?.matches&&trigger?.closest('.actions-section:not(.actions-section-pending)')){
         $('[data-mobile-actions-tab="verified"]')?.click();
+        trigger.closest('.action-archive-card')?.querySelector('.phone-action-result[aria-expanded="false"]')?.click();
       }
+      if(context.route==='overview'&&context.recordId)$('.overview-page')?.recaps?.focusRecord(context.recordId);
       trigger?.focus({preventScroll:true});
       window.scrollTo({top:context.scrollY,behavior:'instant'});
     });
@@ -319,7 +324,9 @@ function overviewBurst(){
 function syncPhoneOverview(){
   const page=$('.overview-page');
   if(!page)return;
-  if(!globalThis.matchMedia?.('(max-width: 760px)')?.matches){
+  const mobile=globalThis.matchMedia?.('(max-width: 760px)')?.matches===true;
+  page.syncReel?.(mobile);
+  if(!mobile){
     if($('.phone-daily-copy',page)){
       $$('.phone-entry,.phone-view-all',page).forEach(el=>el.remove());
       $('.overview-reel-head',page)?.setAttribute('aria-hidden','true');
@@ -378,17 +385,38 @@ function renderOverview(){
   const appearances=overviewRecordAppearances(records);
   const categories=Object.entries(TYPES).map(([key,item])=>`<div class="overview-type-card type-${key}"><button class="overview-type-trigger" type="button" data-overview-type="${key}" data-nav="${key}" aria-label="进入${item.label}"><span class="overview-type-flip" aria-hidden="true"><span class="overview-type-mark overview-type-front"><img src="/assets/overview/${key}.svg?v=1.0.0-overview18" alt="" width="320" height="320"></span><span class="overview-type-back"><strong>${esc(key==='quarterly'?'季度复盘':item.label)}</strong><small>${esc(item.position)} <span>→</span></small></span></span>${overviewBurst()}</button></div>`).join('');
   const cardSet=records.map((record,index)=>overviewRecordCard(record,appearances.get(record.id),false,index)).join('');
-  const reel=records.length?`<div class="overview-reel" id="overview-reel">
+  const reelMarkup=records.length?`<div class="overview-reel" id="overview-reel">
       <div class="overview-reel-head" aria-hidden="true"><span class="overview-reel-kicker">已验证的回看</span><span class="overview-reel-hint">左右滑动翻阅</span></div>
       <div class="overview-reel-window" aria-label="已验证复盘摘要"><div class="overview-reel-track" style="--reel-count:${records.length}">${cardSet}</div></div>
     </div>`:`<section class="overview-empty" aria-labelledby="overview-empty-title"><h2 id="overview-empty-title">还没有已验证的复盘</h2><p>写下行动的实际结果后，这里会出现你的回看卡片。</p><button type="button" data-nav="actions">去行动验证 <span class="mobile-action-arrow" aria-hidden="true">↗</span></button></section>`;
   shell(`<div class="overview-page">
     <section class="overview-hero" aria-labelledby="overview-title"><h1 id="overview-title">言寡尤<span class="overview-comma" aria-hidden="true">，</span><span class="sr-only">，</span>行寡悔<br><em>慎独存诚</em></h1><p>把事实、调整与验证，留成一份不会被情绪改写的记录。</p></section>
     <section class="overview-types" aria-labelledby="overview-types-title"><div class="overview-types-heading"><h2 id="overview-types-title">从哪里开始复盘？</h2></div><div class="overview-type-grid">${categories}</div></section>
-    ${reel}
+    ${reelMarkup}
   </div>`);
   $('.overview-reel-track')?.addEventListener('click',event=>{const button=event.target.closest('[data-overview-record]');if(!button)return;const record=records.find(item=>item.id===button.dataset.overviewRecord);if(record?.status==='verified')enterReview(record.type,record.period,false,record)});
-  bindOverviewArc();
+  // Swap just the reel, not the shell: an open reminder keeps its original
+  // account and page owner, and resizing back restores the exact desktop nodes.
+  const page=$('.overview-page'),reel=$('.overview-reel-window',page);
+  if(reel){
+    page.syncReel=mobile=>{
+      if(mobile&&!page.recaps){
+        overviewReelObserver?.disconnect();
+        page.recaps=createPhoneRecaps({
+          records,types:TYPES,artwork:recordArtAssignments(state.records),formatDate,summary:recordSummary,
+          esc,openModal,closeModal,openRecord:r=>enterReview(r.type,r.period,false,r)
+        });
+        reel.replaceWith(page.recaps.root);
+      }else if(!mobile){
+        if(page.recaps){
+          page.recaps.dispose();
+          page.recaps.root.replaceWith(reel);
+          delete page.recaps;
+        }
+        bindOverviewArc();
+      }
+    };
+  }
   syncPhoneOverview();
 }
 
@@ -558,18 +586,22 @@ function setDailyPromptHeading(title,prompt){
   const phrases={sleep:'睡了多久',energy:'精力状态',risk:'风险或偏离',today:'记下来',cause:'发生',action:'最重要的一件事',ifCondition:'受阻',verifyDate:'验证',journal:'想留下'};
   setReviewPromptHeading(heading,title,prompt.id==='finance'?'花销':metric?.name||phrases[prompt.id]||'');
 }
-function syncPhoneChapterActions(chrome,isFirst,isLast,locked){
-  const back=$('[data-daily-back]'),next=$('[data-daily-next]');
+function syncPhoneChapterActions(flow,chapters,index,prompts,locked){
+  const {type,period,updated_at}=state.current,last=index===chapters.length-1;
+  const back=$('[data-daily-back]',flow),next=$('[data-daily-next]',flow);
   back.hidden=false;
-  back.textContent=isFirst?'返回':'上一章';
-  if(next){
-    next.hidden=isLast;
-    const nextLabel=$('.mobile-chapter-tab.is-active + .mobile-chapter-tab strong',chrome)?.textContent;
-    if(next.firstChild?.nodeType===3)next.firstChild.nodeValue=nextLabel?`下一章 · ${nextLabel} `:'下一章 ';
-  }
-  $('#complete-record')?.toggleAttribute('hidden',locked||!isLast);
-  $('#daily-finish')?.toggleAttribute('hidden',!locked||!isLast);
-  $('#delete-draft')?.toggleAttribute('hidden',locked||!isLast);
+  back.textContent=index===0?'返回':'上一章';
+  next.hidden=last;
+  if(next.firstChild?.nodeType===3)next.firstChild.nodeValue='下一章 ';
+  $('#complete-record',flow)?.toggleAttribute('hidden',locked||!last);
+  $('#daily-finish',flow)?.toggleAttribute('hidden',!locked||!last);
+  // Only drafts mount this control, including read-only drafts from past periods.
+  $('#delete-draft',flow)?.toggleAttribute('hidden',!last);
+  return syncPhoneChapters(flow,{
+    type,chapters,index,prompts,locked,dirty:state.dirty,savedAt:updated_at?beijingTime(updated_at):'',
+    date:overviewDateParts(period),currentYear:today().slice(0,4),historical:period!==defaultPeriod(type),
+    openModal,closeModal,moveReviewPrompt,esc
+  });
 }
 function showDailyPrompt(promptId,focus=false){
   $('.daily-flow')?.reviewTransition?.cancel();
@@ -577,7 +609,7 @@ function showDailyPrompt(promptId,focus=false){
   const prompts=currentDailyPrompts(),flow=$('.daily-art-flow'),w=Number(globalThis.innerWidth)||0,cw=Number(document.documentElement?.clientWidth)||0,mobileChapters=w>0&&w<=760&&(cw===0||cw<=760)&&globalThis.matchMedia?.('(max-width: 760px)')?.matches===true;
   const nextBtn=$('[data-daily-next]');
   if(mobileChapters&&prompts.length){
-    const activeChapters=DAILY_STEPS.filter(s=>prompts.some(p=>p.step===s.id)),target=prompts.find(p=>p.id===promptId)||prompts[0],activeStep=target.step,cIdx=Math.max(0,activeChapters.findIndex(s=>s.id===activeStep)),chapter=activeChapters[cIdx]||DAILY_STEPS[0],isFirst=cIdx===0,isLast=cIdx>=activeChapters.length-1,locked=$('#daily-editor').dataset.dailyLocked==='true',template=templatesForRecord(state.current).review;
+    const activeChapters=DAILY_STEPS.filter(s=>prompts.some(p=>p.step===s.id)),target=prompts.find(p=>p.id===promptId)||prompts[0],activeStep=target.step,cIdx=Math.max(0,activeChapters.findIndex(s=>s.id===activeStep)),chapter=activeChapters[cIdx]||DAILY_STEPS[0],isLast=cIdx>=activeChapters.length-1,locked=$('#daily-editor').dataset.dailyLocked==='true',template=templatesForRecord(state.current).review;
     const firstOfStep= prompts.find(p=>p.step===activeStep)||target;
     state.dailySection=activeStep;state.dailyPrompt=firstOfStep.id;
     flow.dataset.mobileChapters='true';flow.removeAttribute('data-mobile-waterfall');
@@ -585,24 +617,7 @@ function showDailyPrompt(promptId,focus=false){
     flow.dataset.dailyScene=sceneMap[activeStep]||'sleep';flow.dataset.dailyCurrentPrompt=firstOfStep.id;flow.dataset.dailySide='right';
     cancelDailyTypewriter();setDailyImmersive(true);
     $('#daily-intro').hidden=true;$('#daily-editor').hidden=false;
-    const editor=$('#daily-editor'),content=$('.daily-editor-content',editor);
-    let chrome=$('.mobile-chapter-chrome',editor);
-    if(!chrome&&content){
-      chrome=document.createElement('div');chrome.className='mobile-chapter-chrome';
-      chrome.innerHTML='<nav class="mobile-chapter-tabs" aria-label="复盘章节"></nav><section class="mobile-chapter-banner"><div class="mobile-chapter-copy"><span class="mobile-chapter-eyebrow"></span><h2 class="mobile-chapter-title" tabindex="-1"></h2><p class="mobile-chapter-quote"></p></div><div class="mobile-chapter-art" aria-hidden="true"><img alt="" width="160" height="160" draggable="false"></div></section>';
-      editor.insertBefore(chrome,content);
-      $('.mobile-chapter-tabs',chrome).addEventListener('click',e=>{const tab=e.target.closest('[data-mobile-chapter-prompt]');if(tab&&!tab.disabled)moveReviewPrompt(tab.dataset.mobileChapterPrompt)});
-    }
-    if(chrome){
-      const tabs=$('.mobile-chapter-tabs',chrome),shortTab={evidence:'证据',reflection:'回看',action:'行动',journal:'日记'};
-      tabs.innerHTML=activeChapters.map((ch,idx)=>{const entry=prompts.find(p=>p.step===ch.id),active=ch.id===activeStep,tabLabel=shortTab[ch.id]||ch.label;return `<button type="button" class="mobile-chapter-tab${active?' is-active':''}" data-mobile-chapter-prompt="${esc(entry?.id||'')}" aria-label="${esc(ch.label)}" aria-current="${active?'step':'false'}"><span class="mobile-tab-idx">${idx+1}</span><strong>${esc(tabLabel)}</strong></button>`}).join('');
-      const cnNums=['一','二','三','四','五','六'],artMap={evidence:'/assets/daily/sleep.webp?v=1.0.0-overview26',reflection:'/assets/daily/reflection.webp?v=1.0.0-overview26',action:'/assets/daily/action.webp?v=1.0.0-overview26',journal:'/assets/daily/journal.webp?v=1.0.0-overview26'},guideMap={evidence:'记录睡眠、精力与阶段线索，不想填的项可直接跳过。',reflection:'留下今天真实发生的事与原因，不记流水账。',action:'定下一件具体可开始的行动，并约定验证日期。',journal:'随手留下几句今日随笔，留空也可以直接完成。'};
-      const introQuote=($('#daily-intro-text .sr-only')?.textContent||'').trim();
-      $('.mobile-chapter-eyebrow',chrome).textContent=`第${cnNums[cIdx]||cIdx+1}章 · 共 ${activeChapters.length} 章${chapter.optional?' · 选填':''}`;
-      $('.mobile-chapter-title',chrome).textContent=chapter.label;
-      $('.mobile-chapter-quote',chrome).textContent=cIdx===0&&introQuote?introQuote:(guideMap[activeStep]||'');
-      $('.mobile-chapter-art img',chrome).src=artMap[activeStep]||artMap.evidence;
-    }
+    const chrome=syncPhoneChapterActions(flow,activeChapters,cIdx,prompts,locked);
     $$('[data-daily-pane]').forEach(pane=>{pane.hidden=pane.dataset.dailyPane!==activeStep});
     $$('[data-daily-prompt]').forEach(question=>{
       const pIndex=prompts.findIndex(item=>item.id===question.dataset.dailyPrompt),inChapter=pIndex>=0&&prompts[pIndex].step===activeStep;
@@ -619,14 +634,14 @@ function showDailyPrompt(promptId,focus=false){
       }
     });
     $('#daily-current-group').hidden=false;$('#daily-current-group').textContent=TYPES.daily.label;
-    syncPhoneChapterActions(chrome,isFirst,isLast,locked);
     $('[data-review-afterword]')?.toggleAttribute('hidden',!isLast);
     $('#daily-step-status').textContent=chapter.label;
-    $('#daily-step-hint').textContent=locked?'这份记录只供查看。':isLast?'核对无误后，可保存草稿或完成锁定。':'也可随时点击上方章节标签自由切换。';
+    $('#daily-step-hint').textContent=!locked&&isLast?'核对无误后，可保存草稿或完成锁定。':'上滑打开导航，点章数跳转。';
     if(prompts.some(p=>p.step===activeStep&&p.id==='verifyDate'))renderDailyCalendar($('#daily-verification-calendar').dataset.verifyMonthValue);
     if(focus){$('.mobile-chapter-title',chrome)?.focus({preventScroll:true});$('.daily-flow-head')?.scrollIntoView({block:'start',behavior:'auto'})}
     return;
   }
+  flow.phoneChapters?.dispose();
   flow.removeAttribute('data-mobile-chapters');flow.removeAttribute('data-mobile-waterfall');$('[data-daily-back]').hidden=false;
   if(nextBtn?.firstChild?.nodeType===3)nextBtn.firstChild.nodeValue='下一题 ';
   const index=prompts.findIndex(prompt=>prompt.id===promptId),intro=index<0,prompt=prompts[index];
@@ -712,7 +727,7 @@ function showExtendedPrompt(promptId,focus=false){
   const type=state.current.type,config=EXTENDED_FLOW[type],prompts=currentExtendedPrompts(),flow=$('.extended-review-flow'),w=Number(globalThis.innerWidth)||0,cw=Number(document.documentElement?.clientWidth)||0,mobileChapters=w>0&&w<=760&&(cw===0||cw<=760)&&globalThis.matchMedia?.('(max-width: 760px)')?.matches===true;
   const nextBtn=$('[data-daily-next]');
   if(mobileChapters&&prompts.length){
-    const activeChapters=config.stages.filter(s=>prompts.some(p=>p.stage===s.id)),target=prompts.find(p=>p.id===promptId)||prompts[0],activeStage=target.stage,cIdx=Math.max(0,activeChapters.findIndex(s=>s.id===activeStage)),chapter=activeChapters[cIdx]||config.stages[0],isFirst=cIdx===0,isLast=cIdx>=activeChapters.length-1,locked=$('#daily-editor').dataset.dailyLocked==='true',template=templatesForRecord(state.current).review;
+    const activeChapters=config.stages.filter(s=>prompts.some(p=>p.stage===s.id)),target=prompts.find(p=>p.id===promptId)||prompts[0],activeStage=target.stage,cIdx=Math.max(0,activeChapters.findIndex(s=>s.id===activeStage)),chapter=activeChapters[cIdx]||config.stages[0],isLast=cIdx>=activeChapters.length-1,locked=$('#daily-editor').dataset.dailyLocked==='true',template=templatesForRecord(state.current).review;
     const firstOfStage=prompts.find(p=>p.stage===activeStage)||target;
     state.extendedPrompt=firstOfStage.id;
     flow.dataset.mobileChapters='true';flow.removeAttribute('data-mobile-waterfall');
@@ -720,30 +735,7 @@ function showExtendedPrompt(promptId,focus=false){
     cancelDailyTypewriter();setDailyImmersive(true);
     $('#daily-intro').hidden=true;$('#daily-editor').hidden=false;
     $$('[data-extended-art]',flow).forEach(img=>{img.hidden=img.dataset.extendedArt!==flow.dataset.reviewPhase});
-    const editor=$('#daily-editor'),content=$('.daily-editor-content',editor);
-    let chrome=$('.mobile-chapter-chrome',editor);
-    if(!chrome&&content){
-      chrome=document.createElement('div');chrome.className='mobile-chapter-chrome';
-      chrome.innerHTML='<nav class="mobile-chapter-tabs" aria-label="复盘章节"></nav><section class="mobile-chapter-banner"><div class="mobile-chapter-copy"><span class="mobile-chapter-eyebrow"></span><h2 class="mobile-chapter-title" tabindex="-1"></h2><p class="mobile-chapter-quote"></p></div><div class="mobile-chapter-art" aria-hidden="true"><img alt="" width="160" height="160" draggable="false"></div></section>';
-      editor.insertBefore(chrome,content);
-      $('.mobile-chapter-tabs',chrome).addEventListener('click',e=>{const tab=e.target.closest('[data-mobile-chapter-prompt]');if(tab&&!tab.disabled)moveReviewPrompt(tab.dataset.mobileChapterPrompt)});
-    }
-    if(chrome){
-      const tabs=$('.mobile-chapter-tabs',chrome);
-      const shortTabs={
-        weekly:{recap:'回看',pattern:'规律',next:'下周'},
-        monthly:{result:'结果',bottleneck:'瓶颈',experiment:'实验'},
-        quarterly:{evidence:'证据',direction:'方向',next:'下一阶段'},
-        yearly:{coordinate:'坐标',release:'取舍',next:'明年'},
-        decision:{question:'问题',evidence:'依据',choice:'选择',review:'回看'}
-      }[type];
-      tabs.innerHTML=activeChapters.map((ch,idx)=>{const entry=prompts.find(p=>p.stage===ch.id),active=ch.id===activeStage;return `<button type="button" class="mobile-chapter-tab${active?' is-active':''}" data-mobile-chapter-prompt="${esc(entry?.id||'')}" aria-label="${esc(ch.label)}" aria-current="${active?'step':'false'}"><span class="mobile-tab-idx">${idx+1}</span><strong>${esc(shortTabs[ch.id]||ch.label)}</strong></button>`}).join('');
-      const cnNums=['一','二','三','四','五','六'],introQuote=($('#daily-intro-text .sr-only')?.textContent||'').trim();
-      $('.mobile-chapter-eyebrow',chrome).textContent=`第${cnNums[cIdx]||cIdx+1}章 · 共 ${activeChapters.length} 章`;
-      $('.mobile-chapter-title',chrome).textContent=chapter.label;
-      $('.mobile-chapter-quote',chrome).textContent=cIdx===0&&introQuote?introQuote:(isLast?'定下具体行动与回看日期，让复盘形成闭环。':'先写具体事实，再提炼自己的判断。');
-      $('.mobile-chapter-art img',chrome).src=`/assets/extended/${type}-${activeStage}.webp?v=1.0.0-palette2`;
-    }
+    const chrome=syncPhoneChapterActions(flow,activeChapters,cIdx,prompts,locked);
     $$('[data-daily-pane]').forEach(pane=>{pane.hidden=pane.dataset.dailyPane!==activeStage});
     $$('[data-daily-prompt]').forEach(question=>{
       const pIndex=prompts.findIndex(item=>item.id===question.dataset.dailyPrompt),inChapter=pIndex>=0&&prompts[pIndex].stage===activeStage;
@@ -760,14 +752,14 @@ function showExtendedPrompt(promptId,focus=false){
       }
     });
     $('#daily-current-group').hidden=false;$('#daily-current-group').textContent=TYPES[type].label;
-    syncPhoneChapterActions(chrome,isFirst,isLast,locked);
     $('[data-extended-afterword]')?.toggleAttribute('hidden',!isLast);
     $('#daily-step-status').textContent=chapter.label;
-    $('#daily-step-hint').textContent=locked?'这份记录只供查看。':isLast?'核对无误后，可保存草稿或完成锁定。':'也可随时点击上方章节标签自由切换。';
+    $('#daily-step-hint').textContent=!locked&&isLast?'核对无误后，可保存草稿或完成锁定。':'上滑打开导航，点章数跳转。';
     if(prompts.some(p=>p.stage===activeStage&&p.id==='verifyDate'))renderDailyCalendar($('#daily-verification-calendar').dataset.verifyMonthValue);
     if(focus){$('.mobile-chapter-title',chrome)?.focus({preventScroll:true});$('.daily-flow-head')?.scrollIntoView({block:'start',behavior:'auto'})}
     return;
   }
+  flow.phoneChapters?.dispose();
   flow.removeAttribute('data-mobile-chapters');flow.removeAttribute('data-mobile-waterfall');$('[data-daily-back]').hidden=false;
   if(nextBtn?.firstChild?.nodeType===3)nextBtn.firstChild.nodeValue='下一题 ';
   const index=prompts.findIndex(prompt=>prompt.id===promptId),intro=index<0,prompt=prompts[index];
@@ -896,7 +888,13 @@ function bindReviewWheel(){
   });
 }
 function bindReview(){
-  const mark=()=>{if(state.current.status==='draft'){state.dirty=true;$('.save-state')&&($('.save-state').textContent='有未保存内容')}};
+  const mark=()=>{
+    if(state.current.status!=='draft')return;
+    state.dirty=true;
+    const status=$('.save-state');
+    if(status)status.textContent='有未保存内容';
+    $('.daily-flow')?.phoneChapters?.setStatus('dirty');
+  };
   const previewText=value=>{const text=String(value).trim().replace(/\s+/g,' '),chars=Array.from(text);return chars.length>72?`${chars.slice(0,72).join('')}…`:text||'尚未填写'};
   const bindQuestionControls=root=>{
     $$('input,textarea,select',root).forEach(el=>el.addEventListener('input',()=>{mark();clearDailyIssues();if(el.matches('textarea')){const preview=$('[data-answer-preview]',el.closest('[data-daily-answer]')||el);if(preview)preview.textContent=previewText(el.value)}if(el.matches('[data-gauge-input]'))updateGauge(el);if(el.dataset.simple==='journal')$('#journal-count').textContent=`${el.value.length} 字`}));
@@ -950,7 +948,7 @@ function bindReview(){
   $('#delete-draft')?.addEventListener('click',()=>deleteDraftRecord(state.current));
   if(state.current.type==='daily'){
     bindDailyFlow();const finance=$('#daily-finance'),editor=$('#daily-editor'),period=state.current.period,recordId=state.current.id;
-    if(finance)finance.financeController=mountDailyFinance(finance,financeUiOptions(finance,{date:period,readonly:editor.dataset.dailyLocked==='true',snapshot:state.current.data.financeSnapshot,draft:state.current.data.financeDraft||{},isCurrent:()=>$('#daily-editor')===editor&&state.current?.type==='daily'&&state.current.period===period&&(!recordId||state.current.id===recordId),onDraftChange:draft=>{if($('#daily-editor')===editor&&state.current?.type==='daily'&&state.current.period===period){state.current.data.financeDraft=draft;state.dirty=true;clearDailyIssues()}}}));
+    if(finance)finance.financeController=mountDailyFinance(finance,financeUiOptions(finance,{date:period,readonly:editor.dataset.dailyLocked==='true',snapshot:state.current.data.financeSnapshot,draft:state.current.data.financeDraft||{},isCurrent:()=>$('#daily-editor')===editor&&state.current?.type==='daily'&&state.current.period===period&&(!recordId||state.current.id===recordId),onDraftChange:draft=>{if($('#daily-editor')===editor&&state.current?.type==='daily'&&state.current.period===period){state.current.data.financeDraft=draft;state.dirty=true;$('.daily-flow')?.phoneChapters?.setStatus('dirty');clearDailyIssues()}}}));
   }else bindExtendedFlow();
   bindReviewWheel();
   const mq=globalThis.matchMedia?.('(max-width: 760px)'),watchedEditor=$('#daily-editor');
@@ -973,12 +971,17 @@ async function saveCurrent(silent=false,completion=null){
   const editor=$('#daily-editor'),page=$('#main-content'),token={};
   const current=()=>state.user===account&&state.current===record&&editor?.isConnected&&$('#daily-editor')===editor&&page?.isConnected&&state.reviewWriteOwner===token&&!state.dialogWriteOwner&&!state.accountWriteOwner&&!state.settingsWriteOwner&&!state.adminWriteOwner&&(!completion||completion.current());
   state.reviewWriteOwner=token;state.saving=true;setReviewBusy(true);
+  $('.daily-flow')?.phoneChapters?.setStatus('saving');
   try{
     const result=await request('/api/records',{method:'PUT',body:record},current);if(!current())return null;
     record=result.record;browserNavigation.commit({route:'review',id:record.id},{replace:true});state.current=record;const i=state.records.findIndex(r=>r.id===record.id);if(i>=0)state.records[i]=record;else state.records.push(record);state.dirty=false;
-    $('.save-state')&&($('.save-state').textContent=`${beijingTime(record.updated_at)} 草稿已存入纸笺`);if(!silent)toast('草稿已保存');return record;
+    const stamp=beijingTime(record.updated_at);
+    $('.save-state')&&($('.save-state').textContent=`${stamp} 草稿已存入纸笺`);
+    $('.daily-flow')?.phoneChapters?.setStatus('saved',stamp);
+    if(!silent)toast('草稿已保存');return record;
   }catch(e){
     if(current()){
+      $('.daily-flow')?.phoneChapters?.setStatus('error');
       $('.save-state')&&($('.save-state').textContent='保存失败，内容已保留，请重试');if(!silent)toast(e.message,'error');
       if(e.code==='version_conflict'&&await refreshData(current)){account=state.user;completion?.refreshed(account)}
     }
@@ -1067,6 +1070,7 @@ function renderHistory(filter=state.historyFilter,focusSearch=false){
     $('#history-empty-reset')?.addEventListener('click',resetAll);
     $$('[data-nav]',grid).forEach(button=>button.addEventListener('click',()=>attemptNavigate(()=>navigate(button.dataset.nav))));
     bindRecordOpen();
+    syncPhoneArchives({records:state.records});
   };
   const resetAll=()=>renderHistory({});
   $('#history-reset')?.addEventListener('click',resetAll);
@@ -1087,7 +1091,8 @@ function renderHistory(filter=state.historyFilter,focusSearch=false){
   });
   $('#history-month').addEventListener('change',updateInPlace);
   if(focusSearch){search.focus();search.setSelectionRange(search.value.length,search.value.length)}
-  bindRecordOpen()
+  bindRecordOpen();
+  syncPhoneArchives({records:state.records});
 }
 function bindRecordOpen(){$$('[data-open-record]').forEach(button=>button.addEventListener('click',()=>{const record=state.records.find(item=>item.id===button.dataset.openRecord);if(record)enterReview(record.type,record.period,false,record)}))}
 function deleteDraftRecord(record){
@@ -1133,6 +1138,7 @@ function renderActions(){
   <section class="actions-section actions-section-pending" aria-labelledby="actions-pending-title"><header class="actions-section-head archive-section-head archive-section-pending"><div class="archive-section-main"><div class="archive-section-copy"><div class="archive-section-title-row"><div class="archive-section-label"><h2 id="actions-pending-title">${esc(t.pendingTitle)}</h2><div class="archive-section-count" aria-label="${esc(t.pendingTitle)} ${pending.length} 项"><strong>${pending.length}</strong><span>项行动</span></div></div></div><p>${esc(t.pendingIntro)}</p></div></div></header><div class="actions-pending-surface"><div class="action-archive-grid">${pending.length?mapCards(pending):`<div class="actions-empty"><img src="/assets/actions/empty-calendar.webp?v=1.0.0-morandi2" alt="" width="960" height="960" loading="lazy" aria-hidden="true"><div><h3>${esc(t.pendingEmptyTitle)}</h3><p>${esc(t.pendingEmptyText)}</p></div></div>`}</div></div></section>
   <section class="actions-section" aria-labelledby="actions-verified-title"><header class="actions-section-head archive-section-head archive-section-verified"><div class="archive-section-main"><div class="archive-section-copy"><div class="archive-section-title-row"><div class="archive-section-label"><h2 id="actions-verified-title">${esc(t.verifiedTitle)}</h2><div class="archive-section-count" aria-label="${esc(t.verifiedTitle)} ${verified.length} 项"><strong>${verified.length}</strong><span>项行动</span></div></div></div><p>${esc(t.verifiedIntro)}</p></div></div></header><div class="action-archive-grid">${verified.length?mapCards(verified):`<div class="actions-empty"><img src="/assets/actions/empty-verified.webp?v=1.0.0-morandi2" alt="" width="960" height="960" loading="lazy" aria-hidden="true"><div><h3>${esc(t.verifiedEmptyTitle)}</h3><p>${esc(t.verifiedEmptyText)}</p></div></div>`}</div></section></section>`);
   bindRecordOpen();
+  syncPhoneArchives({records:state.records});
 }
 function bindActionButtons(root=document){$$('[data-open-action]',root).forEach(b=>b.addEventListener('click',()=>openVerification(b.dataset.openAction)))}
 function decisionAdvice(outcome,process){if(outcome==='好'&&process==='好')return'保留有效方法，并提炼它适用的条件。';if(outcome==='好'&&process==='差')return'结果可能包含运气，警惕复制有问题的过程。';if(outcome==='差'&&process==='好')return'检查策略、结果滞后和环境，不必否定所有判断。';if(outcome==='差'&&process==='差')return'优先修正信息收集、风险判断与执行方法。';return''}
@@ -1657,7 +1663,7 @@ function openModal(content,size='',persistent=false){
   root.dataset.persistent=persistent?'1':'0';
   const template=document.createElement('template');template.innerHTML=content;
   const title=$('.modal-head h2',template.content)?.textContent||'慎独',description=$('.modal-head p',template.content)?.textContent||'';
-  const customSurface=/\b(?:workspace-dialog|verification-dialog|finance-image-dialog|opening-reminder)\b/.test(size)||$('form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect-form,#site-restore-form,#target-form,#delete-user-form,#user-form)',template.content);
+  const customSurface=/\b(?:workspace-dialog|verification-dialog|finance-image-dialog|opening-reminder|phone-chapter-sheet|phone-day-sheet)\b/.test(size)||$('form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect-form,#site-restore-form,#target-form,#delete-user-form,#user-form)',template.content);
   if(!customSurface){const head=$('.modal-head',template.content);if(head&&!$('.legacy-dialog-art',head)){const art=$('#apply-restore,#delete-target-confirm',template.content)?'daily-23-protect-time':$('#confirm-complete',template.content)?'daily-30-tomorrow-bag':'daily-14-journal-page';head.insertAdjacentHTML('beforeend',`<div class="legacy-dialog-art" aria-hidden="true"><img src="/assets/records/${art}.webp" alt="" width="640" height="640" draggable="false"></div>`)}content=template.innerHTML}
   showDialog(root,{html:content,className:customSurface?size:`legacy-dialog ${size}`,title,description,canClose:()=>root.dataset.persistent!=='1'&&!$('.modal[data-review-lock-busy]',root),onClose:()=>closeModal(),returnFocus:modalReturnFocus});
   syncOverlayBackground();
@@ -1746,6 +1752,9 @@ window.addEventListener('beforeunload',e=>{
 function saveShortcut(event){if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'&&state.user!==null&&!state.saving&&!state.reauthOpen&&!(typeof document!=='undefined'&&document.querySelector?.('#modal-root .modal'))&&TYPES[state.route]&&state.current?.status==='draft'&&state.current.period===defaultPeriod(state.current.type)){event.preventDefault();saveCurrent().catch(()=>{})}}
 document.addEventListener('keydown',saveShortcut);
 $('#app').addEventListener('phone-workspace-nav',openPhoneWorkspace);
-globalThis.matchMedia?.('(max-width: 760px)')?.addEventListener?.('change',syncPhoneOverview);
+globalThis.matchMedia?.('(max-width: 760px)')?.addEventListener?.('change',()=>{
+  syncPhoneOverview();
+  syncPhoneArchives({records:state.records});
+});
 initializeToasts($('#toast-root'));
 init();

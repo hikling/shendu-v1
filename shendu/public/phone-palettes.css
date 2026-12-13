@@ -1,0 +1,242 @@
+@media (max-width: 760px) {
+  /* Clear the desktop route gradient under the translucent phone layers. */
+  html:root { background: white; }
+
+  /* mobile-ui.css paints the two 20% layers. Keep the original overview
+     and six illustration palettes, including their individual fold shapes. */
+  :root:has(.overview-page) { --m-main: #12615c; --m-sub: #435d68; }
+  :root:has(.daily-art-flow:not([data-review-type])) { --m-main: #00685e; }
+  :root:has([data-review-type="weekly"]) { --m-main: #9b344b; }
+  :root:has([data-review-type="monthly"]) { --m-main: #87470b; }
+  :root:has([data-review-type="quarterly"]) { --m-main: #1b5394; }
+  :root:has([data-review-type="yearly"]) { --m-main: #753c8b; }
+  :root:has([data-review-type="decision"]) { --m-main: #416223; }
+
+  /* For the other pages, share the gradient stops and vary the colours,
+     position and angle. The opposite edge carries the second pool of light. */
+  :root:has(.history-page, .actions-page, .finance-page, .workspace-page,
+            .auth-paper-shell, .connection-screen, .daily-editor[data-daily-locked="true"]),
+  #modal-root:has(.opening-reminder) {
+    --wash-x: 8%;
+    --wash-opposite: 96%;
+    --m-field:
+      radial-gradient(ellipse var(--wash-size) at var(--wash-x) var(--wash-top), var(--wash-a) 1%, var(--wash-b) 44%, transparent 87%),
+      radial-gradient(ellipse 92% 52% at var(--wash-opposite) var(--wash-center), var(--wash-c) 1%, var(--wash-d) 51%, transparent 88%),
+      radial-gradient(ellipse 112% 51% at var(--wash-x) 100%, var(--wash-e), var(--wash-b) 38%, transparent 78%),
+      linear-gradient(var(--wash-angle), var(--wash-d), var(--wash-b) 48%, var(--wash-a));
+    --m-fold:
+      radial-gradient(ellipse 117% 43% at var(--wash-opposite) 17%, transparent 45%, #ffffff85 69%, #ffffffb0 69.35%, color-mix(in srgb, var(--wash-e) 28%, transparent) 70%, transparent 87%),
+      radial-gradient(ellipse 131% 62% at var(--wash-x) 94%, transparent 37%, #ffffff71 75%, #ffffffaf 75.45%, color-mix(in srgb, var(--wash-a) 16%, transparent) 76%, transparent 87%),
+      radial-gradient(ellipse 108% 40% at var(--wash-opposite) 69%, transparent 30%, #ffffff87 67%, color-mix(in srgb, var(--wash-a) 13%, transparent) 68%, transparent 90%);
+  }
+
+  :root:has(.actions-page[data-mobile-actions-view="verified"], .finance-page, .workspace-backup,
+            .workspace-stage, .workspace-guide, .daily-editor[data-daily-locked="true"]),
+  #modal-root:has(.opening-reminder) {
+    --wash-x: 93%;
+    --wash-opposite: 7%;
+  }
+
+  :root:has(.actions-page) {
+    --m-ink: #342b2c; --m-sub: #665150; --m-main: #944424; --m-edge: #a84f2e; --m-deep: #8b3a23;
+    --wash-a: #ff8f53; --wash-b: #ffbf7f; --wash-c: #f7848a; --wash-d: #ffe6ae; --wash-e: #efb889;
+    --wash-size: 93% 46%; --wash-top: 3%; --wash-center: 40%; --wash-angle: 128deg; --m-tilt: -17deg;
+  }
+
+  :root:has(.actions-page[data-mobile-actions-view="verified"]) {
+    --m-ink: #183e39; --m-sub: #3d625b; --m-main: #1e604e; --m-edge: #1c7661; --m-deep: #176052;
+    --wash-a: #46b3a0; --wash-b: #83d2be; --wash-c: #a2bf62; --wash-d: #f6ef9a; --wash-e: #82c9b8;
+    --wash-size: 91% 52%; --wash-top: 8%; --wash-center: 47%; --wash-angle: 139deg; --m-tilt: 32deg;
+  }
+
+  :root:has(.history-page) {
+    --m-ink: #302e52; --m-sub: #565575; --m-main: #564b91; --m-edge: #6352a7; --m-deep: #4c4186;
+    --wash-a: #9578e6; --wash-b: #cab2ee; --wash-c: #70a0f1; --wash-d: #c5c6ff; --wash-e: #ad99e0;
+    --wash-size: 89% 58%; --wash-top: 13%; --wash-center: 54%; --wash-angle: 150deg; --m-tilt: 48deg;
+  }
+
+  :root:has(.finance-page) {
+    --m-ink: #15394b; --m-sub: #3b6070; --m-main: #0d5f82; --m-edge: #027097; --m-deep: #0b5278;
+    --wash-a: #27a9de; --wash-b: #8cd5f1; --wash-c: #32c7af; --wash-d: #92f3e7; --wash-e: #6cbad6;
+    --wash-size: 87% 46%; --wash-top: 3%; --wash-center: 61%; --wash-angle: 161deg; --m-tilt: 13deg;
+  }
+
+  :root:has(.finance-annual-page) {
+    --m-ink: #1e3654; --m-sub: #425873; --m-main: #285a8c; --m-edge: #376695; --m-deep: #254775;
+    --wash-a: #4b86dc; --wash-b: #94c6ef; --wash-c: #7b82c6; --wash-d: #d3d2f5; --wash-e: #8fb5d9;
+    --wash-size: 96% 53%; --wash-top: 12%; --wash-center: 44%; --wash-angle: 134deg; --m-tilt: -29deg;
+  }
+
+  :root:has(.date-marks-page) {
+    --m-ink: #492c3b; --m-sub: #6b4c5a; --m-main: #983b60; --m-edge: #a54365; --m-deep: #823354;
+    --wash-a: #fc7d9a; --wash-b: #ffbacb; --wash-c: #fb986c; --wash-d: #fedacb; --wash-e: #efabc9;
+    --wash-size: 85% 52%; --wash-top: 8%; --wash-center: 40%; --wash-angle: 172deg; --m-tilt: -35deg;
+  }
+
+  /* The mounted editor carries the lock even while the intro is showing. */
+  :root:has(.daily-editor[data-daily-locked="true"]) {
+    --m-ink: #253e55; --m-sub: #425974; --m-main: #405a7f; --m-edge: #446a91; --m-deep: #365075;
+    --wash-a: #7a99bf; --wash-b: #b7cbdc; --wash-c: #799dac; --wash-d: #d8e1ec; --wash-e: #aebac9;
+    --wash-size: 83% 58%; --wash-top: 13%; --wash-center: 47%; --wash-angle: 183deg; --m-tilt: -8deg;
+  }
+  body.sd-surface:has(.daily-editor[data-daily-locked="true"])::before { inset: -10% -26%; }
+
+  :root:has(.auth-paper-shell, .connection-screen) {
+    --m-ink: #183e3c; --m-sub: #486260; --m-main: #156962; --m-edge: #187470; --m-deep: #14534f;
+    --wash-a: #6ab398; --wash-b: #a1e7b4; --wash-c: #fc9b6f; --wash-d: #ffe8c5; --wash-e: #b9cc96;
+    --wash-size: 81% 46%; --wash-top: 3%; --wash-center: 54%; --wash-angle: 194deg; --m-tilt: 15deg;
+  }
+
+  :root:has(.workspace-settings) {
+    --m-ink: #2a4330; --m-sub: #435e4e; --m-main: #406647; --m-edge: #467354; --m-deep: #2d5c48;
+    --wash-a: #84ae93; --wash-b: #c5cfa4; --wash-c: #deb777; --wash-d: #e5dcd5; --wash-e: #b5c5b2;
+    --wash-size: 77% 58%; --wash-top: 13%; --wash-center: 40%; --wash-angle: 216deg; --m-tilt: -59deg;
+  }
+
+  :root:has(.workspace-backup) {
+    --m-ink: #243b52; --m-sub: #425675; --m-main: #345891; --m-edge: #345a9c; --m-deep: #284576;
+    --wash-a: #8298c8; --wash-b: #91beff; --wash-c: #8ccfd9; --wash-d: #d7edfc; --wash-e: #96a2cc;
+    --wash-size: 75% 46%; --wash-top: 3%; --wash-center: 47%; --wash-angle: 227deg; --m-tilt: -12deg;
+  }
+
+  :root:has(.workspace-users) {
+    --m-ink: #443146; --m-sub: #65506d; --m-main: #714c6d; --m-edge: #805473; --m-deep: #5e3f63;
+    --wash-a: #b58cb8; --wash-b: #dfbfce; --wash-c: #f18f9f; --wash-d: #ffe2ba; --wash-e: #b7adbd;
+    --wash-size: 73% 52%; --wash-top: 8%; --wash-center: 54%; --wash-angle: 238deg; --m-tilt: 28deg;
+  }
+
+  :root:has(.workspace-stage) {
+    --m-ink: #294231; --m-sub: #4c5f47; --m-main: #48642d; --m-edge: #597334; --m-deep: #36502c;
+    --wash-a: #83af63; --wash-b: #b4dd95; --wash-c: #d8ac4b; --wash-d: #fff3ae; --wash-e: #8bb695;
+    --wash-size: 88% 58%; --wash-top: 4%; --wash-center: 62%; --wash-angle: 143deg; --m-tilt: 11deg;
+  }
+
+  :root:has(.workspace-activity) {
+    --m-ink: #233e47; --m-sub: #415866; --m-main: #286478; --m-edge: #357182; --m-deep: #214d62;
+    --wash-a: #6da4ac; --wash-b: #a3cfcc; --wash-c: #7795bc; --wash-d: #d1e7fa; --wash-e: #78b2b4;
+    --wash-size: 82% 44%; --wash-top: 6%; --wash-center: 51%; --wash-angle: 198deg; --m-tilt: 43deg;
+  }
+
+  :root:has(.workspace-guide) {
+    --m-ink: #493720; --m-sub: #625441; --m-main: #83512b; --m-edge: #925925; --m-deep: #704128;
+    --wash-a: #d4a074; --wash-b: #f4d3a9; --wash-c: #c3b380; --wash-d: #f8efc7; --wash-e: #dab790;
+    --wash-size: 79% 53%; --wash-top: 10%; --wash-center: 42%; --wash-angle: 186deg; --m-tilt: -23deg;
+  }
+
+  /* A reminder can cover any deep link. Colour its own backdrop, leaving
+     the underlying page and its forms in their original palette. */
+  #modal-root:has(.opening-reminder) {
+    --m-ink: #493718; --m-sub: #62533a; --m-main: #85521f; --m-edge: #976023; --m-deep: #774618;
+    --wash-a: #ffaa4d; --wash-b: #ffe692; --wash-c: #ed91a1; --wash-d: #ffd0ae; --wash-e: #e6cb81;
+    --wash-size: 79% 52%; --wash-top: 8%; --wash-center: 61%; --wash-angle: 205deg; --m-tilt: 7deg;
+    --m-primary: linear-gradient(132deg, var(--m-edge), var(--m-deep));
+  }
+  #modal-root:has(.opening-reminder) .sd-dialog-overlay.modal-backdrop {
+    background: white !important;
+    overflow: hidden;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  #modal-root:has(.opening-reminder) .sd-dialog-overlay::before,
+  #modal-root:has(.opening-reminder) .sd-dialog-overlay::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: var(--m-field);
+    opacity: .2;
+  }
+  #modal-root:has(.opening-reminder) .sd-dialog-overlay::after {
+    inset: -10% -26%;
+    background: var(--m-fold);
+    transform: rotate(var(--m-tilt));
+  }
+
+  /* Route controls also supply the menu and dialog colours outside #app. */
+  body.sd-surface:has(.history-page, .actions-page, #finance-workspace, #date-marks-workspace) {
+    --route-accent: var(--m-main);
+    --route-deep: var(--m-deep);
+    --route-ink: var(--m-ink);
+    --route-muted: var(--m-sub);
+    --route-soft: color-mix(in srgb, var(--m-main) 7%, white);
+  }
+
+  body.sd-surface #app :is(.history-page, .actions-page, .workspace-page) h1,
+  body.sd-surface #app .workspace-page :is(.workspace-panel h2, .workspace-members-head h2, .settings-section-title h3),
+  #app .workspace-page :is(.workspace-return, .mobile-workspace-close, .guide-content h3),
+  #app :is(.history-page, .actions-page) .history-write,
+  #app .date-marks-page :is(.date-mark-section-head h2, .date-register-head h2, .date-section-title),
+  #app .history-page #history-records-title,
+  #app .overview-page :is(.overview-hero h1 em, .phone-daily-copy strong, .overview-empty h2, .overview-reel-kicker),
+  #app .auth-paper-shell :is(.auth-quote span + span, .auth-card h1, .auth-card .field label),
+  #app .connection-card h1,
+  #modal-root .opening-section-head h3 {
+    color: var(--m-main);
+  }
+  #modal-root .opening-reminder .opening-heading h2 { color: var(--m-main) !important; }
+  #modal-root .opening-reminder .opening-dates strong { color: var(--m-ink); }
+  #modal-root .opening-reminder .opening-date-main small { color: var(--m-sub); }
+
+  /* Review categories keep their identities on the overview and in filters. */
+  :is([data-overview-type="daily"], [data-recap-kind="daily"], [data-mobile-history-type="daily"]) { --m-kind: #0e695a; }
+  :is([data-overview-type="weekly"], [data-recap-kind="weekly"], [data-mobile-history-type="weekly"]) { --m-kind: #a03856; }
+  :is([data-overview-type="monthly"], [data-recap-kind="monthly"], [data-mobile-history-type="monthly"]) { --m-kind: #994916; }
+  :is([data-overview-type="quarterly"], [data-recap-kind="quarterly"], [data-mobile-history-type="quarterly"]) { --m-kind: #285f96; }
+  :is([data-overview-type="yearly"], [data-recap-kind="yearly"], [data-mobile-history-type="yearly"]) { --m-kind: #66409d; }
+  :is([data-overview-type="decision"], [data-recap-kind="decision"], [data-mobile-history-type="decision"]) { --m-kind: #4c6d33; }
+  #app .overview-page .phone-entry,
+  #app .history-page .mobile-history-chip { color: var(--m-kind, var(--m-main)); }
+  #app .history-page .mobile-history-chip.is-active::after { background: currentColor; }
+  #app .history-page .phone-history-filter { color: var(--m-main); }
+  #app .history-page .phone-history-filter:is(.is-set, [aria-expanded="true"]) {
+    background: var(--m-primary);
+    color: white;
+  }
+  #app .mobile-workspace-tabs { border: 0; gap: 6px; }
+  #app .mobile-workspace-tabs .mobile-ios-seg-btn {
+    border: 1px solid var(--m-rim);
+    border-radius: 99px;
+    padding-block: 6px;
+  }
+  #app .mobile-workspace-tabs .mobile-ios-seg-btn.is-active::after { display: none; }
+  #app :is(.mobile-actions-seg, .mobile-workspace-tabs) .mobile-ios-seg-btn {
+    color: #515e6a;
+    background: var(--m-glass-tray);
+  }
+  #app :is(.mobile-actions-seg, .mobile-workspace-tabs) .mobile-ios-seg-btn.is-active {
+    color: var(--m-main);
+    background: var(--m-glass-elevated);
+    box-shadow: var(--m-shadow-glass);
+  }
+  #app .mobile-actions-seg .mobile-ios-seg-btn.is-active em {
+    background: color-mix(in srgb, var(--m-main) 10%, transparent);
+  }
+
+  /* Keep the response itself blue-grey; only the prompt takes the page tint. */
+  .daily-flow.daily-art-flow {
+    --daily-emphasis: var(--m-main);
+    --daily-stage-color: var(--m-main);
+    --review-note: #465967;
+    --review-question: color-mix(in srgb, var(--m-main) 44%, #1b303f);
+  }
+  .daily-flow-head #daily-current-group,
+  .mobile-chapter-banner .mobile-chapter-title,
+  .mobile-folio-title-row::before,
+  #daily-editor :is(.daily-answer-number, .daily-calendar-selection, .review-completion h2) {
+    color: var(--m-main);
+  }
+  body.sd-surface #app #daily-editor .mobile-prompt-title,
+  #daily-editor .daily-contingency-field label { color: var(--review-question); }
+  #daily-editor .mobile-folio-tag.is-required { color: #a7344c; }
+  #daily-editor .daily-prompt:not(.daily-finance-prompt) textarea,
+  #daily-editor .daily-answer-preview { color: #304456; }
+  #daily-editor .daily-prompt:not(.daily-finance-prompt) textarea::placeholder,
+  #daily-editor .gauge-reading input::placeholder,
+  #app :is(.auth-card, .workspace-page, .finance-page) :is(input, textarea)::placeholder {
+    color: #576a77;
+    opacity: 1;
+  }
+  body.sd-surface #app #daily-editor .gauge-reading input { color: var(--m-deep); }
+  #daily-editor .gauge-unit { color: var(--review-note); }
+  #daily-editor .gauge-baseline { color: #865221; }
+}

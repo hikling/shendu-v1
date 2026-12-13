@@ -539,6 +539,101 @@
     }
   };
 
+  // A short page cannot always scroll. Read the finger direction directly and
+  // keep a keyboard/tap target independent of both the dock and the editor.
+  let phoneNavigation;
+  function createPhoneNavigation() {
+    const root = document.documentElement;
+    const handle = document.createElement('button');
+    handle.type = 'button';
+    handle.className = 'phone-nav-handle mobile-only-chrome';
+    handle.hidden = true;
+    document.body.append(handle);
+    const events = new AbortController();
+    const on = (type, listener) => document.addEventListener(type, listener, {
+      signal: events.signal, passive: true, capture: true
+    });
+    let owner, panel, start, wheelDelta = 0, wheelTime = 0;
+    const editor = 'textarea:not([readonly]),input:not([readonly],[type="button"],[type="checkbox"],[type="radio"],[type="range"],[type="hidden"],[type="submit"]),select,[contenteditable="true"]';
+    // Radix can portal a menu or select list directly to body without making
+    // #app inert. Leave its own scrolling and Escape focus return untouched.
+    const blocked = () => !panel?.isConnected || document.querySelector(
+      '#app[inert], #modal-root .modal, [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
+    );
+    function display(open) {
+      if (!panel) return;
+      const typing = document.activeElement?.matches(editor);
+      open = open && !typing;
+      const value = open ? 'open' : 'closed';
+      if (root.dataset.phoneNav !== value) root.dataset.phoneNav = value;
+      panel.inert = !open;
+      handle.hidden = open || typing;
+    }
+    function reset() {
+      if (panel) panel.inert = false;
+      owner = panel = start = null;
+      handle.hidden = true;
+      wheelDelta = 0;
+      delete root.dataset.phoneNav;
+    }
+    function sync(shell, bar) {
+      const target = bar || shell?.querySelector('.daily-flow[data-mobile-chapters="true"] #daily-editor:not([hidden]) .daily-flow-footer');
+      if (shell === owner && panel === target) return;
+      reset();
+      if (!target) return;
+      owner = shell;
+      panel = target;
+      handle.setAttribute('aria-label', bar ? '展开底部导航' : '展开复盘章节导航');
+      display(false);
+    }
+    handle.addEventListener('click', event => {
+      if (blocked()) return;
+      display(true);
+      if (event.detail === 0) panel.querySelector('button:not([hidden],:disabled)')?.focus({preventScroll: true});
+    });
+    on('touchstart', event => {
+      const touch = event.touches[0];
+      start = event.touches.length === 1 && !blocked() && !event.target.closest?.(editor)
+        ? { x: touch.clientX, y: touch.clientY } : null;
+    });
+    on('touchmove', event => {
+      if (!start) return;
+      if (event.touches.length !== 1) { start = null; return; }
+      const { clientX: x, clientY: y } = event.touches[0];
+      const dx = Math.abs(x - start.x), dy = y - start.y;
+      if (dx > 12 && dx > Math.abs(dy)) { start = null; return; }
+      if (Math.abs(dy) < 18 || Math.abs(dy) < dx * 1.2) return;
+      if (!blocked()) display(dy < 0);
+      start = { x, y };
+    });
+    on('touchcancel', () => { start = null; });
+    on('touchend', () => { start = null; });
+    on('wheel', event => {
+      if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) || blocked() || event.target.closest?.(editor)) return;
+      if (event.timeStamp - wheelTime > 170 || Math.sign(wheelDelta) !== Math.sign(event.deltaY)) wheelDelta = 0;
+      wheelTime = event.timeStamp;
+      wheelDelta += event.deltaY * (event.deltaMode ? 16 : 1);
+      if (Math.abs(wheelDelta) >= 18) { display(wheelDelta > 0); wheelDelta = 0; }
+    });
+    on('focusin', event => {
+      if (event.target.matches(editor) && !blocked()) display(false);
+    });
+    on('focusout', event => {
+      if (event.target.matches(editor)) queueMicrotask(() => display(root.dataset.phoneNav === 'open'));
+    });
+    on('keydown', event => {
+      if (event.key !== 'Escape' || root.dataset.phoneNav !== 'open' || blocked()) return;
+      display(false);
+      handle.focus({preventScroll: true});
+    });
+    on('click', event => {
+      if (root.dataset.phoneNav !== 'open' || blocked()) return;
+      if (!event.target.closest('button, input, select, textarea, a, label, summary, [role="button"], [data-ui-component], .daily-flow-footer, .mobile-ios-tabbar') &&
+          !window.getSelection()?.toString()) display(false);
+    });
+    return { sync, dispose() { events.abort(); reset(); handle.remove(); } };
+  }
+
   const syncMobileAppShell = () => {
     const mobile = isMobileViewport();
     const shell = document.querySelector('#app > .app-shell');
@@ -546,6 +641,8 @@
     const immersive = Boolean(shell?.classList.contains('daily-immersive') || document.querySelector('.daily-flow'));
 
     if (!mobile) {
+      phoneNavigation?.dispose();
+      phoneNavigation = null;
       if (tabbarEl) tabbarEl.hidden = true;
       for (const el of document.querySelectorAll('[data-mobile-fin-view],[data-mobile-actions-view],[data-mobile-marks-view]')) {
         delete el.dataset.mobileFinView;
@@ -559,6 +656,8 @@
     const bar = ensureMobileTabbar();
     const showBar = Boolean(shell && header && !immersive);
     if (bar.hidden !== !showBar) bar.hidden = !showBar;
+    phoneNavigation ??= createPhoneNavigation();
+    phoneNavigation.sync(shell, showBar ? bar : null);
     const activeRoute = detectActiveRoute();
     if (bar.dataset.activeRoute !== activeRoute) bar.dataset.activeRoute = activeRoute;
     const pendingText = header?.querySelector('[data-header-action-count] .header-count')?.textContent?.trim() || '';

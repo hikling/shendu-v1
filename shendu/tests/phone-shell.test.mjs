@@ -48,7 +48,9 @@ test('phone stylesheets only apply within the phone breakpoint', async t => {
   const {window} = new JSDOM(await asset('index.html'));
   t.after(() => window.close());
   const links = [...window.document.querySelectorAll('link[href^="/phone-"]')];
-  assert.equal(links.length, 3);
+  assert.deepEqual(links.map(link => link.pathname || link.getAttribute('href').split('?')[0]), [
+    '/phone-reviews.css', '/phone-pages.css', '/phone-finance.css', '/phone-palettes.css'
+  ]);
   for (const link of links) {
     assert.equal(link.media, '(max-width: 760px)');
     const style = window.document.createElement('style');
@@ -148,4 +150,118 @@ test('phone history chips reflect and update the original filter without duplica
   await settle();
   assert.equal(all('.mobile-history-chips').length, 1);
   assert.equal(find('[data-mobile-history-type][aria-pressed="true"]').dataset.mobileHistoryType, 'weekly');
+});
+
+function swipe(target, ...points) {
+  const {Event} = target.ownerDocument.defaultView;
+  for (const [i, point] of [...points, null].entries()) {
+    const event = new Event(!point ? 'touchend' : i === 0 ? 'touchstart' : 'touchmove', {bubbles: true});
+    event.touches = point ? [{clientX: point[0], clientY: point[1]}] : [];
+    target.dispatchEvent(event);
+  }
+}
+
+test('the dock follows vertical finger travel and leaves horizontal drags, typing and dialogs alone', async t => {
+  const {find, resize} = await shell(t, '<div class="overview-page"><input></div>', 'overview', 390);
+  const content = find('main'), root = find('html'), dock = find('.mobile-ios-tabbar');
+  const handle = find('.phone-nav-handle');
+  const {KeyboardEvent, WheelEvent} = root.ownerDocument.defaultView;
+  assert.equal(root.dataset.phoneNav, 'closed');
+  assert.equal(dock.inert, true);
+  assert.equal(handle.hidden, false);
+  swipe(content, [30, 80], [33, 70]);
+  swipe(content, [30, 80], [90, 68], [91, 25]);
+  assert.equal(root.dataset.phoneNav, 'closed');
+  swipe(content, [30, 80], [31, 48]);
+  assert.equal(root.dataset.phoneNav, 'open');
+  assert.equal(dock.inert, false);
+  assert.equal(handle.hidden, true);
+  swipe(content, [30, 80], [31, 125]);
+  assert.equal(root.dataset.phoneNav, 'closed');
+  handle.click();
+  assert.equal(root.dataset.phoneNav, 'open');
+  find('input').focus();
+  assert.equal(root.dataset.phoneNav, 'closed');
+  assert.equal(handle.hidden, true);
+  swipe(content, [30, 80], [31, 30]);
+  assert.equal(root.dataset.phoneNav, 'closed');
+  find('input').blur();
+  await settle();
+  assert.equal(handle.hidden, false);
+  find('#modal-root').innerHTML = '<div class="modal"></div>';
+  swipe(find('.modal'), [100, 90], [102, 40]);
+  assert.equal(root.dataset.phoneNav, 'closed');
+  find('.modal').remove();
+  content.dispatchEvent(new WheelEvent('wheel', {bubbles: true, deltaY: 26}));
+  assert.equal(root.dataset.phoneNav, 'open');
+  content.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+  assert.equal(root.dataset.phoneNav, 'closed');
+  assert.equal(root.ownerDocument.activeElement, handle);
+  resize(761);
+  await settle();
+  assert.equal(dock.inert, false);
+  assert.equal(find('.phone-nav-handle'), null);
+  assert.equal(root.dataset.phoneNav, undefined);
+  swipe(content, [30, 80], [31, 30]);
+  assert.equal(root.dataset.phoneNav, undefined);
+  resize(760);
+  await settle();
+  assert.equal(root.dataset.phoneNav, 'closed');
+  find('.phone-nav-handle').click();
+  assert.equal(root.dataset.phoneNav, 'open');
+});
+
+test('a new page closes the dock and review gestures target only the chapter footer', async t => {
+  const {find, all} = await shell(t, '<div class="overview-page"></div>', 'overview', 390);
+  const handle = find('.phone-nav-handle'), root = find('html');
+  handle.click();
+  assert.equal(root.dataset.phoneNav, 'open');
+  find('#app').innerHTML = `<div class="app-shell daily-immersive"><div class="daily-flow" data-mobile-chapters="true">
+    <div id="daily-editor"><textarea readonly></textarea><textarea></textarea>
+      <footer class="daily-flow-footer"><button>返回</button></footer>
+    </div></div></div>`;
+  await settle();
+  const footer = find('.daily-flow-footer');
+  assert.equal(root.dataset.phoneNav, 'closed');
+  assert.equal(footer.inert, true);
+  assert.equal(find('.mobile-ios-tabbar').hidden, true);
+  assert.equal(all('.phone-nav-handle').length, 1);
+  assert.match(handle.getAttribute('aria-label'), /章节/);
+  swipe(find('textarea:not([readonly])'), [10, 130], [10, 88]);
+  assert.equal(root.dataset.phoneNav, 'closed');
+  swipe(find('textarea[readonly]'), [10, 130], [10, 88]);
+  assert.equal(footer.inert, false);
+  assert.equal(root.dataset.phoneNav, 'open');
+  find('.daily-flow').click();
+  assert.equal(root.dataset.phoneNav, 'closed');
+  handle.click();
+  assert.equal(root.ownerDocument.activeElement, find('footer button'));
+});
+
+test('finance menus, select lists and popovers keep gestures and Escape while open', async t => {
+  const {find} = await shell(t, '<div class="finance-page"></div>', 'finance', 390);
+  const root = find('html'), doc = root.ownerDocument;
+  const {KeyboardEvent, WheelEvent} = doc.defaultView;
+  for (const role of ['menu', 'listbox', 'dialog']) {
+    const surface = doc.createElement('div');
+    surface.setAttribute('role', role);
+    surface.dataset.state = 'open';
+    surface.tabIndex = -1;
+    doc.body.append(surface);
+    surface.focus();
+    swipe(surface, [70, 130], [68, 58]);
+    surface.dispatchEvent(new WheelEvent('wheel', {bubbles: true, deltaY: 90}));
+    assert.equal(root.dataset.phoneNav, 'closed', role);
+    surface.remove();
+    find('.phone-nav-handle').click();
+    assert.equal(root.dataset.phoneNav, 'open');
+    doc.body.append(surface);
+    surface.focus();
+    surface.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'Escape'}));
+    assert.equal(doc.activeElement, surface, role);
+    assert.equal(root.dataset.phoneNav, 'open', role);
+    surface.remove();
+    swipe(find('main'), [38, 45], [39, 90]);
+    assert.equal(root.dataset.phoneNav, 'closed');
+  }
 });

@@ -1,4 +1,4 @@
-/* Phone chapters share a flat tab strip and keep the mounted questions in reading order. */
+/* Phone chapters keep the mounted questions in reading order. */
 @media (max-width: 760px) {
   .daily-immersive .main:has(.daily-flow) {
     margin: 0;
@@ -15,7 +15,7 @@
     --review-bottom: var(--m-bottom);
     --review-writing-height: clamp(122px, 16.5svh, 174px);
     --review-note: color-mix(in srgb, var(--m-sub) 80%, #76848c);
-    --review-clearance: calc(106px + var(--review-bottom));
+    --review-clearance: calc(82px + var(--review-bottom));
     min-height: calc(100dvh - env(safe-area-inset-top));
     padding: 0 max(var(--m-gutter), env(safe-area-inset-right))
       var(--review-bottom) max(var(--m-gutter), env(safe-area-inset-left));
@@ -36,36 +36,69 @@
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     align-content: center;
-    gap: 2px;
-    min-height: 77px;
-    padding: 12px clamp(64px, 20vw, 88px);
+    gap: 6px;
+    min-height: 85px;
+    width: auto;
+    margin-inline: calc(-1 * var(--m-gutter));
+    padding: 16px var(--m-gutter) 14px;
+    border-bottom: 1px solid color-mix(in srgb, var(--m-ink) 7%, transparent);
+    background: linear-gradient(180deg, #fff4, #ffffff14);
   }
 
   .daily-flow-head .daily-stage {
+    padding-inline: clamp(58px, 19vw, 84px);
     white-space: normal;
     text-align: center;
   }
 
   .daily-flow-head #daily-current-group {
     color: var(--m-ink);
-    font: 650 clamp(18px, 5vw, 21px)/1.35 var(--mobile-songti);
-    letter-spacing: .02em;
+    font: 650 clamp(18px, 5.2vw, 21px)/1.4 var(--mobile-songti);
+    letter-spacing: .04em;
   }
 
-  .daily-flow .daily-flow-head > time {
+  .phone-review-meta {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 3px 9px;
     min-width: 0;
-    color: var(--review-note);
-    font: 440 12.5px/1.55 var(--mobile-sans);
+    color: #304456;
+    font: 480 12.5px/1.55 var(--mobile-sans);
     font-variant-numeric: tabular-nums;
-    letter-spacing: .025em;
-    text-autospace: normal;
+    letter-spacing: .005em;
     text-align: center;
     overflow-wrap: anywhere;
   }
 
+  .phone-review-meta [role="status"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding-left: 9px;
+    border-left: 1px solid color-mix(in srgb, var(--m-ink) 20%, transparent);
+    color: #0e695a;
+    font-weight: 500;
+    line-height: 1.12;
+  }
+
+  .phone-review-meta svg { width: 14px; height: 14px; }
+  .phone-review-meta [data-state="locked"] { color: #415886; }
+  .phone-review-meta [data-state="error"] { color: #9b322a; }
+  .phone-review-meta [data-state="dirty"] { color: #90500e; }
+  .phone-review-meta [data-state="dirty"]::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #cc8a3f;
+    box-shadow: 0 0 0 3px #ecb45c18;
+  }
+
   .daily-flow-head .daily-top-actions {
     position: absolute;
-    inset: 0;
+    inset: 12px var(--m-gutter) auto;
     justify-content: space-between;
     gap: 0;
     pointer-events: none;
@@ -92,6 +125,11 @@
     margin-left: -10px;
     font-size: 0;
     color: var(--m-ink);
+    visibility: hidden;
+  }
+
+  html[data-phone-nav="open"] .daily-flow[data-phone-first="false"] .daily-exit {
+    visibility: visible;
   }
 
   .daily-flow-head .daily-exit::before {
@@ -105,9 +143,7 @@
 
   .daily-flow-head .daily-exit .mobile-action-arrow,
   .daily-flow:has(.mobile-review-top-save:not([hidden])) #save-draft,
-  .daily-flow[data-mobile-chapters="true"] .daily-question-heading,
-  .mobile-chapter-eyebrow,
-  .mobile-tab-idx {
+  .daily-flow[data-mobile-chapters="true"] .daily-question-heading {
     display: none !important;
   }
 
@@ -133,33 +169,19 @@
   #daily-editor:not([hidden]) {
     min-width: 0;
     flex: 1;
-    gap: 14px;
+    gap: 0;
     margin: 0;
     padding: 0 0 var(--review-clearance);
   }
-
-  .mobile-chapter-tabs { margin: 0; }
-
-  .mobile-chapter-tab {
-    position: relative;
-    flex: 1 1 0;
-    min-width: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--review-note);
-    font-weight: 500;
-    overflow-wrap: anywhere;
-  }
-
-  .mobile-chapter-tab strong { font-weight: inherit; }
 
   .mobile-chapter-banner {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(64px, 21vw, 98px);
     gap: 10px;
     align-items: center;
-    margin: 16px 0 3px 3px;
+    margin: 0;
+    padding: 20px 0 17px;
+    min-height: 124px;
     overflow-wrap: anywhere;
   }
 
@@ -170,8 +192,8 @@
   }
 
   #daily-editor .mobile-chapter-quote {
-    margin: 5px 0 0;
-    font: 430 13px/1.65 var(--mobile-sans);
+    margin: 7px 0 0;
+    font: 430 13px/1.75 var(--mobile-sans);
     color: var(--review-note);
     text-wrap: balance;
   }
@@ -370,6 +392,27 @@
     outline: 2px solid var(--m-main);
     outline-offset: 1px;
     background: #ffffffdf;
+  }
+
+  /* Read-only answers sit directly on the card. Keep long values scrollable
+     and preserve the focus outline on their original, selectable textareas. */
+  #daily-editor[data-daily-locked="true"] .daily-prompt:not(.daily-finance-prompt) textarea[readonly] {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    line-height: 1.85;
+    overflow-y: auto;
+    outline-offset: 4px;
+  }
+  @supports (field-sizing: content) {
+    #daily-editor[data-daily-locked="true"] .daily-prompt:not(.daily-finance-prompt) textarea[readonly] {
+      field-sizing: content;
+      height: auto;
+      min-height: 1.85em;
+      max-height: var(--review-writing-height);
+    }
   }
 
   #daily-editor .daily-contingency-field + .daily-contingency-field {
@@ -572,60 +615,83 @@
     white-space: nowrap;
   }
 
-  /* Keep save status and navigation together on a single glass edge.
-     Short displays return them to the document flow for keyboard access. */
+  /* Visibility and touch gestures are shared with the main phone navigation. */
   #daily-editor .daily-flow-footer {
     position: fixed;
-    inset: auto 0 0;
-    z-index: 3;
-    width: auto;
-    max-width: none;
-    margin: 0;
-    padding: 8px max(var(--m-gutter), env(safe-area-inset-right))
+    inset: auto max(var(--m-gutter), env(safe-area-inset-right))
       var(--review-bottom) max(var(--m-gutter), env(safe-area-inset-left));
-    border-top: 1px solid #ffffffe6;
-    border-radius: 0;
-    grid-template-columns: minmax(76px, 1fr) minmax(0, 1.9fr);
-    gap: 7px 10px;
-    background: linear-gradient(#ffffff45, #ffffff6e), var(--m-glass-elevated);
+    z-index: 58;
+    width: auto;
+    max-width: 470px;
+    margin: auto;
+    padding: 6px;
+    border: 1px solid #fffffff0;
+    border-radius: 100px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .87fr) minmax(0, 1.28fr);
+    gap: 1px;
+    background: linear-gradient(119deg, #ffffff94, #ffffff36 55%, #ffffff52), var(--m-glass-elevated);
     -webkit-backdrop-filter: var(--m-glass-blur-heavy);
     backdrop-filter: var(--m-glass-blur-heavy);
-    box-shadow: 0 -4px 20px color-mix(in srgb, var(--m-ink) 5%, transparent);
+    box-shadow: var(--m-shadow-floating);
   }
 
-  #daily-editor .daily-flow-footer .save-state {
-    grid-row: 1;
-    grid-column: 1 / -1;
-    font: 430 12px/1.5 var(--mobile-sans);
-    color: var(--review-note);
-    text-align: center;
-    font-variant-numeric: tabular-nums;
+  #daily-editor .daily-flow-footer:has(#delete-draft:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .85fr) minmax(0, 2.25fr);
   }
 
   #daily-editor .daily-flow-actions {
-    grid-column: 2;
-    flex-wrap: wrap;
-    gap: 6px;
+    grid-column: 3;
+    flex-wrap: nowrap;
+    gap: 3px;
   }
 
-  #daily-editor .daily-flow-footer .btn {
+  #daily-editor .daily-flow-footer button:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex: 1 1 auto;
     min-width: 0;
-    min-height: 46px;
-    padding: 7px 6px;
-    gap: 9px;
-    justify-content: center;
-    border-radius: var(--m-radius-sm);
-    font: 560 15px/1.45 var(--mobile-sans);
+    min-height: 48px;
+    height: auto;
+    padding: 6px 4px;
+    gap: 6px;
+    border-radius: 80px;
+    font: 600 clamp(13px, 3.9vw, 15px)/1.4 var(--mobile-sans);
     white-space: normal;
     overflow-wrap: anywhere;
   }
 
-  #daily-editor .daily-flow-footer :is(.btn-primary, #daily-finish) {
-    color: white;
-    background: var(--m-primary) !important;
+  #daily-editor .daily-flow-footer [hidden] { display: none !important; }
+  #daily-editor .daily-flow-footer button:focus-visible {
+    outline: 2px solid var(--m-main);
+    outline-offset: 2px;
+  }
+
+  #daily-editor .daily-flow-footer .phone-chapter-picker:not([hidden]) {
+    position: relative;
     border: 0;
-    box-shadow: var(--m-shadow-button);
+    background: none;
+    color: var(--m-sub);
+    font: 500 clamp(12px, 3.6vw, 14px)/1.4 var(--mobile-sans);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .phone-chapter-picker::before {
+    content: "";
+    position: absolute;
+    inset: 14px auto 14px 0;
+    width: 1px;
+    background: var(--m-line);
+  }
+
+  #daily-editor .daily-flow-footer :is(.btn-primary, #daily-finish):not([hidden]) {
+    color: white;
+    background: radial-gradient(ellipse 75% 75% at 0 0, #ffffff43, transparent), var(--m-primary) !important;
+    border: 0;
+    box-shadow: var(--m-shadow-button) !important;
+    gap: 9px;
+    letter-spacing: .025em;
   }
 
   #daily-editor .daily-flow-footer .btn-red {
@@ -634,9 +700,13 @@
     box-shadow: inset 0 1px 1px #fff4, 0 3px 8px -5px #962a1fc9;
   }
 
+  #daily-editor .daily-flow-actions:has(#delete-draft:not([hidden])) button:not([hidden]) {
+    font-size: clamp(12px, 3.7vw, 15px);
+    letter-spacing: 0;
+  }
+
   #daily-editor .daily-flow-footer [data-daily-back] {
-    font-weight: 500;
-    color: var(--m-ink);
+    color: var(--m-deep);
   }
 
   #daily-editor .daily-flow-footer [data-daily-back]::before {
@@ -646,6 +716,49 @@
     border: solid currentColor;
     border-width: 0 0 1.5px 1.5px;
     transform: rotate(45deg);
+  }
+
+  .phone-chapter-sheet .mobile-chapter-tabs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin: 0;
+    border: 0;
+  }
+
+  .phone-chapter-sheet .mobile-chapter-tab {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 13px;
+    width: 100%;
+    min-height: 58px;
+    padding: 11px 14px;
+    border: 0;
+    border-radius: 16px;
+    color: var(--m-ink);
+    background: transparent;
+    box-shadow: none;
+    text-align: left;
+    font: 550 15px/1.5 var(--mobile-sans);
+    white-space: normal;
+  }
+
+  .phone-chapter-sheet .mobile-chapter-tab[aria-current="step"] {
+    background: color-mix(in srgb, var(--m-edge) 10%, transparent);
+    color: var(--m-main);
+  }
+
+  .phone-chapter-sheet .mobile-chapter-tab svg { margin-left: auto; }
+  .phone-chapter-sheet .mobile-chapter-tab strong { font-weight: inherit; }
+  .phone-chapter-sheet .mobile-chapter-tab small {
+    color: var(--m-sub);
+    font: 400 13px/1.5 var(--mobile-sans);
+  }
+  .phone-chapter-sheet .mobile-tab-idx {
+    color: var(--m-edge);
+    font: 570 16px/1.5 var(--mobile-songti);
+    font-variant-numeric: lining-nums tabular-nums;
   }
 
   #daily-editor :is(button, input, summary) {
@@ -658,13 +771,15 @@
 
   @media (max-width: 359px) {
     .daily-art-flow .daily-flow-head {
-      min-height: 68px;
-      padding-inline: 57px;
+      min-height: 74px;
+      padding-block: 12px;
     }
 
-    .daily-flow .daily-flow-head > time {
+    .phone-review-meta {
       font-size: 12px;
+      column-gap: 4px;
     }
+    .phone-review-meta [role="status"] { padding-left: 5px; gap: 4px; }
 
     .daily-flow-head .daily-top-actions .mobile-review-top-save {
       min-width: 44px;
@@ -673,13 +788,15 @@
     }
 
     .mobile-folio-title-row { gap: 6px; }
-    #daily-editor .daily-flow-footer .btn {
-      font-size: 13px;
+    #daily-editor .daily-flow-footer button:not([hidden]) {
+      gap: 3px;
+      padding-inline: 2px;
     }
 
     .mobile-chapter-banner {
       grid-template-columns: minmax(0, 1fr) 60px;
-      margin: 9px 0 0 3px;
+      min-height: 94px;
+      padding-block: 13px;
     }
 
     .mobile-chapter-art img {
@@ -693,25 +810,16 @@
 
   @media (max-height: 520px) {
     .daily-art-flow .daily-flow-head { min-height: 58px; padding-block: 6px; }
+    .daily-flow-head .daily-top-actions { top: 2px; }
     .daily-flow-head #daily-current-group { font-size: 18px; }
     .mobile-chapter-banner {
       grid-template-columns: minmax(0, 1fr) 58px;
-      margin: 9px 0 0 3px;
+      min-height: 78px;
+      padding-block: 10px;
     }
     .mobile-chapter-banner .mobile-chapter-title { font-size: 22px; }
     #daily-editor .mobile-chapter-quote { margin-top: 2px; }
     .mobile-chapter-art img { height: 56px; }
-    #daily-editor:not([hidden]) { padding-bottom: 0; }
-    #daily-editor .daily-flow-footer {
-      position: relative;
-      inset: auto;
-      width: 100%;
-      padding-inline: 0;
-      padding-bottom: 0;
-      background: none;
-      box-shadow: none;
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
+    .phone-chapter-sheet .mobile-chapter-tab { min-height: 46px; padding-block: 7px; }
   }
 }
