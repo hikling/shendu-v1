@@ -98,7 +98,4 @@ for mode in smooth original; do
   xcrun simctl terminate "$device" "$bundle"
 done
 echo "Verified startup, HTTPS, cookies, centered dialogs, dock, review navigation and both appearance modes."
-bash Tests/tap-test.sh "$device" "$origin" "$tmp" || {
-  xcrun simctl io "$device" screenshot "$out/tap-failure.png" || true
-  exit 1
-}
+bash Tests/tap-test.sh "$device" "$origin" "$tmp" "$out"

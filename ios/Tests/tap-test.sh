@@ -12,10 +12,20 @@ fi
 touch "$tmp/tap-test"
 
 # Run on this exact simulator. Parallel clones would not share the fixture's trusted certificate.
-TEST_RUNNER_SHENDU_TAP_PORT="$port" xcodebuild -quiet test \
+if ! TEST_RUNNER_SHENDU_TAP_PORT="$port" xcodebuild test \
   -project Shendu.xcodeproj -scheme TapTests -configuration Debug -sdk iphonesimulator \
   -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
-  -derivedDataPath "$tmp/tap-derived"
+  -derivedDataPath "$tmp/tap-derived" -resultBundlePath "$tmp/taps.xcresult" \
+  >"$tmp/xctest.log" 2>&1; then
+  tail -n 100 "$tmp/xctest.log"
+  xcrun xcresulttool get test-results summary --path "$tmp/taps.xcresult" || true
+  xcrun xcresulttool export attachments --path "$tmp/taps.xcresult" --output-path "$tmp/attachments" || true
+  for shot in "$tmp/attachments"/tap-failure*.png; do
+    if [[ -f "$shot" ]]; then cp "$shot" "$4/tap-failure.png"; fi
+  done
+  exit 1
+fi
+grep 'Single tap ' "$tmp/xctest.log" || true
 
 # The WebKit observer independently checks trusted clicks and the visual viewport.
 if [[ -f "$tmp/failed" || ! -f "$tmp/tap-passed" ]]; then

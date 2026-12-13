@@ -6,7 +6,7 @@ from pathlib import Path
 import ssl
 import sys
 import time
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 temp = Path(sys.argv[1])
 tests = Path(__file__).resolve().parent
@@ -56,6 +56,14 @@ class Handler(BaseHTTPRequestHandler):
             body, mime = (tests / "review-smoke.js").read_bytes(), "text/javascript"
         elif path == "/tap-probe.js" and (temp / "tap-test").exists():
             body, mime = (tests / "TapTests" / "tap-probe.js").read_bytes(), "text/javascript"
+        elif path == "/tap-ready" and (temp / "tap-test").exists():
+            query = parse_qs(urlsplit(self.path).query)
+            self.server.tap_target = {"index": int(query["index"][0]), "x": float(query["x"][0]),
+                                      "y": float(query["y"][0])}
+            body, mime = b"done", "text/plain"
+        elif path == "/tap-target" and (temp / "tap-test").exists():
+            status = {"passed": (temp / "tap-passed").exists(), "failed": (temp / "failed").exists()}
+            body, mime = json.dumps({**status, **self.server.tap_target}).encode(), "application/json"
         elif path in ("/capture-reminder", "/capture-review", "/capture-chapters"):
             if (temp / "screenshots").exists():
                 stage = temp / path[1:]
@@ -93,12 +101,13 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def log_request(self, code="-", size="-"):
-        if code != 200 or self.path.startswith(("/smooth", "/original", "/failed", "/capture-", "/tap-passed")):
+        if code != 200 or self.path.startswith(("/smooth", "/original", "/failed", "/capture-", "/tap-passed", "/tap-ready", "/tap-probe")):
             super().log_request(code, size)
 
 
 ThreadingHTTPServer.request_queue_size = 128
 server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+server.tap_target = {}
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 context.load_cert_chain(temp / "cert.pem", temp / "key.pem")
 server.socket = context.wrap_socket(server.socket, server_side=True)

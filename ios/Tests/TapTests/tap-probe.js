@@ -1,6 +1,7 @@
-// This loopback-only observer never activates controls or cancels gestures.
-// Inspect the current page before each click, before its handler can replace it.
+// Only the loopback fixture serves this observer. It never dispatches clicks,
+// modifies the controls, or cancels a gesture. XCTest supplies the actual input.
 const steps = [
+  ['.opening-close', '.phone-recap'],
   ['[data-mobile-tab="history"]', '.phone-recap'],
   ['[data-mobile-tab="overview"]', '.history-page'],
   ['.phone-recap', '.phone-recaps'],
@@ -8,29 +9,61 @@ const steps = [
   ['[data-daily-back]', '[data-daily-pane="reflection"]:not([hidden])'],
   ['[data-daily-back]', '[data-daily-pane="evidence"]:not([hidden])']
 ];
-const controls = steps.map(([selector]) => selector).join(',');
 let index = 0;
 let failed = false;
+let target;
 function fail(reason) {
   if (!failed) void fetch('/failed?reason=' + encodeURIComponent(reason));
   failed = true;
 }
 function checkScale() {
-  if (Math.abs(window.visualViewport.scale - 1) > 0.01) fail('Viewport zoomed during simulator pinch');
+  if (Math.abs(visualViewport.scale - 1) > 0.01) fail('Viewport zoomed at step ' + index);
 }
-window.visualViewport.addEventListener('resize', checkScale);
-window.addEventListener('click', event => {
-  const button = event.target.closest(controls);
-  if (!button || failed) return;
-  checkScale();
-  const step = steps[index];
-  if (!event.isTrusted || !step || !button.matches(step[0]) || !document.querySelector(step[1])) {
-    return fail('Unexpected activation or page at tap ' + (index + 1));
-  }
-  if (++index === steps.length) {
-    requestAnimationFrame(() => {
+function center() {
+  const [selector, page] = steps[index] || steps[1];
+  if (!document.querySelector(page)) return;
+  const node = document.querySelector(selector);
+  if (!node || node.disabled || node.closest('[inert]')) return;
+  const rect = node.getBoundingClientRect();
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
+  if (!rect.width || !rect.height || !node.contains(document.elementFromPoint(x, y))) return;
+  return {node, x: x / innerWidth, y: y / innerHeight};
+}
+function reportTarget() {
+  const start = performance.now();
+  let previous;
+  function ready() {
+    if (failed) return;
+    const point = center();
+    if (point && point.node === previous?.node && point.x === previous.x && point.y === previous.y) {
       checkScale();
-      if (!failed && document.querySelector('.phone-recap')) void fetch('/tap-passed');
-    });
+      if (failed) return;
+      if (index === steps.length) {
+        void fetch('/tap-passed');
+        return;
+      }
+      target = point.node;
+      const params = new URLSearchParams({index, x: point.x, y: point.y});
+      void fetch('/tap-ready?' + params);
+      return;
+    }
+    if (performance.now() - start > 20000) return fail('No reachable target at step ' + index);
+    previous = point;
+    requestAnimationFrame(ready);
   }
+  requestAnimationFrame(ready);
+}
+window.addEventListener('click', event => {
+  checkScale();
+  if (!event.isTrusted || !target?.contains(event.target) || !document.querySelector(steps[index][1])) {
+    return fail('Unexpected activation or page at step ' + index);
+  }
+  target = null;
+  index++;
+  reportTarget();
 }, true);
+window.addEventListener('load', () => {
+  visualViewport.addEventListener('resize', checkScale);
+  reportTarget();
+}, {once: true});
