@@ -51,6 +51,19 @@ async function exercise() {
   check(visualViewport.scale === 1 && innerWidth < 760, 'Incorrect viewport');
   await ready();
   await dialog();
+  // Constrain the visible area as on a short landscape screen. The header
+  // and footer stay reachable while the task list scrolls independently.
+  const sheet = select('.opening-sheet');
+  const modal = sheet.closest('.modal');
+  modal.style.setProperty('--m-dialog-height', '390px');
+  await settle();
+  reachable('.opening-close');
+  reachable('.opening-footer .btn');
+  const list = select('.opening-content');
+  check(list.scrollHeight > list.clientHeight && modal.scrollHeight <= modal.clientHeight + 2,
+        'The entire reminder scrolls instead of the task list');
+  modal.style.removeProperty('--m-dialog-height');
+  await settle();
   if (active) await fetch('/capture-reminder');
   select('.opening-close').click();
   await waitFor(() => !select('#app[inert]') && !select('#modal-root .modal'), 'interactive overview');

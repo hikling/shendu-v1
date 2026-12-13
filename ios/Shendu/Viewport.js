@@ -15,6 +15,17 @@
   });
   if (!configure()) parser.observe(document, {childList: true, subtree: true});
 
+  // With page zoom locked, WebKit can turn the end of a pinch into a
+  // synthetic tap on the card under the first finger. Guard that touch
+  // sequence only. A new contact clears the guard immediately, and keyboard
+  // and assistive activations (detail === 0) always pass through.
+  let multiple = false;
+  window.addEventListener('click', event => {
+    if (!multiple || !event.detail) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+
   function start() {
     parser.disconnect();
     if (!document.querySelector('body.sd-surface > #app')) return;
@@ -24,6 +35,17 @@
       meta.content = viewport;
       document.head.append(meta);
     }
+    const passive = {capture: true, passive: true};
+    window.addEventListener('pointerdown', event => {
+      multiple = event.pointerType === 'touch' && !event.isPrimary;
+    }, passive);
+    window.addEventListener('touchstart', event => {
+      multiple = event.touches.length > 1;
+    }, passive);
+    window.addEventListener('touchend', event => {
+      if (multiple && event.cancelable) event.preventDefault();
+    }, {capture: true, passive: false});
+
     const root = document.documentElement;
     const screen = window.visualViewport;
     let frame;

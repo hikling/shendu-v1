@@ -234,6 +234,24 @@
   }
   .finance-page .finance-summary .finance-stat-expense > strong small { font-size: .57em; }
 
+  /* Keep the ledger switcher above the permanent dock in landscape. */
+  @media (min-width: 640px) and (max-height: 520px) {
+    .finance-page .finance-summary:not(.finance-annual-summary) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px 24px;
+      padding-block: 4px 10px;
+    }
+    .finance-page .finance-summary:not(.finance-annual-summary) .finance-stat-expense {
+      grid-column: 1 / -1;
+      gap: 0;
+      margin-bottom: 0;
+      padding-bottom: 8px;
+    }
+    body.sd-surface #app .finance-page .finance-summary:not(.finance-annual-summary) .finance-stat-expense > strong {
+      font-size: 30px;
+    }
+  }
+
   /* Filter disclosure, always retaining search and its native label. */
   .finance-page .finance-filters:not(.finance-annual-filters) {
     display: grid;

@@ -59,3 +59,38 @@ test('an older page with a late viewport or no viewport receives exactly one fix
     assert.match(tags[0].content, /user-scalable=no/);
   }
 });
+
+test('pinch release cannot open a card and the very next tap works without a cooldown', t => {
+  const {window, ready} = page(t, '');
+  ready();
+  const button = window.document.createElement('button');
+  window.document.querySelector('#app').append(button);
+  const activations = [];
+  button.addEventListener('click', event => activations.push(event.detail));
+  const send = (type, data) => button.dispatchEvent(Object.assign(new window.Event(type, {
+    bubbles: true, cancelable: true
+  }), data));
+  const click = () => button.dispatchEvent(new window.MouseEvent('click', {
+    bubbles: true, cancelable: true, detail: 1
+  }));
+
+  assert.ok(send('touchstart', {touches: [{}]}));
+  assert.ok(send('touchstart', {touches: [{}, {}]}));
+  assert.ok(send('touchmove', {touches: [{}, {}]}));
+  assert.equal(send('touchend', {touches: [{}]}), false);
+  assert.equal(send('touchend', {touches: []}), false);
+  assert.equal(click(), false);
+  assert.deepEqual(activations, []);
+  button.click();
+  assert.deepEqual(activations, [0]);
+
+  assert.ok(send('touchstart', {touches: [{}]}));
+  assert.ok(send('touchend', {touches: []}));
+  assert.ok(click());
+  assert.deepEqual(activations, [0, 1]);
+  assert.ok(send('pointerdown', {pointerType: 'touch', isPrimary: false}));
+  assert.equal(click(), false);
+  assert.ok(send('pointerdown', {pointerType: 'mouse', isPrimary: true}));
+  assert.ok(click());
+  assert.deepEqual(activations, [0, 1, 1]);
+});
