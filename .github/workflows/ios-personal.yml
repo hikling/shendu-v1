@@ -1,0 +1,43 @@
+name: Personal iPhone build
+on:
+  push:
+    branches: [codex/ios-personal-ipa]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-personal.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test and package unsigned arm64 iPhone application
+        run: bash ios/build.sh "$RUNNER_TEMP/package"
+      - name: Launch on a temporary iPhone simulator
+        run: bash ios/Tests/simulator.sh "$RUNNER_TEMP/previews"
+      - name: Save simulator evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iPhone-simulator-checks
+          path: ${{ runner.temp }}/previews/*.png
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Upload unsigned IPA and checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Shendu-iPhone-unsigned
+          path: ${{ runner.temp }}/package/Shendu-iPhone-unsigned.ipa*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

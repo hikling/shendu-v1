@@ -1,0 +1,81 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+out="${1:-$PWD/build}"
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/shendu-sim.XXXXXXXX")
+device=""
+server=""
+cleanup() {
+  if [[ -n "$server" ]]; then kill "$server" 2>/dev/null || true; fi
+  if [[ -n "$device" ]]; then
+    xcrun simctl shutdown "$device" || true
+    xcrun simctl delete "$device" || true
+  fi
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+
+# Use a disposable simulator. The loopback certificate is never installed on the Mac or in the app.
+model=$(xcrun simctl list devices available --json | python3 -c '
+import sys, json
+devices = json.load(sys.stdin)["devices"]
+for key, phones in reversed(list(devices.items())):
+    found = [p for p in phones if p["name"].startswith("iPhone ") and p.get("deviceTypeIdentifier")]
+    if found and ".iOS-" in key:
+        phone = next((p for p in found if "Pro" in p["name"] and "Max" not in p["name"]), found[0])
+        print(phone["deviceTypeIdentifier"], key)
+        break')
+read -r dtype runtime <<< "$model"
+echo "Checking $dtype with $runtime"
+device=$(xcrun simctl create ShenduCI "$dtype" "$runtime")
+xcrun simctl boot "$device"
+xcodebuild -quiet -project Shendu.xcodeproj -target Shendu -configuration Debug \
+  -sdk iphonesimulator ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
+  SYMROOT="$tmp/products" OBJROOT="$tmp/objects" CONFIGURATION_BUILD_DIR="$tmp/sim" build
+xcrun simctl bootstatus "$device" -b
+xcrun simctl install "$device" "$tmp/sim/Shendu.app"
+bundle=app.shendu.personal
+xcrun simctl launch "$device" "$bundle" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
+sleep 4
+xcrun simctl io "$device" screenshot "$out/setup.png"
+xcrun simctl terminate "$device" "$bundle"
+
+cat > "$tmp/tls.conf" <<'EOF'
+[req]
+prompt=no
+distinguished_name=dn
+x509_extensions=ext
+[dn]
+CN=localhost
+[ext]
+basicConstraints=critical,CA:TRUE
+keyUsage=critical,digitalSignature,keyEncipherment,keyCertSign
+extendedKeyUsage=serverAuth
+subjectAltName=DNS:localhost,IP:127.0.0.1
+EOF
+openssl req -x509 -newkey rsa:2048 -sha256 -days 1 -nodes -config "$tmp/tls.conf" \
+  -out "$tmp/cert.pem" -keyout "$tmp/key.pem" 2>/dev/null
+openssl x509 -in "$tmp/cert.pem" -out "$tmp/cert.der" -outform der
+xcrun simctl keychain "$device" add-root-cert "$tmp/cert.der"
+python3 Tests/fixture.py "$tmp" &
+server=$!
+for i in {1..50}; do
+  if [[ -s "$tmp/port" ]]; then break; fi
+  sleep 0.1
+done
+origin="https://127.0.0.1:$(cat "$tmp/port")/"
+for mode in smooth original; do
+  flag=NO
+  if [[ "$mode" == original ]]; then flag=YES; fi
+  xcrun simctl launch "$device" "$bundle" -ShenduOrigin "$origin" -ShenduFullEffects "$flag"
+  for i in {1..35}; do
+    if [[ -f "$tmp/$mode" ]]; then break; fi
+    sleep 1
+  done
+  xcrun simctl io "$device" screenshot "$out/$mode.png"
+  test -f "$tmp/$mode"
+  xcrun simctl terminate "$device" "$bundle"
+done
+echo "iPhone simulator verified native startup, local HTTPS, persistent WebKit cookies and both appearance modes."
