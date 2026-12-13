@@ -189,7 +189,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+                 decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url, let origin = connection?.origin else {
             decisionHandler(.cancel)
             return
@@ -215,7 +215,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
-                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+                 decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void) {
         guard let url = response.response.url, let origin = connection?.origin,
               SiteURL.allows(url, origin: origin) else {
             decisionHandler(.cancel)
@@ -227,6 +227,15 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
             decisionHandler(.cancel)
             fail("站点暂时无法访问（\(http.statusCode)）。\n请核对地址或稍后重试。")
             return
+        }
+        // A download or no-content response cannot complete the first page load.
+        if response.isForMainFrame && spinner.isAnimating {
+            let status = (response.response as? HTTPURLResponse)?.statusCode
+            if status == 204 || status == 205 || !response.canShowMIMEType {
+                decisionHandler(.cancel)
+                fail("服务器未返回可显示的页面。\n请核对慎独的 HTTPS 地址。")
+                return
+            }
         }
         decisionHandler(response.canShowMIMEType ? .allow : .download)
     }
@@ -242,7 +251,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     // The journal uses native JS confirmation for unsaved changes. Always complete
     // each dialog exactly once, including when a share or settings sheet is open.
     private func dialog(_ text: String, frame: WKFrameInfo, cancel: Bool,
-                        input: String? = nil, completion: @escaping (String?) -> Void) {
+                        input: String? = nil, completion: @escaping @MainActor @Sendable (String?) -> Void) {
         guard frame.isMainFrame, presentedViewController == nil, setup == nil,
               view.window != nil, let host = connection?.origin.host else { completion(nil); return }
         let alert = UIAlertController(title: host, message: text, preferredStyle: .alert)
@@ -257,18 +266,18 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
-                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable () -> Void) {
         dialog(message, frame: frame, cancel: false) { _ in completionHandler() }
     }
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
-                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable (Bool) -> Void) {
         dialog(message, frame: frame, cancel: true) { completionHandler($0 != nil) }
     }
 
     func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
                  defaultText: String?, initiatedByFrame frame: WKFrameInfo,
-                 completionHandler: @escaping (String?) -> Void) {
+                 completionHandler: @escaping @MainActor @Sendable (String?) -> Void) {
         dialog(prompt, frame: frame, cancel: true, input: defaultText ?? "", completion: completionHandler)
     }
 }
