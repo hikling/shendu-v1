@@ -71,11 +71,12 @@ for mode in smooth original; do
   if [[ "$mode" == original ]]; then flag=YES; fi
   xcrun simctl launch "$device" "$bundle" -ShenduOrigin "$origin" -ShenduFullEffects "$flag"
   for i in {1..35}; do
-    if [[ -f "$tmp/$mode" ]]; then break; fi
+    if [[ -f "$tmp/$mode" || -f "$tmp/failed" ]]; then break; fi
     sleep 1
   done
+  sleep 1
   xcrun simctl io "$device" screenshot "$out/$mode.png"
   test -f "$tmp/$mode"
   xcrun simctl terminate "$device" "$bundle"
 done
-echo "iPhone simulator verified native startup, local HTTPS, persistent WebKit cookies and both appearance modes."
+echo "iPhone simulator verified native startup, local HTTPS, persistent WebKit cookies, review transitions and both appearance modes."

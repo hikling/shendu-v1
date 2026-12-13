@@ -68,7 +68,9 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
 
         let label = caption("服务器地址", style: .headline, color: Palette.ink)
         address.keyboardType = .URL
-        address.placeholder = "https://你的域名"
+        address.attributedPlaceholder = NSAttributedString(string: "https://你的域名", attributes: [
+            .foregroundColor: Palette.note.withAlphaComponent(0.85)
+        ])
         address.text = initial?.origin.absoluteString
         address.borderStyle = .none
         address.font = .preferredFont(forTextStyle: .body)
@@ -107,6 +109,11 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         let row = UIStackView(arrangedSubviews: [title, smooth])
         row.alignment = .center
         row.spacing = 10
+        // A centered horizontal stack otherwise absorbs all spare vertical space
+        // on tall iPhones. Let large accessibility text grow the row as needed.
+        let compactRow = row.heightAnchor.constraint(equalTo: smooth.heightAnchor)
+        compactRow.priority = UILayoutPriority(749)
+        compactRow.isActive = true
         let detail = caption("保留浅色渐变，减少实时模糊和切页动画。", style: .footnote)
         var config = UIButton.Configuration.filled()
         config.baseBackgroundColor = Palette.teal
@@ -160,8 +167,6 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         let center = body.centerYAnchor.constraint(equalTo: content.centerYAnchor)
         let minHeight = content.heightAnchor.constraint(equalTo: frame.heightAnchor)
         minHeight.priority = UILayoutPriority(249)
-        let compact = body.topAnchor.constraint(equalTo: content.topAnchor, constant: 26)
-        compact.priority = UILayoutPriority(248)
         NSLayoutConstraint.activate([
             scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
@@ -173,7 +178,7 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
             body.widthAnchor.constraint(lessThanOrEqualTo: frame.widthAnchor, constant: -40),
             body.centerXAnchor.constraint(equalTo: content.centerXAnchor),
             body.topAnchor.constraint(greaterThanOrEqualTo: content.topAnchor, constant: 26),
-            center, compact, minHeight, idealWidth
+            center, minHeight, idealWidth
         ])
     }
 

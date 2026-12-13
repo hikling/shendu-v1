@@ -17,10 +17,11 @@
 
 ```sh
 bash ios/build.sh
+(cd shendu && npm ci --ignore-scripts --no-audit --no-fund && npm exec --offline -- vite build)
 bash ios/Tests/simulator.sh
 ```
 
-第一条命令运行站点地址和流畅模式测试，创建 `ios/build/Shendu-iPhone-unsigned.ipa` 与 SHA-256 文件。第二条在临时模拟器里启动应用，用本机临时 HTTPS 测试页验证两种显示模式和站点会话。测试页使用当前仓库的手机样式，无需连接个人服务器。模拟器会在测试结束时移除。
+第一条命令运行站点地址和流畅模式测试，创建 `ios/build/Shendu-iPhone-unsigned.ipa` 与 SHA-256 文件。第二条准备测试所需的网页资源。第三条在临时 iPhone 模拟器中打开当前仓库的手机端，用本机 HTTPS 和模拟账号验证两种显示模式、站点会话和复盘切章。测试页面与记录都不会进入安装包。模拟器会在测试结束时移除。
 
 `ios/Tests/verify_ipa.py` 检查包内的 iPhone 真机架构、最低系统版本、图标、可执行权限、签名缺失和流畅模式资源与源码的一致性。
 

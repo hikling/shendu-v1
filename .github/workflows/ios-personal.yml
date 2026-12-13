@@ -23,6 +23,11 @@ jobs:
           persist-credentials: false
       - name: Test and package unsigned arm64 iPhone application
         run: bash ios/build.sh "$RUNNER_TEMP/package"
+      - name: Prepare the live website UI for the simulator only
+        working-directory: shendu
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm exec --offline -- vite build
       - name: Launch on a temporary iPhone simulator
         run: bash ios/Tests/simulator.sh "$RUNNER_TEMP/previews"
       - name: Save simulator evidence
