@@ -9,6 +9,16 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private let fluidSource = Bundle.main.url(forResource: "Fluid", withExtension: "js").flatMap {
         try? String(contentsOf: $0, encoding: .utf8)
     }
+    private static func resource(_ name: String, _ type: String = "js") -> String? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: type, subdirectory: "Client") else { return nil }
+        return try? String(contentsOf: url, encoding: .utf8)
+    }
+
+    private lazy var clientSource = BrowserController.resource("Client")
+    private lazy var viewportSource = BrowserController.resource("Viewport")
+    private lazy var rulesSource = BrowserController.resource("Rules", "json")
+    private var clientRules: WKContentRuleList?
+
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let recovery = UIStackView()
     private let message = UILabel()
@@ -23,6 +33,11 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let gesture = UILongPressGestureRecognizer(target: self, action: #selector(openSettings(_:)))
         gesture.numberOfTouchesRequired = 2
         gesture.minimumPressDuration = 0.70
+        // This shortcut only needs two fingers. Never hold a one-finger tap
+        // waiting for the shortcut recognizer to fail.
+        gesture.delaysTouchesBegan = false
+        gesture.delaysTouchesEnded = false
+        gesture.cancelsTouchesInView = false
         view.addGestureRecognizer(gesture)
 
         if let saved = Connection.saved() { connect(saved) } else { presentSettings() }
@@ -63,8 +78,12 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     private func applyMode(_ enabled: Bool, to controller: WKUserContentController) {
-        // The app owns this controller. Its only script is the optional appearance layer.
+        guard let viewportSource, let clientSource else { return }
         controller.removeAllUserScripts()
+        controller.addUserScript(WKUserScript(source: viewportSource, injectionTime: .atDocumentStart,
+                                              forMainFrameOnly: true))
+        controller.addUserScript(WKUserScript(source: clientSource, injectionTime: .atDocumentEnd,
+                                              forMainFrameOnly: true))
         if enabled, let fluidSource {
             controller.addUserScript(WKUserScript(source: fluidSource, injectionTime: .atDocumentStart,
                                                   forMainFrameOnly: true))
@@ -91,7 +110,8 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         connection = choice
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
-        if choice.smooth && fluidSource == nil {
+        config.ignoresViewportScaleLimits = false
+        guard let rulesSource, clientSource != nil, viewportSource != nil, fluidSource != nil else {
             fail("缺少显示资源，请重新安装客户端。")
             return
         }
@@ -103,16 +123,47 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         browser.backgroundColor = Palette.paper
         browser.underPageBackgroundColor = Palette.paper
         browser.scrollView.backgroundColor = Palette.paper
-        // The mobile site uses viewport-fit=cover and env(safe-area-inset-*).
+        // The bundled layout accounts for safe-area insets and the keyboard.
         browser.scrollView.contentInsetAdjustmentBehavior = .never
+        browser.scrollView.delaysContentTouches = false
+        browser.scrollView.canCancelContentTouches = true
+        lockScale(browser)
         browser.navigationDelegate = self
         browser.uiDelegate = self
-        browser.allowsBackForwardNavigationGestures = true
+        browser.allowsBackForwardNavigationGestures = false
         browser.allowsLinkPreview = false
         view.insertSubview(browser, at: 0)
         recovery.isHidden = true
         spinner.startAnimating()
-        browser.load(URLRequest(url: choice.origin, timeoutInterval: 25))
+        if let clientRules {
+            load(browser, origin: choice.origin, rules: clientRules)
+            return
+        }
+        // Compile the asset list before the first navigation. A second page
+        // controller from an older installation must never bind these inputs.
+        WKContentRuleListStore.default().compileContentRuleList(
+            forIdentifier: "ShenduClient-1.1", encodedContentRuleList: rulesSource
+        ) { [weak self, weak browser] rules, _ in
+            guard let self, let browser, self.page === browser else { return }
+            guard let rules else {
+                self.fail("无法准备客户端界面，请重试或重新安装。")
+                return
+            }
+            self.clientRules = rules
+            self.load(browser, origin: choice.origin, rules: rules)
+        }
+    }
+
+    private func load(_ browser: WKWebView, origin: URL, rules: WKContentRuleList) {
+        browser.configuration.userContentController.add(rules)
+        browser.load(URLRequest(url: origin, timeoutInterval: 25))
+    }
+
+    private func lockScale(_ browser: WKWebView) {
+        browser.pageZoom = 1
+        browser.scrollView.minimumZoomScale = 1
+        browser.scrollView.maximumZoomScale = 1
+        browser.scrollView.pinchGestureRecognizer?.isEnabled = false
     }
 
     private func configureRecovery() {
@@ -182,10 +233,21 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let origin = connection?.origin, let url = webView.url,
               SiteURL.allows(url, origin: origin) else { return }
-        spinner.stopAnimating()
-        recovery.isHidden = true
-        webView.isHidden = false
-        connection?.remember()
+        guard webView === page else { return }
+        lockScale(webView)
+        guard spinner.isAnimating else { return }
+        webView.evaluateJavaScript("document.documentElement.dataset.shenduClient === 'iphone'") {
+            [weak self, weak webView] result, _ in
+            guard let self, let webView, self.page === webView, !webView.isLoading else { return }
+            guard result as? Bool == true else {
+                self.fail("未能加载慎独界面。\n请核对服务器地址和版本后重试。")
+                return
+            }
+            self.spinner.stopAnimating()
+            self.recovery.isHidden = true
+            webView.isHidden = false
+            self.connection?.remember()
+        }
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,

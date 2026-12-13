@@ -13,7 +13,19 @@
 		A00000000000000000000005 /* DownloadPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000005 /* DownloadPresenter.swift */; };
 		A00000000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000006 /* Assets.xcassets */; };
 		A00000000000000000000007 /* Fluid.js in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000007 /* Fluid.js */; };
+		A00000000000000000000090 /* TapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000090 /* TapTests.swift */; };
+		A00000000000000000000010 /* Client in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000010 /* Client */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D00000000000000000000090 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D00000000000000000000002 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D00000000000000000000001;
+			remoteInfo = Shendu;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		B00000000000000000000001 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -25,6 +37,9 @@
 		B00000000000000000000007 /* Fluid.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = Fluid.js; sourceTree = "<group>"; };
 		B00000000000000000000008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B00000000000000000000009 /* Shendu.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Shendu.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B00000000000000000000090 /* TapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/TapTests/TapTests.swift; sourceTree = "<group>"; };
+		B00000000000000000000091 /* TapTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TapTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B00000000000000000000010 /* Client */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Client; path = ../build/Client; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -32,6 +47,7 @@
 			isa = PBXGroup;
 			children = (
 				C00000000000000000000002 /* Shendu */,
+				B00000000000000000000090 /* TapTests.swift */,
 				C00000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -46,6 +62,7 @@
 				B00000000000000000000005 /* DownloadPresenter.swift */,
 				B00000000000000000000006 /* Assets.xcassets */,
 				B00000000000000000000007 /* Fluid.js */,
+				B00000000000000000000010 /* Client */,
 				B00000000000000000000008 /* Info.plist */,
 			);
 			path = Shendu;
@@ -53,7 +70,10 @@
 		};
 		C00000000000000000000003 /* Products */ = {
 			isa = PBXGroup;
-			children = (B00000000000000000000009 /* Shendu.app */,);
+			children = (
+				B00000000000000000000009 /* Shendu.app */,
+				B00000000000000000000091 /* TapTests.xctest */,
+			);
 			name = Products;
 			sourceTree = "<group>";
 		};
@@ -75,6 +95,17 @@
 			productReference = B00000000000000000000009 /* Shendu.app */;
 			productType = "com.apple.product-type.application";
 		};
+		D00000000000000000000092 /* TapTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E00000000000000000000090;
+			buildPhases = (F00000000000000000000090 /* Sources */, F00000000000000000000091 /* Frameworks */,);
+			buildRules = ();
+			dependencies = (D00000000000000000000091 /* Shendu */,);
+			name = TapTests;
+			productName = TapTests;
+			productReference = B00000000000000000000091 /* TapTests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -84,6 +115,9 @@
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					D00000000000000000000092 = {TestTargetID = D00000000000000000000001;};
+				};
 			};
 			buildConfigurationList = E00000000000000000000001;
 			compatibilityVersion = "Xcode 14.0";
@@ -94,7 +128,7 @@
 			productRefGroup = C00000000000000000000003 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (D00000000000000000000001 /* Shendu */,);
+			targets = (D00000000000000000000001 /* Shendu */, D00000000000000000000092 /* TapTests */,);
 		};
 /* End PBXProject section */
 
@@ -111,6 +145,12 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F00000000000000000000090 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (A00000000000000000000090 /* TapTests.swift in Sources */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -122,6 +162,12 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F00000000000000000000091 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXResourcesBuildPhase section */
@@ -131,10 +177,19 @@
 			files = (
 				A00000000000000000000006 /* Assets.xcassets in Resources */,
 				A00000000000000000000007 /* Fluid.js in Resources */,
+				A00000000000000000000010 /* Client in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D00000000000000000000091 /* Shendu */ = {
+			isa = PBXTargetDependency;
+			target = D00000000000000000000001 /* Shendu */;
+			targetProxy = D00000000000000000000090;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		E00000000000000000000011 /* Debug */ = {
@@ -170,11 +225,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Shendu/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.shendu.personal;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -189,17 +244,43 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Shendu/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.shendu.personal;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		E00000000000000000000091 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.shendu.personal.TapTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Shendu;
+			};
+			name = Debug;
+		};
+		E00000000000000000000092 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.shendu.personal.TapTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Shendu;
 			};
 			name = Release;
 		};
@@ -223,6 +304,12 @@
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
+		};
+		E00000000000000000000090 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (E00000000000000000000091 /* Debug */, E00000000000000000000092 /* Release */,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
 	};

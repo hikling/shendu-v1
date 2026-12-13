@@ -1,10 +1,11 @@
-"""Run the real mobile front end with a synthetic account over loopback HTTPS."""
+"""Exercise the bundled iPhone client against a disposable first-party HTTPS site."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
 from pathlib import Path
 import ssl
 import sys
+import time
 from urllib.parse import urlsplit
 
 temp = Path(sys.argv[1])
@@ -42,11 +43,36 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/":
             body, mime = page, "text/html; charset=utf-8"
+            if (temp / "tap-test").exists():
+                body = page.replace(b"/review-smoke.js", b"/tap-probe.js")
+            elif (temp / "smooth").exists():
+                # Also check the entry names and viewport of previous servers.
+                body = page.replace(b"/desktop.js", b"/app.js").replace(
+                    b"width=1200", b"width=device-width,initial-scale=1,viewport-fit=cover"
+                ).replace(b"</head>", b'<link rel="stylesheet" href="/mobile-ui.css?v=old"></head>')
         elif path in api:
             body, mime = json.dumps(api[path]).encode(), "application/json"
         elif path == "/review-smoke.js":
             body, mime = (tests / "review-smoke.js").read_bytes(), "text/javascript"
-        elif path in ("/smooth", "/original", "/failed"):
+        elif path == "/tap-probe.js" and (temp / "tap-test").exists():
+            body, mime = (tests / "TapTests" / "tap-probe.js").read_bytes(), "text/javascript"
+        elif path in ("/capture-reminder", "/capture-review", "/capture-chapters"):
+            if (temp / "screenshots").exists():
+                stage = temp / path[1:]
+                stage.touch()
+                for _ in range(180):
+                    if stage.with_suffix(".done").exists():
+                        break
+                    time.sleep(0.1)
+                else:
+                    (temp / "failed").touch()
+            body, mime = b"done", "text/plain"
+        elif path in ("/app.js", "/desktop.js", "/glass-motion.js", "/mobile-ui.css"):
+            # These resources would attach a second app or its legacy UI.
+            (temp / "failed").touch()
+            self.send_error(409)
+            return
+        elif path in ("/smooth", "/original", "/failed", "/tap-passed"):
             (temp / path[1:]).touch()
             body, mime = b"done", "text/plain"
         else:
@@ -67,7 +93,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def log_request(self, code="-", size="-"):
-        if code != 200 or self.path.startswith(("/smooth", "/original", "/failed")):
+        if code != 200 or self.path.startswith(("/smooth", "/original", "/failed", "/capture-", "/tap-passed")):
             super().log_request(code, size)
 
 

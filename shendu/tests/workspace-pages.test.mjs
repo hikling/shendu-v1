@@ -35,16 +35,15 @@ function fixture(requestImpl=async body=>body){
   return {dom,document,$,$$,state,calls,notices,navigated,...page,submit(){ $('#stage-form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true})) }};
 }
 
-test('desktop and mobile navigation omit the retired stage calendar',()=>{
+test('desktop header is the only navigation and omits the retired stage calendar',()=>{
   const makeHeader=new Function('state','currentActionTemplate','navIcon','esc',
     ['headerLink','pendingBadge','headerBrandContent','topbar'].map(owner).join('\n')+'\nreturn topbar();');
   const markup=makeHeader({user:{username:'reader'},route:'date-marks',stats:{pending:2}},
     ()=>({pageTitle:'行动验证'}),()=>'',escape);
   const dom=new JSDOM(markup),{document}=dom.window;
   assert.equal(document.querySelector('[data-nav="calendar"],#rail-toggle'),null);
-  for(const nav of ['.header-nav','#mobile-nav']){
-    assert.ok(document.querySelector(nav+' [data-nav="date-marks"][aria-current="page"]'));
-  }
+  assert.ok(document.querySelector('.header-nav [data-nav="date-marks"][aria-current="page"]'));
+  assert.equal(document.querySelector('#mobile-nav,#menu-toggle'),null);
   assert.ok(document.querySelector('[data-nav="settings"]'));
   dom.window.close();
 });

@@ -136,12 +136,6 @@
  .workspace-users .workspace-identity-art{width:136px;max-width:136px;top:20px;right:12px}
  .workspace-users .workspace-members-head{align-items:flex-start;flex-wrap:wrap;margin-inline:0;gap:15px}
 }
-@media(max-width:480px){
- .workspace-users.workspace-page .workspace-identity-panel{padding:20px 18px}
- .workspace-users .workspace-identity-details{padding-right:108px}
- .workspace-users .workspace-identity-art{width:96px;max-width:96px;right:10px;top:46px}
- .workspace-users .workspace-signout-panel{max-width:100%}
-}
 
 /* The same family remains inside the existing Radix Dialog, not a new route. */
 .sd-dialog.modal.workspace-dialog{width:min(800px,calc(100vw - 32px));padding:25px 28px;border:1px solid var(--glass-border);border-radius:26px;background:rgba(255,255,255,.68);backdrop-filter:var(--glass-blur-heavy);-webkit-backdrop-filter:var(--glass-blur-heavy);box-shadow:var(--glass-shadow-modal)}
@@ -248,81 +242,6 @@
   .workspace-page .users-table .workspace-empty-row td{display:block;padding:10px 0}
   .workspace-page .users-table .workspace-empty-row td:before{display:none}
 }
-@media(max-width:620px){
-  .main:has(.workspace-page){padding-inline:16px}
-  .workspace-hero{grid-template-columns:minmax(0,1fr) 126px;gap:10px;align-items:start;min-height:0;padding:15px 0 20px;margin-bottom:18px}
-  .workspace-hero h1{font-size:1.9rem;line-height:1.35}
-  .workspace-hero .workspace-kicker{font-size:.54rem;letter-spacing:.08em;margin-bottom:8px}
-  .workspace-hero .workspace-description{font-size:.68rem;line-height:1.85;margin-top:12px}
-  .workspace-hero-art{width:126px;margin:14px -2px 0 0}
-  .workspace-hero-action{margin-top:15px}
-  .workspace-page .workspace-panel{padding:18px 16px;border-radius:17px}
-  .workspace-page .workspace-panel h2{font-size:1.17rem}
-  .workspace-panel-head .workspace-kicker{font-size:.53rem}
-  .workspace-panel-description{font-size:.7rem;margin-bottom:14px}
-  .workspace-panel-head{gap:11px;margin-bottom:12px}
-  .workspace-panel-actions .btn{flex:1 1 120px}
-  .workspace-panel-actions .btn-soft{flex-basis:100%}
-  .workspace-page .backup-actions .btn{flex:1 1 105px}
-  .workspace-empty{gap:13px;padding:3px 0}
-  .workspace-empty-art{width:112px;flex-basis:112px}
-  .workspace-empty h3{font-size:1.22rem}
-  .workspace-empty p{font-size:.76rem}
-  .workspace-page .table th,.workspace-page .table td{padding:10px 8px;font-size:.64rem}
-  .workspace-backup-runs .table th:first-child{width:104px}
-  .workspace-backup-runs .table th:nth-child(2){width:55px}
-  .workspace-user-search{width:100%}
-  .workspace-users-tools{flex-direction:column;align-items:stretch;gap:12px}
-  .workspace-users .registration-toggle{align-self:flex-start;margin:0;font-size:.66rem}
-  .workspace-page .users-table td{font-size:.72rem;grid-template-columns:66px minmax(0,1fr)}
-  .workspace-page .users-table .inline-actions .btn{flex:1 1 100px;font-size:.63rem}
-  .sd-dialog.modal.workspace-dialog,.sd-dialog.modal.wide.workspace-dialog{width:calc(100vw - 20px);max-width:calc(100vw - 20px);max-height:calc(100dvh - 24px);padding:18px 16px;border-radius:20px}
-  .workspace-dialog-head{grid-template-columns:minmax(0,1fr) 104px;gap:10px;min-height:140px;padding:0 17px 14px 0;margin-bottom:16px}
-  .workspace-dialog-head h2{font-size:1.6rem}
-  .workspace-dialog-head .workspace-kicker{font-size:.52rem;letter-spacing:.07em;margin-bottom:8px}
-  .workspace-dialog-head .workspace-description{font-size:.65rem;margin-top:9px}
-  .workspace-dialog-art{width:104px;margin:15px -8px -7px 0}
-  .workspace-dialog .modal-close{width:34px;height:34px;min-width:34px;min-height:34px;top:-4px;right:-5px}
-  .workspace-account-grid{grid-template-columns:minmax(0,1fr);gap:14px}
-  .workspace-dialog .workspace-panel{padding:17px 15px;border-radius:15px}
-  .workspace-dialog .workspace-panel h3{font-size:1.18rem}
-  .workspace-password-panel .btn{width:100%}
-  .workspace-signout-panel .btn{margin-top:13px}
-  .workspace-dialog .workspace-settings-menu{gap:11px}
-  .workspace-settings-menu .settings-menu-item{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:7px;min-height:191px;padding:15px 12px 10px;border-radius:14px}
-  .workspace-settings-menu .settings-menu-item strong{font-size:.93rem}
-  .workspace-settings-menu .settings-menu-item small{font-size:.59rem;margin-top:5px}
-  .workspace-setting-enter{display:none}
-  .workspace-setting-art{width:90px;align-self:center;margin-top:auto}
-  .workspace-settings-menu [data-settings-target="guide"]{display:grid;grid-template-columns:minmax(0,1fr) 78px;min-height:105px;gap:12px;padding:14px 15px}
-  .workspace-settings-menu [data-settings-target="guide"] .workspace-setting-art{width:78px;margin:0}
-  .workspace-motion-form{padding:14px 15px}
-  .workspace-motion-form fieldset{grid-template-columns:minmax(0,1fr)}
-  .workspace-preference-row{gap:16px;padding:16px 0}
-  .workspace-preferences-actions{display:block}
-  .workspace-motion-copy label{font-size:.92rem}
-  .workspace-motion-copy p{font-size:.62rem}
-  .workspace-motion-form .btn{grid-column:1/-1;width:100%}
-  .workspace-dialog .modal-actions{gap:8px}
-  .workspace-dialog .modal-actions .btn{flex:1 1 100px}
-  .workspace-stage .stage-settings-section{padding:17px 14px;border-radius:15px}
-  .workspace-stage .settings-section-title{gap:10px}
-  .workspace-stage .settings-section-title h3{font-size:1.1rem}
-  .workspace-stage .settings-section-title>span{width:32px;height:32px;flex-basis:32px}
-  .workspace-guide .guide-flow{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
-@media(max-width:360px){
-  .workspace-hero{grid-template-columns:minmax(0,1fr) 102px;gap:8px}
-  .workspace-hero-art{width:102px;margin-top:20px}
-  .workspace-hero h1{font-size:1.68rem}
-  .workspace-hero .workspace-description{font-size:.65rem}
-  .workspace-dialog-head{grid-template-columns:minmax(0,1fr) 82px;padding-right:12px}
-  .workspace-dialog-art{width:82px;margin-right:-7px}
-  .workspace-dialog-head h2{font-size:1.45rem}
-  .workspace-settings-menu .settings-menu-item{padding:13px 10px 8px;min-height:184px}
-  .workspace-settings-menu .settings-menu-item strong{font-size:.86rem}
-  .workspace-setting-art{width:82px}
-}
 @media(prefers-reduced-motion:reduce){.workspace-page *,.workspace-dialog *{animation:none!important;transition:none!important}}
 body.reduce-motion .workspace-page *,body.reduce-motion .workspace-dialog *{animation:none!important;transition:none!important}
 
@@ -347,13 +266,6 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 .sd-dialog.modal:has(form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect-form,#site-restore-form,#target-form,#delete-user-form,#user-form)) :focus-visible{outline:2px solid #48634b;outline-offset:3px}
 .sd-dialog.modal:has(form:is(#site-export-form,#site-inspect-form,#site-restore-form)) .lock-summary{padding:14px 16px;border:1px solid rgba(255,255,255,.88);border-radius:16px;background:var(--glass-sheen);color:#334155;font-size:.78rem;line-height:1.85;overflow-wrap:anywhere}
 .sd-dialog.modal:has(form:is(#delete-user-form,#site-restore-form)) .backup-notice{border:1px solid rgba(253,164,175,.58);border-radius:16px;background:linear-gradient(142deg,rgba(255,255,255,.82),rgba(255,241,242,.68));color:#881337;font-size:.78rem;line-height:1.85;overflow-wrap:anywhere}
-@media(max-width:620px){
-  .sd-dialog.modal:has(form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect-form,#site-restore-form,#target-form,#delete-user-form,#user-form)){padding:20px 17px;border-radius:20px}
-  .sd-dialog.modal:has(form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect-form,#site-restore-form,#target-form,#delete-user-form,#user-form)) .modal-head{gap:12px;margin-bottom:18px;padding-bottom:15px}
-  .sd-dialog.modal:has(form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect-form,#site-restore-form,#target-form,#delete-user-form,#user-form)) .modal-head h2{font-size:1.42rem}
-  .sd-dialog.modal:has(form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect-form,#site-restore-form,#target-form,#delete-user-form,#user-form)) .modal-head p{font-size:.67rem}
-  .sd-dialog.modal:has(form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect-form,#site-restore-form,#target-form,#delete-user-form,#user-form)) .modal-close{width:34px;height:34px;min-width:34px;min-height:34px}
-}
 /* Editable question lists share the existing paper settings panels. */
 .template-question-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end;padding:16px 0;border-bottom:1px solid var(--line)}
 .template-question-row .field{margin:0;min-width:0}
@@ -370,7 +282,6 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
 .stage-metric-row{padding:14px 0;border-bottom:1px solid var(--line)}
 .stage-metric-row>.link-button{margin:8px 0 4px}
 [data-add-metric]{margin-top:16px}
-@media(max-width:620px){.template-question-row{grid-template-columns:1fr;gap:4px}.template-question-actions{justify-content:space-between}.template-question-tools{flex-direction:column}}
 /* Backup schedules and result history share the existing paper workspace. */
 .backup-schedule-fields{padding:16px 0 2px;border-top:1px solid var(--workspace-line)}
 #target-form [hidden]{display:none!important}
@@ -431,24 +342,6 @@ form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect
  .activity-entry-operation{grid-template-columns:minmax(80px,130px) minmax(0,1fr);gap:7px 18px}
  .activity-entry-detail{padding-left:148px}
 }
-@media(max-width:620px){
- .workspace-activity .activity-panel{padding:18px 16px}
- .activity-feed-heading{gap:12px;align-items:flex-start}
- .workspace-activity #activity-refresh{padding-inline:10px;font-size:.66rem}
- #activity-scope{font-size:.76rem}
- #activity-scope>span{font-size:.61rem}
- .workspace-activity .activity-day h2{font-size:1.02rem;padding-bottom:10px}
- .activity-entry{grid-template-columns:48px minmax(0,1fr);gap:10px;padding:15px 0}
- .activity-entry time{font-size:.68rem}
- .activity-entry-operation{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:.76rem}
- .activity-entry-actor{max-width:100%}
- .activity-entry-action{max-width:100%}
- .activity-entry-detail{padding-left:0;font-size:.66rem}
- .activity-empty{padding:30px 4px}
- .workspace-activity .activity-empty h2{font-size:1.15rem}
- .activity-empty p{font-size:.7rem}
-}
-
 
 /* =====================================================================
  * Chromatic Frosted Crystal Modal System (All Dialog Families)
@@ -1043,29 +936,4 @@ body:has(.extended-review-flow.type-decision) .sd-dialog.modal:has(#confirm-comp
 .sd-dialog.modal .btn-red:hover:not(:disabled),
 .sd-dialog.modal .btn-danger:hover:not(:disabled){
   filter:brightness(1.06);
-}
-
-@media(max-width:600px){
-  .sd-dialog.modal{
-    width:calc(100vw - 20px)!important;
-    max-width:calc(100vw - 20px)!important;
-    border-radius:24px!important;
-  }
-  .sd-dialog.modal:not(:has([data-legacy-dialog-body]>.modal-head+.modal-actions)):not(:has(#confirm-complete,#delete-target-confirm)) .modal-head{padding:18px 54px 16px 18px!important}
-  .sd-dialog.modal .modal-close{top:14px!important;right:14px!important}
-  .sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>form{padding:16px 16px 18px}
-  .sd-dialog.modal:not(.opening-reminder) form .modal-actions,
-  .sd-dialog.modal:not(.opening-reminder) form .finance-form-actions,
-  .sd-dialog.modal:not(.opening-reminder) form .finance-storage-actions{
-    margin:18px -16px -18px!important;
-    padding:12px 16px 15px!important;
-  }
-  .sd-dialog.modal:not(.opening-reminder):not(:has([data-legacy-dialog-body]>.modal-head+.modal-actions)):not(:has(#confirm-complete,#delete-target-confirm)) [data-legacy-dialog-body]>.modal-actions{padding:12px 16px 15px!important}
-  .sd-dialog.modal .lock-summary,
-  .sd-dialog.modal .backup-notice,
-  .sd-dialog.modal .verification-original{margin:14px 18px 0!important}
-  .sd-dialog.modal:not(.opening-reminder) [data-legacy-dialog-body]>.field{margin:14px 16px 0!important}
-  .sd-dialog.modal .input-grid{grid-template-columns:minmax(0,1fr)}
-  .sd-dialog.modal:not(:has([data-legacy-dialog-body]>.modal-head+.modal-actions)):not(:has(#confirm-complete,#delete-target-confirm)) .legacy-dialog-art,
-  .sd-dialog.modal .verification-dialog-art{display:none}
 }

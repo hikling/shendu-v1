@@ -1,10 +1,5 @@
-/* Spatial VisionOS Floating Glass Dock + On-Demand Frosted Capsule Tooltip
-   1. Desktop (hover: hover & >= 761px): 6 crystal squircle icons rest inside a
-      unified translucent frosted-glass Dock with zero static text clutter;
-      hovering or focusing levitates the icon and reveals a sleek floating
-      frosted-glass capsule pill ("每日复盘 · 看行动").
-   2. Touch / Mobile: compact 3-column squircle grid with a quiet single-line
-      micro-label and subtitle hidden to keep the page light and breathable. */
+/* Desktop overview. Keep all six entry controls keyboard-accessible,
+   including on screens without pointer hover. */
 
 .overview-types-heading {
   position: absolute;
@@ -320,19 +315,6 @@
   .overview-type-card { --type-size: 94px; }
   .overview-type-grid { gap: 10px; padding: 10px 14px; border-radius: 30px; }
   .overview-type-front.overview-type-mark { border-radius: 22px; padding: 9px; }
-}
-
-@media (max-width: 760px) {
-  .overview-type-grid {
-    flex-wrap: wrap;
-    gap: 14px 12px;
-  }
-  .overview-type-card {
-    --type-size: clamp(84px, calc((100vw - 68px) / 3), 98px);
-  }
-  .overview-type-flip { gap: 6px; }
-  .overview-type-front.overview-type-mark { border-radius: 22px; padding: 9px; }
-  .overview-type-back strong { font-size: .72rem !important; color: #475569; }
 }
 
 /* Pointer-inert sparkle motes around the levitating crystal squircle */

@@ -438,12 +438,12 @@ body:not(:has(.daily-immersive))::before {
 }
 
 /* Micro-interactions for Action Arrows & Disclosure Chevrons */
-:is(.history-write, .action-verify-button, .finance-hero-cta, .date-marks-create, .action-record-open, .history-record-open, .workspace-setting-enter) :is(.mobile-action-arrow, span[aria-hidden="true"]) {
+:is(.history-write, .action-verify-button, .finance-hero-cta, .date-marks-create, .action-record-open, .history-record-open, .workspace-setting-enter) :is(.action-arrow, span[aria-hidden="true"]) {
   display: inline-block;
   transition: transform 0.24s var(--spring-bouncy);
 }
 
-:is(.history-write, .action-record-open, .history-record:hover .history-record-open, .workspace-settings-menu .settings-menu-item:hover .workspace-setting-enter):hover :is(.mobile-action-arrow, span[aria-hidden="true"]),
+:is(.history-write, .action-record-open, .history-record:hover .history-record-open, .workspace-settings-menu .settings-menu-item:hover .workspace-setting-enter):hover :is(.action-arrow, span[aria-hidden="true"]),
 .history-record:hover .history-record-arrow,
 .workspace-settings-menu .settings-menu-item:hover .workspace-setting-enter > span {
   transform: translate(3px, -2px);

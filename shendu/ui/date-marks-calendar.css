@@ -35,7 +35,7 @@
 }
 
 .date-marks-calendar-grid.sd-calendar .rdp-caption_label {
-  font: 750 clamp(1.35rem, 2.7vw, 1.85rem)/1.25 var(--mobile-songti, var(--date-serif));
+  font: 750 clamp(1.35rem, 2.7vw, 1.85rem)/1.25 var(--display-songti, var(--date-serif));
   color: var(--date-ink);
 }
 
@@ -235,7 +235,7 @@
   border-bottom: 1px solid var(--date-line);
   text-align: end;
   overflow-wrap: anywhere;
-  font-family: var(--mobile-songti, var(--date-serif));
+  font-family: var(--display-songti, var(--date-serif));
   font-size: .86rem;
   font-weight: 500;
   line-height: 1.5;
@@ -304,20 +304,6 @@
   white-space: pre-wrap;
 }
 
-@media (max-width: 680px) {
-  .date-marks-calendar-grid {
-    --almanac-size: .58rem;
-  }
-}
-
-@media (max-width: 390px) {
-  .date-marks-calendar-grid button[data-review-mark]::before {
-    inset-inline-end: 2px;
-    font-size: .5rem;
-  }
-}
-
-
 /* The calendar and selected day are rendered into the same two-column panel. */
 .date-marks-calendar.sd-surface{
   border:0!important;
@@ -385,8 +371,4 @@
   min-height:30px!important;
   padding:4px 12px!important;
   font-size:.75rem!important;
-}
-@media(max-width:600px){
-  .date-marks-calendar.sd-surface{padding:20px 16px 18px!important}
-  .date-marks-calendar-agenda.sd-surface{padding:20px 18px 18px!important}
 }

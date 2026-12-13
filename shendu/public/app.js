@@ -1,11 +1,8 @@
-import {createPhoneRecaps} from './phone-overview.js?v=1.0.0-phone3';
-import {syncPhoneChapters} from './phone-chapters.js?v=1.0.0-phone3';
-import {syncPhoneArchives} from './phone-archive.js?v=1.0.0-phone3';
-import {showOpeningReminder} from './opening-reminder.js?v=1.0.0-phone1';
+import {showOpeningReminder} from './opening-reminder.js?v=1.1.0';
 import {backupScheduleLabel} from './backup-schedule.js?v=1.0.0-backups1';
 import {normalizeReviewMetricIds,reconcileReviewMetrics} from './review-metrics.js?v=1.0.0-custom1';
 import {reviewQuestions,reviewDisabledFields} from './review-schema.js?v=1.0.0-finance1';
-import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar,showDateMarksCalendar,showDateMarkSolarPicker} from './ui/shadcn.js?v=1.0.0-glass8';
+import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar,showDateMarksCalendar,showDateMarkSolarPicker} from './ui/shadcn.js?v=1.1.0';
 import {overviewRecordAppearances,overviewVerifiedRecords,overviewRecordExcerpt,overviewLoopMetrics,overviewRecordTitle,overviewDateParts} from './overview-reel.js?v=1.0.0-audit1';
 import {DAILY_STEPS,dailyStepIssues,dailyPrompts,dailyPromptIssues,dailyPromptNeighbor,dailyPromptOwner} from './daily-flow.js?v=1.0.0-finance-audit1';
 import {dailyCalendarModel,dailyCalendarDateLabel} from './daily-calendar.js?v=1.0.0-art1';
@@ -15,7 +12,7 @@ import {createBrowserNavigator} from './browser-navigation.js?v=1.0.0-remove-sta
 import {createReviewNavigator} from './review-navigation.js?v=1.0.0-remove-stage-calendar1';
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
 import {createReviewTransition} from './review-transition.js?v=1.0.0-glass17';
-import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.0.0-glass30';
+import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.1.0';
 import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-glass8';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
 import {createReviewIntroPicker,reviewIntroLines,reviewIntroLayout} from './review-intros.js?v=1.0.0-intros2';
@@ -112,14 +109,10 @@ const reviewNavigation=createReviewNavigator({
   },
   restore:context=>{
     navigate(context.route);
+    state.view?.restore?.(context);
     requestAnimationFrame(()=>{
       if(state.route!==context.route)return;
       const trigger=context.recordId?$$('[data-open-record]').find(button=>button.dataset.openRecord===context.recordId):null;
-      if(context.route==='actions'&&globalThis.matchMedia?.('(max-width: 760px)')?.matches&&trigger?.closest('.actions-section:not(.actions-section-pending)')){
-        $('[data-mobile-actions-tab="verified"]')?.click();
-        trigger.closest('.action-archive-card')?.querySelector('.phone-action-result[aria-expanded="false"]')?.click();
-      }
-      if(context.route==='overview'&&context.recordId)$('.overview-page')?.recaps?.focusRecord(context.recordId);
       trigger?.focus({preventScroll:true});
       window.scrollTo({top:context.scrollY,behavior:'instant'});
     });
@@ -223,13 +216,8 @@ function topbar(){
             <button class="header-menu-item ${state.route==='settings'?'active':''}" type="button" id="settings-trigger" data-nav="settings" ${state.route==='settings'?'aria-current="page"':''}>${navIcon('monthly')}<span>设置</span></button>
           </div>
         </div>
-        <button class="header-mobile-trigger" type="button" id="menu-toggle" data-ui-native data-menu-trigger aria-expanded="false" aria-controls="mobile-nav" aria-label="打开顶部菜单"><span></span><span></span><span></span></button>
       </div>
     </div>
-    <nav class="header-mobile-nav" id="mobile-nav" data-ui-native aria-label="手机导航" hidden>
-      <div class="mobile-nav-main">${headerLink('overview','概览')}${headerLink('history','历史复盘')}${headerLink('actions',actionLabel)}${headerLink('finance','财务收支')}${headerLink('date-marks','纪念日')}</div>
-      <div class="mobile-nav-bottom"><button type="button" class="${state.route==='backup'?'active':''}" data-nav="backup" ${state.route==='backup'?'aria-current="page"':''}>数据备份</button><button type="button" class="${state.route==='users'?'active':''}" data-nav="users" ${state.route==='users'?'aria-current="page"':''}>账户管理</button><button type="button" id="mobile-settings-trigger" data-nav="settings" ${state.route==='settings'?'aria-current="page"':''}>设置</button></div>
-    </nav>
   </header>`;
 }
 function shell(content){$('#finance-workspace')?.financeController?.dispose();$('#daily-finance')?.financeController?.dispose();$('#date-marks-workspace')?.dateMarksController?.dispose();$('.daily-flow')?.reviewTransition?.cancel();cancelDailyTypewriter();setDailyImmersive(false);overviewReelObserver?.disconnect();overviewReelObserver=null;const overview=state.route==='overview';renderMarkup($('#app'),`<div class="app-shell ${overview?'overview-shell':''}">${topbar()}<div class="workspace"><main class="main ${overview?'overview-main':''}" id="main-content">${content}</main></div></div>`);bindCommon()}
@@ -245,7 +233,7 @@ function overviewRecordCard(record,appearance,duplicate=false,index=0){
       <span class="overview-record-top"><span class="overview-record-category">${esc(TYPES[record.type].label)}</span><span class="overview-record-status"><i aria-hidden="true"></i>${STATUS[record.status]}</span></span>
       <span class="overview-record-content"><span class="overview-record-copy">${copy}</span><span class="overview-record-art" aria-hidden="true"><img src="/assets/reel-emotions/${appearance.art}.webp?v=1.0.0-glass8" alt="" width="120" height="120"></span></span>
       <span class="overview-record-summary">${esc(summary)}</span>
-      <span class="overview-record-footer" aria-hidden="true"><span>${esc(TYPES[record.type].position)}</span><span class="overview-record-open">翻开这页 <span class="mobile-action-arrow" aria-hidden="true">↗</span></span></span>
+      <span class="overview-record-footer" aria-hidden="true"><span>${esc(TYPES[record.type].position)}</span><span class="overview-record-open">翻开这页 <span class="action-arrow" aria-hidden="true">↗</span></span></span>
     </span>
   </button>`;
 }
@@ -260,16 +248,7 @@ function bindOverviewArc(){
   const originals=$$('.overview-record-card:not([aria-hidden="true"])',track),curve=document.createElementNS('http://www.w3.org/2000/svg','path');
   const layout=()=>{
     if(!originals.length)return;
-    const width=window.clientWidth,compact=width>0&&width<=760&&globalThis.matchMedia?.('(max-width: 760px)')?.matches===true;
-    if(compact){
-      $$('.overview-record-card[aria-hidden="true"]',track).forEach(card=>card.remove());
-      originals.forEach((card,index)=>card.style.setProperty('--reel-order',index));
-      track.style.setProperty('--reel-count',originals.length);
-      track.style.removeProperty('--reel-path');
-      track.style.removeProperty('--reel-duration');
-      window.style.removeProperty('--reel-height');
-      return;
-    }
+    const width=window.clientWidth;
     const cardWidth=originals[0].offsetWidth,cardHeight=originals[0].offsetHeight,gap=parseFloat(getComputedStyle(track).columnGap)||0,rise=Math.min(150,Math.max(78,width*.115));
     if(width<=0||cardWidth<=0||cardHeight<=0)return;
     const style=getComputedStyle(originals[0]),scale=parseFloat(style.getPropertyValue('--record-hover-scale'))||1,lift=parseFloat(style.getPropertyValue('--record-hover-lift'))||0;
@@ -319,105 +298,29 @@ function bindOverviewArc(){
 function overviewBurst(){
   return `<span class="overview-type-burst" aria-hidden="true">${Array.from({length:12},(_,index)=>{const angle=index*Math.PI/6,reach=.78+(index%3)*.06;return `<i style="--burst-x:${(Math.sin(angle)*reach).toFixed(3)};--burst-y:${(-Math.cos(angle)*reach).toFixed(3)};--burst-turn:${index*53}deg;--burst-delay:${90+index%3*16}ms"></i>`}).join('')}</span>`;
 }
-// Keep the existing six guarded navigation targets. Only mount their
-// illustrated phone labels when the phone layout is actually used.
-function syncPhoneOverview(){
-  const page=$('.overview-page');
-  if(!page)return;
-  const mobile=globalThis.matchMedia?.('(max-width: 760px)')?.matches===true;
-  page.syncReel?.(mobile);
-  if(!mobile){
-    if($('.phone-daily-copy',page)){
-      $$('.phone-entry,.phone-view-all',page).forEach(el=>el.remove());
-      $('.overview-reel-head',page)?.setAttribute('aria-hidden','true');
-      $('#site-header .mobile-reminder-btn')?.remove();
-    }
-    return;
-  }
-  if($('.phone-daily-copy',page))return;
-  const day=today(),date=new Date(day+'T00:00:00Z');
-  const weekday=new Intl.DateTimeFormat('zh-CN',{weekday:'long',timeZone:'UTC'}).format(date);
-  const record=state.records.find(item=>item.type==='daily'&&item.period===day);
-  const cta=!record?'开始复盘':record.status==='draft'?'继续填写':'查看复盘';
-  const entries={
-    daily:['每日复盘','daily/journal'],weekly:['每周','extended/weekly-pattern'],
-    monthly:['每月','extended/monthly-result'],quarterly:['90 天','extended/quarterly-direction'],
-    yearly:['年度','extended/yearly-coordinate'],decision:['决策','extended/decision-evidence']
-  };
-  for(const button of $$('[data-overview-type]',page)){
-    const key=button.dataset.overviewType,[label,art]=entries[key];
-    const copy=key==='daily'
-      ?`<span class="phone-daily-copy"><time datetime="${day}">${date.getUTCMonth()+1} 月 ${date.getUTCDate()} 日 · ${weekday}</time><strong>${label}</strong><span class="phone-daily-action">${cta} <span>→</span></span></span>`
-      :`<span>${label}</span>`;
-    button.insertAdjacentHTML('beforeend',`<span class="phone-entry mobile-only-chrome" aria-hidden="true"><img src="/assets/${art}.webp" alt="" width="160" height="160" draggable="false">${copy}</span>`);
-  }
-  const host=$('#site-header .header-actions');
-  if(host){
-    const bell=document.createElement('button');
-    bell.type='button';
-    bell.className='mobile-reminder-btn mobile-only-chrome';
-    bell.classList.toggle('has-pending',state.stats.pending>0);
-    bell.setAttribute('aria-label','今日提醒');
-    bell.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21a2.5 2.5 0 0 0 4 0"/></svg>';
-    bell.addEventListener('click',()=>{
-      const owner=state.bootOwner;
-      openAccountReminder(()=>page.isConnected&&owner===state.bootOwner,true);
-    });
-    host.prepend(bell);
-  }
-  const rail=$('.overview-reel-head',page);
-  if(rail){
-    const all=document.createElement('button');
-    all.type='button';
-    all.className='phone-view-all mobile-only-chrome';
-    all.textContent='查看全部 ›';
-    all.addEventListener('click',()=>attemptNavigate(()=>{
-      navigate('actions');
-      const actions=$('.actions-page');
-      if(actions)actions.dataset.mobileActionsView='verified';
-    }));
-    rail.removeAttribute('aria-hidden');
-    rail.appendChild(all);
-  }
-}
 function renderOverview(){
   const records=overviewRecords();
+  if(state.view?.overview){
+    return state.view.overview({
+      records,types:TYPES,artwork:recordArtAssignments(state.records),formatDate,summary:recordSummary,
+      state,day:today(),esc,shell,openModal,closeModal,openRecord:r=>enterReview(r.type,r.period,false,r),
+      reminder:openAccountReminder,openActions:select=>attemptNavigate(()=>{navigate('actions');select()})
+    });
+  }
   const appearances=overviewRecordAppearances(records);
   const categories=Object.entries(TYPES).map(([key,item])=>`<div class="overview-type-card type-${key}"><button class="overview-type-trigger" type="button" data-overview-type="${key}" data-nav="${key}" aria-label="进入${item.label}"><span class="overview-type-flip" aria-hidden="true"><span class="overview-type-mark overview-type-front"><img src="/assets/overview/${key}.svg?v=1.0.0-overview18" alt="" width="320" height="320"></span><span class="overview-type-back"><strong>${esc(key==='quarterly'?'季度复盘':item.label)}</strong><small>${esc(item.position)} <span>→</span></small></span></span>${overviewBurst()}</button></div>`).join('');
   const cardSet=records.map((record,index)=>overviewRecordCard(record,appearances.get(record.id),false,index)).join('');
   const reelMarkup=records.length?`<div class="overview-reel" id="overview-reel">
       <div class="overview-reel-head" aria-hidden="true"><span class="overview-reel-kicker">已验证的回看</span><span class="overview-reel-hint">左右滑动翻阅</span></div>
       <div class="overview-reel-window" aria-label="已验证复盘摘要"><div class="overview-reel-track" style="--reel-count:${records.length}">${cardSet}</div></div>
-    </div>`:`<section class="overview-empty" aria-labelledby="overview-empty-title"><h2 id="overview-empty-title">还没有已验证的复盘</h2><p>写下行动的实际结果后，这里会出现你的回看卡片。</p><button type="button" data-nav="actions">去行动验证 <span class="mobile-action-arrow" aria-hidden="true">↗</span></button></section>`;
+    </div>`:`<section class="overview-empty" aria-labelledby="overview-empty-title"><h2 id="overview-empty-title">还没有已验证的复盘</h2><p>写下行动的实际结果后，这里会出现你的回看卡片。</p><button type="button" data-nav="actions">去行动验证 <span class="action-arrow" aria-hidden="true">↗</span></button></section>`;
   shell(`<div class="overview-page">
     <section class="overview-hero" aria-labelledby="overview-title"><h1 id="overview-title">言寡尤<span class="overview-comma" aria-hidden="true">，</span><span class="sr-only">，</span>行寡悔<br><em>慎独存诚</em></h1><p>把事实、调整与验证，留成一份不会被情绪改写的记录。</p></section>
     <section class="overview-types" aria-labelledby="overview-types-title"><div class="overview-types-heading"><h2 id="overview-types-title">从哪里开始复盘？</h2></div><div class="overview-type-grid">${categories}</div></section>
     ${reelMarkup}
   </div>`);
   $('.overview-reel-track')?.addEventListener('click',event=>{const button=event.target.closest('[data-overview-record]');if(!button)return;const record=records.find(item=>item.id===button.dataset.overviewRecord);if(record?.status==='verified')enterReview(record.type,record.period,false,record)});
-  // Swap just the reel, not the shell: an open reminder keeps its original
-  // account and page owner, and resizing back restores the exact desktop nodes.
-  const page=$('.overview-page'),reel=$('.overview-reel-window',page);
-  if(reel){
-    page.syncReel=mobile=>{
-      if(mobile&&!page.recaps){
-        overviewReelObserver?.disconnect();
-        page.recaps=createPhoneRecaps({
-          records,types:TYPES,artwork:recordArtAssignments(state.records),formatDate,summary:recordSummary,
-          esc,openModal,closeModal,openRecord:r=>enterReview(r.type,r.period,false,r)
-        });
-        reel.replaceWith(page.recaps.root);
-      }else if(!mobile){
-        if(page.recaps){
-          page.recaps.dispose();
-          page.recaps.root.replaceWith(reel);
-          delete page.recaps;
-        }
-        bindOverviewArc();
-      }
-    };
-  }
-  syncPhoneOverview();
+  bindOverviewArc();
 }
 
 const WORKSPACE_SCENES={backup:'backup',users:'users',account:'account',settings:'settings',stage:'stage',guide:'guide',activity:'activity'};
@@ -497,7 +400,7 @@ function dailyReviewHtml(period,locked,data,templates){
   const saved=locked?(period!==defaultPeriod('daily')?'非当前日期，仅可查看':'这份复盘已锁定'):state.dirty?'有未保存内容':state.current.updated_at?`${beijingTime(state.current.updated_at)} 草稿已保存`:'草稿尚未保存';
   const quote=quoteFor('daily'),{lines,columns,density}=reviewIntroLayout(quote);
   return `<div class="daily-flow daily-art-flow" data-daily-scene="intro" data-daily-side="right" data-daily-current-prompt="intro">${dailySceneArt()}
-    <header class="daily-flow-head"><div class="daily-stage"><span class="daily-stage-label" id="daily-current-group" hidden></span></div><time datetime="${esc(period)}">${esc(formatDate(period))}</time><div class="daily-top-actions"><button type="button" class="daily-exit" data-daily-exit>退出复盘 <span class="mobile-action-arrow" aria-hidden="true">↗</span></button></div></header>
+    <header class="daily-flow-head"><div class="daily-stage"><span class="daily-stage-label" id="daily-current-group" hidden></span></div><time datetime="${esc(period)}">${esc(formatDate(period))}</time><div class="daily-top-actions">${!locked&&state.view?.saveButton||''}<button type="button" class="daily-exit" data-daily-exit>退出复盘 <span class="action-arrow" aria-hidden="true">↗</span></button></div></header>
     <section class="daily-intro" id="daily-intro" aria-label="每日复盘引导"><div class="daily-intro-copy" data-intro-length="${density}" style="--daily-intro-columns:${columns}"><p class="daily-intro-kicker">把这一刻，留给自己。</p><p id="daily-intro-text"><span class="sr-only">${esc(quote)}</span><span class="daily-typewriter" aria-hidden="true">${lines.map(line=>`<span class="daily-intro-line">${Array.from(line).map(character=>`<span class="daily-glyph">${esc(character)}</span>`).join('')}</span>`).join('')}</span></p><button type="button" class="btn btn-primary" id="daily-start"><span data-start-label>${locked?'查看复盘':state.current.id||state.dirty?'继续复盘':'开始复盘'}</span> <span aria-hidden="true">→</span></button></div></section>
     <section class="daily-editor" id="daily-editor" aria-labelledby="daily-flow-title" data-daily-locked="${locked}" hidden><h1 class="sr-only" id="daily-flow-title">每日复盘</h1>
       <p class="sr-only" id="daily-step-status" aria-live="polite"></p>
@@ -505,7 +408,7 @@ function dailyReviewHtml(period,locked,data,templates){
       <p class="daily-flow-error" id="daily-flow-error" role="alert" hidden></p>
       ${DAILY_STEPS.map((step,index)=>`<div class="daily-pane" data-daily-pane="${step.id}" hidden>${panes[index]}${step.id===lastPrompt.step?`<div class="daily-afterword" data-review-afterword hidden>${reviewAfterword(locked,data,templates.action)}</div>`:''}</div>`).join('')}
       <div class="daily-step-note"><span id="daily-step-hint"></span>${locked?`<span class="status-chip done">${STATUS[state.current.status]}</span>`:''}</div>
-      </div><footer class="daily-flow-footer"><button type="button" class="btn btn-ghost" data-daily-back>上一步</button><p class="save-state" role="status">${saved}</p><div class="daily-flow-actions">${state.current.status==='draft'?'<button type="button" class="btn review-delete-draft" id="delete-draft" hidden>删除草稿</button>':''}${!locked?`<button type="button" class="btn toolbar-save" id="save-draft">保存草稿</button><button type="button" class="btn btn-red" id="complete-record" hidden>完成并锁定</button>`:`<button type="button" class="btn btn-ghost" id="daily-finish" data-nav="history" hidden>回到历史记录</button>`}<button type="button" class="btn btn-primary" data-daily-next>下一题 <span aria-hidden="true">→</span></button></div></footer>
+      </div><footer class="daily-flow-footer"><button type="button" class="btn btn-ghost" data-daily-back>上一步</button><p class="save-state" role="status">${saved}</p><div class="daily-flow-actions">${state.current.status==='draft'?'<button type="button" class="btn review-delete-draft" id="delete-draft" hidden>删除草稿</button>':''}${!locked?`${state.view?.saveButton?'':'<button type="button" class="btn toolbar-save" id="save-draft">保存草稿</button>'}<button type="button" class="btn btn-red" id="complete-record" hidden>完成并锁定</button>`:`<button type="button" class="btn btn-ghost" id="daily-finish" data-nav="history" hidden>回到历史记录</button>`}<button type="button" class="btn btn-primary" data-daily-next>下一题 <span aria-hidden="true">→</span></button></div></footer>
     </section></div>`;
 }
 function extendedSceneArt(type){return `<div class="daily-scene-art" aria-hidden="true"><span class="daily-scene-corner"></span><span class="daily-scene-signet"></span><span class="daily-scene-rule"></span>${EXTENDED_FLOW[type].stages.map((stage,index)=>`<img class="daily-scene-image" data-extended-art="${type}-${stage.id}" src="/assets/extended/${type}-${stage.id}.webp?v=1.0.0-palette2" alt="" width="1254" height="1254" draggable="false" ${index?'hidden':''}>`).join('')}</div>`}
@@ -527,13 +430,13 @@ function extendedReviewHtml(type,period,locked,data,templates){
   const config=EXTENDED_FLOW[type],prompts=extendedPrompts(type,QUESTIONS[type],templates.review),quote=quoteFor(type),{lines,columns,density}=reviewIntroLayout(quote);
   const saved=locked?(period!==defaultPeriod(type)?'非当前周期，仅可查看':'这份复盘已锁定'):state.dirty?'有未保存内容':state.current.updated_at?`${beijingTime(state.current.updated_at)} 草稿已保存`:'草稿尚未保存';
   return `<div class="daily-flow daily-art-flow extended-review-flow type-${type}" data-review-type="${type}" data-review-phase="${type}-${config.stages[0].id}" data-daily-scene="extended" data-daily-side="right" data-daily-current-prompt="intro">${extendedSceneArt(type)}
-    <header class="daily-flow-head"><div class="daily-stage"><span class="daily-stage-label" id="daily-current-group" hidden></span></div><time>${esc(formatDate(period))}</time><div class="daily-top-actions"><button type="button" class="daily-exit" data-daily-exit>退出复盘 <span class="mobile-action-arrow" aria-hidden="true">↗</span></button></div></header>
+    <header class="daily-flow-head"><div class="daily-stage"><span class="daily-stage-label" id="daily-current-group" hidden></span></div><time>${esc(formatDate(period))}</time><div class="daily-top-actions">${!locked&&state.view?.saveButton||''}<button type="button" class="daily-exit" data-daily-exit>退出复盘 <span class="action-arrow" aria-hidden="true">↗</span></button></div></header>
     <section class="daily-intro" id="daily-intro" aria-label="${esc(TYPES[type].label)}引导"><div class="daily-intro-copy" data-intro-length="${density}" style="--daily-intro-columns:${columns}"><p class="daily-intro-kicker">给这段时间，一页纸。</p><p id="daily-intro-text"><span class="sr-only">${esc(quote)}</span><span class="daily-typewriter" aria-hidden="true">${lines.map(line=>`<span class="daily-intro-line">${Array.from(line).map(character=>`<span class="daily-glyph">${esc(character)}</span>`).join('')}</span>`).join('')}</span></p><button type="button" class="btn btn-primary" id="daily-start"><span data-start-label>${locked?'查看复盘':state.current.id||state.dirty?'继续复盘':'开始复盘'}</span> <span aria-hidden="true">→</span></button></div></section>
     <section class="daily-editor" id="daily-editor" aria-labelledby="daily-flow-title" data-daily-locked="${locked}" hidden><h1 class="sr-only" id="daily-flow-title">${esc(TYPES[type].label)}</h1><p class="sr-only" id="daily-step-status" aria-live="polite"></p>
       <div class="daily-editor-content"><div class="daily-question-heading"><h2 id="daily-prompt-title" tabindex="-1"></h2><p id="daily-prompt-description"></p></div><p class="daily-flow-error" id="daily-flow-error" role="alert" hidden></p>
       ${config.stages.map(stage=>`<div class="daily-pane" data-daily-pane="${stage.id}" hidden><section class="card section-card folio-card">${prompts.filter(prompt=>prompt.stage===stage.id).map(prompt=>extendedPromptHtml(prompt,data,locked,templates.review)).join('')}</section>${stage===config.stages.at(-1)?`<div class="daily-afterword" data-extended-afterword hidden>${reviewAfterword(locked,data,templates.action)}</div>`:''}</div>`).join('')}
       <div class="daily-step-note"><span id="daily-step-hint"></span>${locked?`<span class="status-chip done">${STATUS[state.current.status]}</span>`:''}</div>
-      </div><footer class="daily-flow-footer"><button type="button" class="btn btn-ghost" data-daily-back>上一步</button><p class="save-state" role="status">${saved}</p><div class="daily-flow-actions">${state.current.status==='draft'?'<button type="button" class="btn review-delete-draft" id="delete-draft" hidden>删除草稿</button>':''}${!locked?`<button type="button" class="btn toolbar-save" id="save-draft">保存草稿</button><button type="button" class="btn btn-red" id="complete-record" hidden>完成并锁定</button>`:`<button type="button" class="btn btn-ghost" id="daily-finish" data-nav="history" hidden>回到历史记录</button>`}<button type="button" class="btn btn-primary" data-daily-next>下一题 <span aria-hidden="true">→</span></button></div></footer>
+      </div><footer class="daily-flow-footer"><button type="button" class="btn btn-ghost" data-daily-back>上一步</button><p class="save-state" role="status">${saved}</p><div class="daily-flow-actions">${state.current.status==='draft'?'<button type="button" class="btn review-delete-draft" id="delete-draft" hidden>删除草稿</button>':''}${!locked?`${state.view?.saveButton?'':'<button type="button" class="btn toolbar-save" id="save-draft">保存草稿</button>'}<button type="button" class="btn btn-red" id="complete-record" hidden>完成并锁定</button>`:`<button type="button" class="btn btn-ghost" id="daily-finish" data-nav="history" hidden>回到历史记录</button>`}<button type="button" class="btn btn-primary" data-daily-next>下一题 <span aria-hidden="true">→</span></button></div></footer>
     </section></div>`;
 }
 function openDailyAnswer(input){const entry=input?.closest('[data-daily-answer]');if(!entry)return;$$('[data-daily-answer]',entry.closest('.item-list')).forEach(row=>row.open=row===entry)}
@@ -586,64 +489,11 @@ function setDailyPromptHeading(title,prompt){
   const phrases={sleep:'睡了多久',energy:'精力状态',risk:'风险或偏离',today:'记下来',cause:'发生',action:'最重要的一件事',ifCondition:'受阻',verifyDate:'验证',journal:'想留下'};
   setReviewPromptHeading(heading,title,prompt.id==='finance'?'花销':metric?.name||phrases[prompt.id]||'');
 }
-function syncPhoneChapterActions(flow,chapters,index,prompts,locked){
-  const {type,period,updated_at}=state.current,last=index===chapters.length-1;
-  const back=$('[data-daily-back]',flow),next=$('[data-daily-next]',flow);
-  back.hidden=false;
-  back.textContent=index===0?'返回':'上一章';
-  next.hidden=last;
-  if(next.firstChild?.nodeType===3)next.firstChild.nodeValue='下一章 ';
-  $('#complete-record',flow)?.toggleAttribute('hidden',locked||!last);
-  $('#daily-finish',flow)?.toggleAttribute('hidden',!locked||!last);
-  // Only drafts mount this control, including read-only drafts from past periods.
-  $('#delete-draft',flow)?.toggleAttribute('hidden',!last);
-  return syncPhoneChapters(flow,{
-    type,chapters,index,prompts,locked,dirty:state.dirty,savedAt:updated_at?beijingTime(updated_at):'',
-    date:overviewDateParts(period),currentYear:today().slice(0,4),historical:period!==defaultPeriod(type),
-    openModal,closeModal,moveReviewPrompt,esc
-  });
-}
 function showDailyPrompt(promptId,focus=false){
   $('.daily-flow')?.reviewTransition?.cancel();
   promptId=dailyPromptOwner(promptId);
-  const prompts=currentDailyPrompts(),flow=$('.daily-art-flow'),w=Number(globalThis.innerWidth)||0,cw=Number(document.documentElement?.clientWidth)||0,mobileChapters=w>0&&w<=760&&(cw===0||cw<=760)&&globalThis.matchMedia?.('(max-width: 760px)')?.matches===true;
-  const nextBtn=$('[data-daily-next]');
-  if(mobileChapters&&prompts.length){
-    const activeChapters=DAILY_STEPS.filter(s=>prompts.some(p=>p.step===s.id)),target=prompts.find(p=>p.id===promptId)||prompts[0],activeStep=target.step,cIdx=Math.max(0,activeChapters.findIndex(s=>s.id===activeStep)),chapter=activeChapters[cIdx]||DAILY_STEPS[0],isLast=cIdx>=activeChapters.length-1,locked=$('#daily-editor').dataset.dailyLocked==='true',template=templatesForRecord(state.current).review;
-    const firstOfStep= prompts.find(p=>p.step===activeStep)||target;
-    state.dailySection=activeStep;state.dailyPrompt=firstOfStep.id;
-    flow.dataset.mobileChapters='true';flow.removeAttribute('data-mobile-waterfall');
-    const sceneMap={evidence:'sleep',reflection:'reflection',action:'action',journal:'journal'};
-    flow.dataset.dailyScene=sceneMap[activeStep]||'sleep';flow.dataset.dailyCurrentPrompt=firstOfStep.id;flow.dataset.dailySide='right';
-    cancelDailyTypewriter();setDailyImmersive(true);
-    $('#daily-intro').hidden=true;$('#daily-editor').hidden=false;
-    const chrome=syncPhoneChapterActions(flow,activeChapters,cIdx,prompts,locked);
-    $$('[data-daily-pane]').forEach(pane=>{pane.hidden=pane.dataset.dailyPane!==activeStep});
-    $$('[data-daily-prompt]').forEach(question=>{
-      const pIndex=prompts.findIndex(item=>item.id===question.dataset.dailyPrompt),inChapter=pIndex>=0&&prompts[pIndex].step===activeStep;
-      question.hidden=!inChapter;
-      if(pIndex>=0&&!question.querySelector('.mobile-folio-prompt-head')){
-        const p=prompts[pIndex],copy=dailyPromptCopy(p),req=Boolean(reviewQuestions('daily',template).find(item=>item.id===p.id)?.required||['action','ifCondition','ifThen','verifyDate'].includes(p.id));
-        const head=document.createElement('header');head.className='mobile-folio-prompt-head';
-        const titleRow=document.createElement('div');titleRow.className='mobile-folio-title-row';
-        const h3=document.createElement('h3');h3.className='mobile-prompt-title';h3.textContent=copy.title||'';
-        const tag=document.createElement('span');tag.className=`mobile-folio-tag ${req?'is-required':'is-optional'}`;tag.textContent=locked?'':req?'必填':'选填';
-        titleRow.append(h3);if(!locked)titleRow.append(tag);
-        const desc=document.createElement('p');desc.className='mobile-prompt-desc';desc.textContent=copy.description||'';
-        head.append(titleRow,desc);question.prepend(head);
-      }
-    });
-    $('#daily-current-group').hidden=false;$('#daily-current-group').textContent=TYPES.daily.label;
-    $('[data-review-afterword]')?.toggleAttribute('hidden',!isLast);
-    $('#daily-step-status').textContent=chapter.label;
-    $('#daily-step-hint').textContent=!locked&&isLast?'核对无误后，可保存草稿或完成锁定。':'上滑打开导航，点章数跳转。';
-    if(prompts.some(p=>p.step===activeStep&&p.id==='verifyDate'))renderDailyCalendar($('#daily-verification-calendar').dataset.verifyMonthValue);
-    if(focus){$('.mobile-chapter-title',chrome)?.focus({preventScroll:true});$('.daily-flow-head')?.scrollIntoView({block:'start',behavior:'auto'})}
-    return;
-  }
-  flow.phoneChapters?.dispose();
-  flow.removeAttribute('data-mobile-chapters');flow.removeAttribute('data-mobile-waterfall');$('[data-daily-back]').hidden=false;
-  if(nextBtn?.firstChild?.nodeType===3)nextBtn.firstChild.nodeValue='下一题 ';
+  const prompts=currentDailyPrompts(),flow=$('.daily-art-flow');
+  if(flow.reviewLayout&&prompts.length)return flow.reviewLayout.show(promptId,prompts,focus);
   const index=prompts.findIndex(prompt=>prompt.id===promptId),intro=index<0,prompt=prompts[index];
   state.dailySection=intro?'intro':prompt.step;state.dailyPrompt=intro?null:prompt.id;
   $('#daily-intro').hidden=!intro;$('#daily-editor').hidden=intro;
@@ -681,13 +531,13 @@ function clearDailyIssues(){
 function dailyIssueLabel(issue){const template=templatesForRecord(state.current).review;return reviewQuestions('daily',template).find(item=>item.id===issue.field)?.label||{finance:'待记账花销（请先确认入账或清空）',today:template.today,action:template.actionTitle,ifCondition:'如果遇到的阻碍',ifThen:template.obstacleTitle,verifyDate:`${template.verifyDateTitle}（不能早于今天）`}[issue.field]}
 function showDailyIssues(issues){
   clearDailyIssues();if(!issues.length)return;
-  const mobileChapters=$('.daily-flow')?.dataset.mobileChapters==='true',owner=dailyPromptOwner(issues[0].field),targetStep=issues[0].step;
+  const owner=dailyPromptOwner(issues[0].field);
   showDailyPrompt(issues[0].field);
-  const visibleIssues=mobileChapters?issues.filter(issue=>issue.step===targetStep):issues.filter(issue=>dailyPromptOwner(issue.field)===owner);
+  const visibleIssues=$('.daily-flow')?.reviewLayout?.visibleIssues(issues)??issues.filter(issue=>dailyPromptOwner(issue.field)===owner);
   const error=$('#daily-flow-error');error.textContent=`请填写：${visibleIssues.map(dailyIssueLabel).join('、')}`;error.hidden=false;
   let first;
   for(const issue of visibleIssues){const field=$(issue.field==='finance'?'#daily-finance [name="text"]':reviewQuestions('daily',templatesForRecord(state.current).review).some(item=>item.id===issue.field)?`[data-answer="${issue.field}"]`:issue.field==='verifyDate'?'[data-verify-day][tabindex="0"]':`[data-simple="${issue.field}"]`);if(field){field.setAttribute('aria-invalid','true');const ids=new Set((field.getAttribute('aria-describedby')||'').split(' ').filter(Boolean));ids.add('daily-flow-error');field.setAttribute('aria-describedby',[...ids].join(' '));first ||= field}}
-  openDailyAnswer(first);first?.focus();first?.scrollIntoView({block:'center',behavior:mobileChapters?'smooth':'auto'});
+  openDailyAnswer(first);first?.focus();first?.scrollIntoView({block:'center',behavior:'auto'});
 }
 function bindDailyFlow(){
   bindDailyCalendar();
@@ -695,22 +545,14 @@ function bindDailyFlow(){
   $('#daily-start').addEventListener('click',()=>move(currentDailyPrompts()[0].id));
   $('[data-daily-exit]').addEventListener('click',()=>reviewNavigation.exit());
   $('[data-daily-back]').addEventListener('click',()=>{
-    if($('.daily-flow')?.dataset.mobileChapters==='true'){
-      const prompts=currentDailyPrompts(),steps=DAILY_STEPS.filter(s=>prompts.some(p=>p.step===s.id)),idx=steps.findIndex(s=>s.id===state.dailySection);
-      if(idx===0){reviewNavigation.exit();return}
-      if(idx>0){const prev=prompts.find(p=>p.step===steps[idx-1].id);if(prev)move(prev.id)}
-      return;
-    }
+    const layout=$('.daily-flow')?.reviewLayout;
+    if(layout)return layout.step(-1);
     move(dailyPromptNeighbor(currentDailyPrompts(),state.dailyPrompt,-1));
   });
   $('[data-daily-next]').addEventListener('click',()=>{
     if(state.saving||$('.daily-flow')?.reviewTransition?.busy)return;
-    if($('.daily-flow')?.dataset.mobileChapters==='true'){
-      const prompts=currentDailyPrompts(),steps=DAILY_STEPS.filter(s=>prompts.some(p=>p.step===s.id)),idx=steps.findIndex(s=>s.id===state.dailySection);
-      if($('#daily-editor').dataset.dailyLocked!=='true'){collectCurrent();const issues=dailyStepIssues(state.current.data,state.dailySection,today(),templatesForRecord(state.current).review);if(issues.length){showDailyIssues(issues);return}}
-      if(idx>=0&&idx<steps.length-1){const next=prompts.find(p=>p.step===steps[idx+1].id);if(next)move(next.id)}
-      return;
-    }
+    const layout=$('.daily-flow')?.reviewLayout;
+    if(layout)return layout.step(1);
     if($('#daily-editor').dataset.dailyLocked!=='true'){collectCurrent();const issues=dailyPromptIssues(state.current.data,state.dailyPrompt,today(),templatesForRecord(state.current).review);if(issues.length){showDailyIssues(issues);return}}
     const next=dailyPromptNeighbor(currentDailyPrompts(),state.dailyPrompt,1);if(next)move(next);
   });
@@ -724,44 +566,8 @@ function setExtendedPromptHeading(title,prompt){
 }
 function showExtendedPrompt(promptId,focus=false){
   $('.daily-flow')?.reviewTransition?.cancel();
-  const type=state.current.type,config=EXTENDED_FLOW[type],prompts=currentExtendedPrompts(),flow=$('.extended-review-flow'),w=Number(globalThis.innerWidth)||0,cw=Number(document.documentElement?.clientWidth)||0,mobileChapters=w>0&&w<=760&&(cw===0||cw<=760)&&globalThis.matchMedia?.('(max-width: 760px)')?.matches===true;
-  const nextBtn=$('[data-daily-next]');
-  if(mobileChapters&&prompts.length){
-    const activeChapters=config.stages.filter(s=>prompts.some(p=>p.stage===s.id)),target=prompts.find(p=>p.id===promptId)||prompts[0],activeStage=target.stage,cIdx=Math.max(0,activeChapters.findIndex(s=>s.id===activeStage)),chapter=activeChapters[cIdx]||config.stages[0],isLast=cIdx>=activeChapters.length-1,locked=$('#daily-editor').dataset.dailyLocked==='true',template=templatesForRecord(state.current).review;
-    const firstOfStage=prompts.find(p=>p.stage===activeStage)||target;
-    state.extendedPrompt=firstOfStage.id;
-    flow.dataset.mobileChapters='true';flow.removeAttribute('data-mobile-waterfall');
-    flow.dataset.reviewPhase=`${type}-${activeStage}`;flow.dataset.dailyScene='extended';flow.dataset.dailyCurrentPrompt=firstOfStage.id;flow.dataset.dailySide='right';
-    cancelDailyTypewriter();setDailyImmersive(true);
-    $('#daily-intro').hidden=true;$('#daily-editor').hidden=false;
-    $$('[data-extended-art]',flow).forEach(img=>{img.hidden=img.dataset.extendedArt!==flow.dataset.reviewPhase});
-    const chrome=syncPhoneChapterActions(flow,activeChapters,cIdx,prompts,locked);
-    $$('[data-daily-pane]').forEach(pane=>{pane.hidden=pane.dataset.dailyPane!==activeStage});
-    $$('[data-daily-prompt]').forEach(question=>{
-      const pIndex=prompts.findIndex(item=>item.id===question.dataset.dailyPrompt),inChapter=pIndex>=0&&prompts[pIndex].stage===activeStage;
-      question.hidden=!inChapter;
-      if(pIndex>=0&&!question.querySelector('.mobile-folio-prompt-head')){
-        const p=prompts[pIndex],copy=extendedPromptCopy(p,template);
-        const head=document.createElement('header');head.className='mobile-folio-prompt-head';
-        const titleRow=document.createElement('div');titleRow.className='mobile-folio-title-row';
-        const h3=document.createElement('h3');h3.className='mobile-prompt-title';h3.textContent=copy.title||'';
-        const tag=document.createElement('span');tag.className=`mobile-folio-tag ${p.required?'is-required':'is-optional'}`;tag.textContent=locked?'':p.required?'必填':'选填';
-        titleRow.append(h3);if(!locked)titleRow.append(tag);
-        const desc=document.createElement('p');desc.className='mobile-prompt-desc';desc.textContent=copy.description||'';
-        head.append(titleRow,desc);question.prepend(head);
-      }
-    });
-    $('#daily-current-group').hidden=false;$('#daily-current-group').textContent=TYPES[type].label;
-    $('[data-extended-afterword]')?.toggleAttribute('hidden',!isLast);
-    $('#daily-step-status').textContent=chapter.label;
-    $('#daily-step-hint').textContent=!locked&&isLast?'核对无误后，可保存草稿或完成锁定。':'上滑打开导航，点章数跳转。';
-    if(prompts.some(p=>p.stage===activeStage&&p.id==='verifyDate'))renderDailyCalendar($('#daily-verification-calendar').dataset.verifyMonthValue);
-    if(focus){$('.mobile-chapter-title',chrome)?.focus({preventScroll:true});$('.daily-flow-head')?.scrollIntoView({block:'start',behavior:'auto'})}
-    return;
-  }
-  flow.phoneChapters?.dispose();
-  flow.removeAttribute('data-mobile-chapters');flow.removeAttribute('data-mobile-waterfall');$('[data-daily-back]').hidden=false;
-  if(nextBtn?.firstChild?.nodeType===3)nextBtn.firstChild.nodeValue='下一题 ';
+  const type=state.current.type,config=EXTENDED_FLOW[type],prompts=currentExtendedPrompts(),flow=$('.extended-review-flow');
+  if(flow.reviewLayout&&prompts.length)return flow.reviewLayout.show(promptId,prompts,focus);
   const index=prompts.findIndex(prompt=>prompt.id===promptId),intro=index<0,prompt=prompts[index];
   state.extendedPrompt=intro?null:prompt.id;
   $('#daily-intro').hidden=!intro;$('#daily-editor').hidden=intro;
@@ -798,13 +604,9 @@ function extendedIssueLabel(issue){
 }
 function showExtendedIssues(issues){
   clearDailyIssues();if(!issues.length)return;
-  const mobileChapters=$('.daily-flow')?.dataset.mobileChapters==='true',issue=issues[0],firstPromptId=issue.field==='ifCondition'?'ifThen':issue.field;
+  const issue=issues[0],firstPromptId=issue.field==='ifCondition'?'ifThen':issue.field;
   showExtendedPrompt(firstPromptId);
-  let visibleIssues;
-  if(mobileChapters){
-    const prompts=currentExtendedPrompts(),targetStage=prompts.find(p=>p.id===firstPromptId)?.stage,stageIds=new Set(prompts.filter(p=>p.stage===targetStage).flatMap(p=>p.id==='ifThen'?['ifCondition','ifThen']:[p.id]));
-    visibleIssues=issues.filter(item=>stageIds.has(item.field));
-  }else visibleIssues=['ifCondition','ifThen'].includes(issue.field)?issues.filter(item=>['ifCondition','ifThen'].includes(item.field)):[issue];
+  const visibleIssues=$('.daily-flow')?.reviewLayout?.visibleIssues(issues)??(['ifCondition','ifThen'].includes(issue.field)?issues.filter(item=>['ifCondition','ifThen'].includes(item.field)):[issue]);
   const error=$('#daily-flow-error');error.textContent=`请填写：${visibleIssues.map(extendedIssueLabel).join('、')}`;error.hidden=false;
   let first;
   for(const item of visibleIssues){
@@ -812,7 +614,7 @@ function showExtendedIssues(issues){
     if(!field)continue;
     field.setAttribute('aria-invalid','true');const ids=new Set((field.getAttribute('aria-describedby')||'').split(' ').filter(Boolean));ids.add('daily-flow-error');field.setAttribute('aria-describedby',[...ids].join(' '));first ||= field;
   }
-  if(first){openDailyAnswer(first);first.focus();first.scrollIntoView({block:'center',behavior:mobileChapters?'smooth':'auto'})}
+  if(first){openDailyAnswer(first);first.focus();first.scrollIntoView({block:'center',behavior:'auto'})}
 }
 function bindExtendedFlow(){
   bindDailyCalendar();
@@ -820,25 +622,14 @@ function bindExtendedFlow(){
   $('#daily-start').addEventListener('click',()=>move(currentExtendedPrompts()[0].id));
   $('[data-daily-exit]').addEventListener('click',()=>reviewNavigation.exit());
   $('[data-daily-back]').addEventListener('click',()=>{
-    if($('.daily-flow')?.dataset.mobileChapters==='true'){
-      const prompts=currentExtendedPrompts(),stages=EXTENDED_FLOW[state.current.type].stages.filter(s=>prompts.some(p=>p.stage===s.id)),curStage=prompts.find(p=>p.id===state.extendedPrompt)?.stage,idx=stages.findIndex(s=>s.id===curStage);
-      if(idx===0){reviewNavigation.exit();return}
-      if(idx>0){const prev=prompts.find(p=>p.stage===stages[idx-1].id);if(prev)move(prev.id)}
-      return;
-    }
+    const layout=$('.daily-flow')?.reviewLayout;
+    if(layout)return layout.step(-1);
     move(extendedPromptNeighbor(currentExtendedPrompts(),state.extendedPrompt,-1));
   });
   $('[data-daily-next]').addEventListener('click',()=>{
     if(state.saving||$('.daily-flow')?.reviewTransition?.busy)return;
-    if($('.daily-flow')?.dataset.mobileChapters==='true'){
-      const prompts=currentExtendedPrompts(),stages=EXTENDED_FLOW[state.current.type].stages.filter(s=>prompts.some(p=>p.stage===s.id)),curStage=prompts.find(p=>p.id===state.extendedPrompt)?.stage,idx=stages.findIndex(s=>s.id===curStage);
-      if($('#daily-editor').dataset.dailyLocked!=='true'){
-        collectCurrent();const stagePrompts=prompts.filter(p=>p.stage===curStage),issues=extendedReviewIssues(state.current.data,state.current.title,stagePrompts,verificationMinimum(state.current.type,today()));
-        if(issues.length){showExtendedIssues(issues);return}
-      }
-      if(idx>=0&&idx<stages.length-1){const next=prompts.find(p=>p.stage===stages[idx+1].id);if(next)move(next.id)}
-      return;
-    }
+    const layout=$('.daily-flow')?.reviewLayout;
+    if(layout)return layout.step(1);
     if($('#daily-editor').dataset.dailyLocked!=='true'){
       collectCurrent();const prompt=currentExtendedPrompts().find(item=>item.id===state.extendedPrompt),issues=extendedPromptIssues(state.current.data,state.current.title,prompt,verificationMinimum(state.current.type,today()));
       if(issues.length){showExtendedIssues(issues);return}
@@ -855,7 +646,7 @@ function moveReviewPrompt(promptId){
   if(!current())return;
   const daily=record.type==='daily',prompts=daily?currentDailyPrompts():currentExtendedPrompts(),from=prompts.findIndex(prompt=>prompt.id===(daily?state.dailyPrompt:state.extendedPrompt)),to=prompts.findIndex(prompt=>prompt.id===promptId),show=daily?showDailyPrompt:showExtendedPrompt;
   const update=()=>{if(editor.dataset.dailyLocked!=='true')collectCurrent();clearDailyIssues();show(promptId,true)};
-  if(from===to){update();return}
+  if(from===to||canvas.reviewLayout){update();return}
   canvas.reviewTransition??=createReviewTransition(canvas);
   const transition=canvas.reviewTransition.run(update,{direction:to>from?1:-1,current,reduceMotion:()=>!!state.theme?.reduceMotion});
   transition?.catch(error=>{if(current())toast(error.message,'error')});
@@ -868,7 +659,17 @@ function renderReview(type,period=state.current?.type===type?state.current.perio
   const locked=state.current.status!=='draft'||period!==defaultPeriod(type),data=state.current.data||{},templates=templatesForRecord(state.current);
   if(type==='daily'){if(!locked)Object.assign(data,reconcileReviewMetrics(data.metrics,state.stage.metrics,data.archivedMetrics));else if(!Array.isArray(data.metrics))data.metrics=[]}
   const content=type==='daily'?dailyReviewHtml(period,locked,data,templates):extendedReviewHtml(type,period,locked,data,templates);
-  shell(content);bindReview();
+  shell(content);
+  if(state.view?.review){
+    const flow=$('.daily-flow');
+    flow.reviewLayout=state.view.review(flow,{
+      state,locked,template:templates.review,label:TYPES[type].label,esc,today,defaultPeriod,beijingTime,
+      openModal,closeModal,collectCurrent,moveReviewPrompt,exit:()=>reviewNavigation.exit(),
+      setDailyImmersive,cancelDailyTypewriter,renderDailyCalendar,dailyPromptCopy,extendedPromptCopy,
+      showDailyIssues,showExtendedIssues
+    });
+  }
+  bindReview();
 }
 function verificationRead(rec){const v=rec.verification||{},t=templatesForRecord(rec).action;return `<section class="card section-card verification-result-card"><div class="section-head"><div class="section-title"><span class="art-num">验</span><div><h2>${esc(t.lockedTitle)}</h2><p>${esc(t.lockedIntro)}</p></div></div></div>${verificationTimes(rec,t)}<div class="action-part action-result-part"><div class="action-part-heading"><div><span>${esc(t.reviewEyebrow)}</span><h3>${esc(t.reviewTitle)}</h3></div><small>${esc(t.reviewNote)}</small></div><div class="action-detail-grid"><section class="action-detail result-detail"><div class="action-detail-head"><span>01</span><h3>${esc(t.resultTitle)}</h3></div><p>${esc(v.result||t.missingResultText)}</p></section><section class="action-detail adjustment-detail"><div class="action-detail-head"><span>02</span><h3>${esc(t.adjustmentTitle)}</h3></div><p>${esc(v.adjustment||t.missingResultText)}</p></section></div>${rec.type==='decision'?`<div class="decision-result-badges"><span class="badge">${esc(t.decisionOutcomeLabel)}：${esc(v.outcome||'—')}</span><span class="badge">${esc(t.decisionProcessLabel)}：${esc(v.process||'—')}</span></div>`:''}</div></section>`}
 
@@ -893,7 +694,7 @@ function bindReview(){
     state.dirty=true;
     const status=$('.save-state');
     if(status)status.textContent='有未保存内容';
-    $('.daily-flow')?.phoneChapters?.setStatus('dirty');
+    $('.daily-flow')?.reviewLayout?.setStatus('dirty');
   };
   const previewText=value=>{const text=String(value).trim().replace(/\s+/g,' '),chars=Array.from(text);return chars.length>72?`${chars.slice(0,72).join('')}…`:text||'尚未填写'};
   const bindQuestionControls=root=>{
@@ -948,12 +749,9 @@ function bindReview(){
   $('#delete-draft')?.addEventListener('click',()=>deleteDraftRecord(state.current));
   if(state.current.type==='daily'){
     bindDailyFlow();const finance=$('#daily-finance'),editor=$('#daily-editor'),period=state.current.period,recordId=state.current.id;
-    if(finance)finance.financeController=mountDailyFinance(finance,financeUiOptions(finance,{date:period,readonly:editor.dataset.dailyLocked==='true',snapshot:state.current.data.financeSnapshot,draft:state.current.data.financeDraft||{},isCurrent:()=>$('#daily-editor')===editor&&state.current?.type==='daily'&&state.current.period===period&&(!recordId||state.current.id===recordId),onDraftChange:draft=>{if($('#daily-editor')===editor&&state.current?.type==='daily'&&state.current.period===period){state.current.data.financeDraft=draft;state.dirty=true;$('.daily-flow')?.phoneChapters?.setStatus('dirty');clearDailyIssues()}}}));
+    if(finance)finance.financeController=mountDailyFinance(finance,financeUiOptions(finance,{date:period,readonly:editor.dataset.dailyLocked==='true',snapshot:state.current.data.financeSnapshot,draft:state.current.data.financeDraft||{},isCurrent:()=>$('#daily-editor')===editor&&state.current?.type==='daily'&&state.current.period===period&&(!recordId||state.current.id===recordId),onDraftChange:draft=>{if($('#daily-editor')===editor&&state.current?.type==='daily'&&state.current.period===period){state.current.data.financeDraft=draft;state.dirty=true;$('.daily-flow')?.reviewLayout?.setStatus('dirty');clearDailyIssues()}}}));
   }else bindExtendedFlow();
-  bindReviewWheel();
-  const mq=globalThis.matchMedia?.('(max-width: 760px)'),watchedEditor=$('#daily-editor');
-  const syncWaterfall=()=>{if(!watchedEditor?.isConnected||$('#daily-editor')!==watchedEditor){mq?.removeEventListener?.('change',syncWaterfall);return}if(state.current?.type==='daily')showDailyPrompt(state.dailyPrompt);else if(state.current)showExtendedPrompt(state.extendedPrompt)};
-  mq?.addEventListener?.('change',syncWaterfall);
+  if(!$('.daily-flow')?.reviewLayout)bindReviewWheel();
 }
 function renderReviewFromCurrent(){const keep=clone(state.current);renderReview(keep.type,keep.period,false,keep,{dailySection:state.dailySection,dailyPrompt:state.dailyPrompt,extendedPrompt:state.extendedPrompt,dirty:true})}
 function collectCurrent(){if(!state.current)return;const d=state.current.data||(state.current.data={});d.answers=d.answers||{};$$('[data-answer]').forEach(el=>{const k=el.dataset.answer,i=Number(el.dataset.index);d.answers[k]=d.answers[k]||[];d.answers[k][i]=el.value});$$('[data-simple]').forEach(el=>d[el.dataset.simple]=el.value);$$('[data-metric-action]').forEach(el=>{const i=Number(el.dataset.metricAction);d.metrics[i].action=el.value});$$('[data-metric-status]').forEach(el=>{const i=Number(el.dataset.metricStatus);d.metrics[i].status=el.value});if($('#record-title'))state.current.title=$('#record-title').value;if(state.current.status==='draft'){const snapshot=currentTemplateSnapshot(state.current.type);if(state.current.type==='daily')snapshot.review.financeEnabled=templatesForRecord(state.current).review.financeEnabled===true;d.templateSnapshot=snapshot}}
@@ -971,17 +769,17 @@ async function saveCurrent(silent=false,completion=null){
   const editor=$('#daily-editor'),page=$('#main-content'),token={};
   const current=()=>state.user===account&&state.current===record&&editor?.isConnected&&$('#daily-editor')===editor&&page?.isConnected&&state.reviewWriteOwner===token&&!state.dialogWriteOwner&&!state.accountWriteOwner&&!state.settingsWriteOwner&&!state.adminWriteOwner&&(!completion||completion.current());
   state.reviewWriteOwner=token;state.saving=true;setReviewBusy(true);
-  $('.daily-flow')?.phoneChapters?.setStatus('saving');
+  $('.daily-flow')?.reviewLayout?.setStatus('saving');
   try{
     const result=await request('/api/records',{method:'PUT',body:record},current);if(!current())return null;
     record=result.record;browserNavigation.commit({route:'review',id:record.id},{replace:true});state.current=record;const i=state.records.findIndex(r=>r.id===record.id);if(i>=0)state.records[i]=record;else state.records.push(record);state.dirty=false;
     const stamp=beijingTime(record.updated_at);
     $('.save-state')&&($('.save-state').textContent=`${stamp} 草稿已存入纸笺`);
-    $('.daily-flow')?.phoneChapters?.setStatus('saved',stamp);
-    if(!silent)toast('草稿已保存');return record;
+    $('.daily-flow')?.reviewLayout?.setStatus('saved',stamp);
+    if(!silent&&!$('.daily-flow')?.reviewLayout)toast('草稿已保存');return record;
   }catch(e){
     if(current()){
-      $('.daily-flow')?.phoneChapters?.setStatus('error');
+      $('.daily-flow')?.reviewLayout?.setStatus('error');
       $('.save-state')&&($('.save-state').textContent='保存失败，内容已保留，请重试');if(!silent)toast(e.message,'error');
       if(e.code==='version_conflict'&&await refreshData(current)){account=state.user;completion?.refreshed(account)}
     }
@@ -1033,7 +831,7 @@ function historyMonth(record){const period=String(record?.period||'');if(record?
 function historyCardHtml(record,art=RECORD_ART[record.type][0],tone=0){
   const type=TYPES[record.type],day=overviewDateParts(record.period),date=day?`${day.calendarDate} ${day.weekday}`:formatDate(record.period),normalized=overviewRecordTitle(record,date,type.label),isPeriodTitle=normalized.title===date;
   const periodHtml=day?`<span class="history-period-date">${esc(day.calendarDate)}</span><span class="history-period-weekday">${esc(day.weekday)}</span>`:esc(date);
-  return `<button type="button" class="history-record type-${esc(record.type)}" data-tone="${tone}" data-open-record="${esc(record.id)}"><span class="history-record-top"><span class="history-category">${esc(type.label)}</span><span class="history-status ${esc(record.status)}"><i aria-hidden="true"></i>${esc(STATUS[record.status])}</span></span><span class="history-record-body"><span class="history-record-copy">${normalized.showDate?`<span class="history-record-period">${periodHtml}</span>`:''}<strong class="history-record-title${isPeriodTitle?' is-period-title':''}">${isPeriodTitle?periodHtml:esc(normalized.title)}</strong><span class="history-record-excerpt">${esc(recordSummary(record))}</span></span><span class="history-record-art" aria-hidden="true"><img src="${esc(art.src)}" alt="" width="1254" height="1254" loading="lazy" draggable="false"></span></span><span class="history-record-foot"><span class="history-record-intent">${esc(type.position)}</span><span class="history-record-open">翻开复盘 <span class="mobile-action-arrow history-record-arrow" aria-hidden="true">↗</span></span></span></button>`;
+  return `<button type="button" class="history-record type-${esc(record.type)}" data-tone="${tone}" data-open-record="${esc(record.id)}"><span class="history-record-top"><span class="history-category">${esc(type.label)}</span><span class="history-status ${esc(record.status)}"><i aria-hidden="true"></i>${esc(STATUS[record.status])}</span></span><span class="history-record-body"><span class="history-record-copy">${normalized.showDate?`<span class="history-record-period">${periodHtml}</span>`:''}<strong class="history-record-title${isPeriodTitle?' is-period-title':''}">${isPeriodTitle?periodHtml:esc(normalized.title)}</strong><span class="history-record-excerpt">${esc(recordSummary(record))}</span></span><span class="history-record-art" aria-hidden="true"><img src="${esc(art.src)}" alt="" width="1254" height="1254" loading="lazy" draggable="false"></span></span><span class="history-record-foot"><span class="history-record-intent">${esc(type.position)}</span><span class="history-record-open">翻开复盘 <span class="action-arrow history-record-arrow" aria-hidden="true">↗</span></span></span></button>`;
 }
 function historyArchiveArt(count){
   const total=Math.max(0,Math.trunc(Number(count)||0)),value=total.toLocaleString('zh-CN'),digits=String(total).length;
@@ -1049,9 +847,9 @@ function renderHistory(filter=state.historyFilter,focusSearch=false){
   const recordSortKey=r=>{const p=String(r?.period||'');if(r?.type==='weekly')return isoWeekAnchor(p)||p;if(r?.type==='monthly'&&/^\d{4}-\d{2}$/.test(p))return `${p}-31`;if(r?.type==='yearly'&&/^\d{4}$/.test(p))return `${p}-12-31`;return p};
   const recordSearchText=r=>{const d=r?.data||{},ans=Object.values(d.answers||{}).flat().filter(v=>typeof v==='string'),metrics=Array.isArray(d.metrics)?d.metrics.flatMap(m=>[m?.name,m?.target,m?.action,m?.status]):[],v=r?.verification||{};return [r?.title,r?.period,...ans,...metrics,d.action,d.ifCondition,d.ifThen,d.journal,d.risk,v.result,v.adjustment,v.outcome,v.process].filter(x=>typeof x==='string'&&x).join(' ').toLowerCase()};
   const filterRows=cur=>{const q=cur.q.trim().toLowerCase();return state.records.filter(r=>(cur.type==='all'||r.type===cur.type)&&(cur.year==='all'||historyYear(r)===cur.year)&&(cur.month==='all'||historyMonth(r)===`${cur.year}-${cur.month}`)&&(!q||recordSearchText(r).includes(q))).sort((a,b)=>recordSortKey(b).localeCompare(recordSortKey(a))||String(b.updated_at||'').localeCompare(String(a.updated_at||'')))};
-  const gridHtml=(rows,hasFilter)=>{let tone=0;return rows.length?rows.map(record=>historyCardHtml(record,artwork.get(record.id),record.type==='daily'?tone++%5:0)).join(''):`<div class="history-empty"><img src="/assets/history/empty-journal.webp?v=1.0.0-morandi2" alt="" width="960" height="960" aria-hidden="true"><div><h3>${hasFilter?'这一页，暂时没有找到。':'还没有写下的记录。'}</h3><p>${hasFilter?'试试其他关键词、类型或日期。':'从今天发生的一件事开始，给未来的自己留一页。'}</p>${hasFilter?'<button type="button" class="history-write" id="history-empty-reset">清除筛选 <span class="mobile-action-arrow" aria-hidden="true">↗</span></button>':'<button type="button" class="history-write" data-nav="daily">开始每日复盘 <span class="mobile-action-arrow" aria-hidden="true">↗</span></button>'}</div></div>`};
+  const gridHtml=(rows,hasFilter)=>{let tone=0;return rows.length?rows.map(record=>historyCardHtml(record,artwork.get(record.id),record.type==='daily'?tone++%5:0)).join(''):`<div class="history-empty"><img src="/assets/history/empty-journal.webp?v=1.0.0-morandi2" alt="" width="960" height="960" aria-hidden="true"><div><h3>${hasFilter?'这一页，暂时没有找到。':'还没有写下的记录。'}</h3><p>${hasFilter?'试试其他关键词、类型或日期。':'从今天发生的一件事开始，给未来的自己留一页。'}</p>${hasFilter?'<button type="button" class="history-write" id="history-empty-reset">清除筛选 <span class="action-arrow" aria-hidden="true">↗</span></button>':'<button type="button" class="history-write" data-nav="daily">开始每日复盘 <span class="action-arrow" aria-hidden="true">↗</span></button>'}</div></div>`};
   const rows=filterRows(active),hasFilter=Boolean(active.q)||active.type!=='all'||active.year!=='all'||active.month!=='all';
-  shell(`<section class="history-page" aria-labelledby="history-title"><header class="history-hero"><div class="history-hero-copy"><h1 id="history-title">历史复盘</h1><p class="history-hero-note">把写下的事实，留成往前的线索。</p><div class="history-hero-actions"><button class="history-write" data-nav="daily">写今天的复盘 <span class="mobile-action-arrow" aria-hidden="true">↗</span></button></div></div>${historyArchiveArt(state.records.length)}</header>
+  shell(`<section class="history-page" aria-labelledby="history-title"><header class="history-hero"><div class="history-hero-copy"><h1 id="history-title">历史复盘</h1><p class="history-hero-note">把写下的事实，留成往前的线索。</p><div class="history-hero-actions"><button class="history-write" data-nav="daily">写今天的复盘 <span class="action-arrow" aria-hidden="true">↗</span></button></div></div>${historyArchiveArt(state.records.length)}</header>
   <div class="filters history-filters"><label class="history-search-field"><span class="history-filter-caption">关键词</span><span class="history-search-input-wrap"><input class="history-search" id="history-search" value="${esc(active.q)}" placeholder="搜索标题、正文或行动" aria-label="搜索历史复盘"><button type="button" class="history-search-clear" id="history-search-clear" aria-label="清空搜索词" ${active.q?'':'hidden'}>×</button></span></label><label class="history-filter-select history-type-filter"><span class="history-filter-caption">复盘类型</span><select id="history-type"><option value="all">全部类型</option>${Object.entries(TYPES).map(([key,value])=>`<option value="${key}" ${active.type===key?'selected':''}>${value.label}</option>`).join('')}</select><span class="select-chevron" aria-hidden="true"></span></label><label class="history-filter-select history-year-filter"><span class="history-filter-caption">年份</span><select id="history-year"><option value="all">全部年份</option>${years.map(year=>`<option value="${year}" ${active.year===year?'selected':''}>${year} 年</option>`).join('')}</select><span class="select-chevron" aria-hidden="true"></span></label><label class="history-filter-select history-month-filter"><span class="history-filter-caption">月份</span><select id="history-month" ${active.year==='all'?'disabled':''}><option value="all">${active.year==='all'?'先选年份':'全年'}</option>${Array.from({length:12},(_,index)=>String(index+1).padStart(2,'0')).map(month=>`<option value="${month}" ${active.month===month?'selected':''}>${Number(month)} 月</option>`).join('')}</select><span class="select-chevron" aria-hidden="true"></span></label></div>
   <header class="history-results-head archive-section-head archive-section-history"><div class="archive-section-main"><div class="archive-section-copy"><div class="archive-section-title-row"><div class="archive-section-label"><h2 id="history-records-title">${hasFilter?'筛选结果':'全部记录'}</h2><div class="archive-section-count" aria-label="${rows.length} 篇复盘"><strong>${rows.length}</strong><span>篇复盘</span></div></div></div><p id="history-results-desc">${hasFilter?'当前筛选条件下的复盘记录。':'按时间归档，随时翻开原记录。'}</p></div></div><span id="history-reset-host" style="display:contents">${hasFilter?'<button type="button" class="history-reset" id="history-reset">清除筛选 <span aria-hidden="true">↺</span></button>':''}</span></header><div class="history-record-grid" id="history-record-grid">${gridHtml(rows,hasFilter)}</div></section>`);
   const updateInPlace=()=>{
@@ -1070,7 +868,7 @@ function renderHistory(filter=state.historyFilter,focusSearch=false){
     $('#history-empty-reset')?.addEventListener('click',resetAll);
     $$('[data-nav]',grid).forEach(button=>button.addEventListener('click',()=>attemptNavigate(()=>navigate(button.dataset.nav))));
     bindRecordOpen();
-    syncPhoneArchives({records:state.records});
+    state.view?.archive?.({records:state.records});
   };
   const resetAll=()=>renderHistory({});
   $('#history-reset')?.addEventListener('click',resetAll);
@@ -1092,7 +890,7 @@ function renderHistory(filter=state.historyFilter,focusSearch=false){
   $('#history-month').addEventListener('change',updateInPlace);
   if(focusSearch){search.focus();search.setSelectionRange(search.value.length,search.value.length)}
   bindRecordOpen();
-  syncPhoneArchives({records:state.records});
+  state.view?.archive?.({records:state.records});
 }
 function bindRecordOpen(){$$('[data-open-record]').forEach(button=>button.addEventListener('click',()=>{const record=state.records.find(item=>item.id===button.dataset.openRecord);if(record)enterReview(record.type,record.period,false,record)}))}
 function deleteDraftRecord(record){
@@ -1129,16 +927,16 @@ function actionCard(r,art=RECORD_ART[r.type][0],tone=0){
     <section class="action-reading-plan"><h4>${esc(t.originalActionTitle)}</h4><p>${esc(r.data.action||t.missingActionText)}</p></section>
     ${pending?'':`<div class="action-reading-outcome"><section><h4>${esc(t.resultTitle)}</h4><p>${esc(v.result||t.missingResultText)}</p></section><section><h4>${esc(t.adjustmentTitle)}</h4><p>${esc(v.adjustment||t.missingResultText)}</p></section></div>`}
   </div>
-  <div class="action-archive-footer"><button type="button" class="action-record-open" data-open-record="${esc(r.id)}">${esc(t.viewRecordButton)} <span class="mobile-action-arrow" aria-hidden="true">↗</span></button>${pending?`<button type="button" class="action-verify-button" data-open-action="${esc(r.id)}" ${tooEarly?'disabled':''}>${tooEarly?`最早 ${esc(dailyCalendarDateLabel(earliest))} 验证`:esc(r.type==='decision'?t.decisionActionButton:t.submitActionButton)}${tooEarly?'':'<span aria-hidden="true">→</span>'}</button>`:''}</div></article>`;
+  <div class="action-archive-footer"><button type="button" class="action-record-open" data-open-record="${esc(r.id)}">${esc(t.viewRecordButton)} <span class="action-arrow" aria-hidden="true">↗</span></button>${pending?`<button type="button" class="action-verify-button" data-open-action="${esc(r.id)}" ${tooEarly?'disabled':''}>${tooEarly?`最早 ${esc(dailyCalendarDateLabel(earliest))} 验证`:esc(r.type==='decision'?t.decisionActionButton:t.submitActionButton)}${tooEarly?'':'<span aria-hidden="true">→</span>'}</button>`:''}</div></article>`;
 }
 function renderActions(){
   const artwork=recordArtAssignments(state.records),pending=state.records.filter(r=>r.status==='completed').sort((a,b)=>String(a.data.verifyDate).localeCompare(String(b.data.verifyDate))),verified=state.records.filter(r=>r.status==='verified').sort((a,b)=>String(verificationActualAt(b)).localeCompare(String(verificationActualAt(a)))),t=currentActionTemplate();
   const mapCards=list=>{let tone=0;return list.map(r=>actionCard(r,artwork.get(r.id),r.type==='daily'?tone++%5:0)).join('')};
-  shell(`<section class="actions-page" aria-labelledby="actions-title"><header class="history-hero actions-hero"><div class="history-hero-copy"><h1 id="actions-title">${esc(t.pageTitle)}</h1><p class="history-hero-note">${esc(t.pageIntro)}</p><button type="button" class="history-write" data-nav="history">${esc(t.historyButton)} <span class="mobile-action-arrow" aria-hidden="true">↗</span></button></div><div class="history-hero-art actions-hero-art" aria-hidden="true"><span class="history-hero-orbit"></span><img src="/assets/actions/hero-action.webp?v=1.0.0-morandi2" alt="" width="960" height="960"></div></header>
+  shell(`<section class="actions-page" aria-labelledby="actions-title"><header class="history-hero actions-hero"><div class="history-hero-copy"><h1 id="actions-title">${esc(t.pageTitle)}</h1><p class="history-hero-note">${esc(t.pageIntro)}</p><button type="button" class="history-write" data-nav="history">${esc(t.historyButton)} <span class="action-arrow" aria-hidden="true">↗</span></button></div><div class="history-hero-art actions-hero-art" aria-hidden="true"><span class="history-hero-orbit"></span><img src="/assets/actions/hero-action.webp?v=1.0.0-morandi2" alt="" width="960" height="960"></div></header>
   <section class="actions-section actions-section-pending" aria-labelledby="actions-pending-title"><header class="actions-section-head archive-section-head archive-section-pending"><div class="archive-section-main"><div class="archive-section-copy"><div class="archive-section-title-row"><div class="archive-section-label"><h2 id="actions-pending-title">${esc(t.pendingTitle)}</h2><div class="archive-section-count" aria-label="${esc(t.pendingTitle)} ${pending.length} 项"><strong>${pending.length}</strong><span>项行动</span></div></div></div><p>${esc(t.pendingIntro)}</p></div></div></header><div class="actions-pending-surface"><div class="action-archive-grid">${pending.length?mapCards(pending):`<div class="actions-empty"><img src="/assets/actions/empty-calendar.webp?v=1.0.0-morandi2" alt="" width="960" height="960" loading="lazy" aria-hidden="true"><div><h3>${esc(t.pendingEmptyTitle)}</h3><p>${esc(t.pendingEmptyText)}</p></div></div>`}</div></div></section>
   <section class="actions-section" aria-labelledby="actions-verified-title"><header class="actions-section-head archive-section-head archive-section-verified"><div class="archive-section-main"><div class="archive-section-copy"><div class="archive-section-title-row"><div class="archive-section-label"><h2 id="actions-verified-title">${esc(t.verifiedTitle)}</h2><div class="archive-section-count" aria-label="${esc(t.verifiedTitle)} ${verified.length} 项"><strong>${verified.length}</strong><span>项行动</span></div></div></div><p>${esc(t.verifiedIntro)}</p></div></div></header><div class="action-archive-grid">${verified.length?mapCards(verified):`<div class="actions-empty"><img src="/assets/actions/empty-verified.webp?v=1.0.0-morandi2" alt="" width="960" height="960" loading="lazy" aria-hidden="true"><div><h3>${esc(t.verifiedEmptyTitle)}</h3><p>${esc(t.verifiedEmptyText)}</p></div></div>`}</div></section></section>`);
   bindRecordOpen();
-  syncPhoneArchives({records:state.records});
+  state.view?.archive?.({records:state.records});
 }
 function bindActionButtons(root=document){$$('[data-open-action]',root).forEach(b=>b.addEventListener('click',()=>openVerification(b.dataset.openAction)))}
 function decisionAdvice(outcome,process){if(outcome==='好'&&process==='好')return'保留有效方法，并提炼它适用的条件。';if(outcome==='好'&&process==='差')return'结果可能包含运气，警惕复制有问题的过程。';if(outcome==='差'&&process==='好')return'检查策略、结果滞后和环境，不必否定所有判断。';if(outcome==='差'&&process==='差')return'优先修正信息收集、风险判断与执行方法。';return''}
@@ -1338,7 +1136,7 @@ function accountSecurityHtml(){
 }
 async function renderUsers(q=''){
   const admin=['admin','superadmin'].includes(state.user.role);
-  shell(`<section class="workspace-page workspace-users" aria-labelledby="workspace-users-title">${spacePageHead('users',{title:'账户管理',description:'照顾好自己的账户，也为私人的记录留一道门。'})}${accountSecurityHtml()}${admin?`<section class="workspace-members" aria-labelledby="workspace-members-title"><div class="workspace-panel-head workspace-members-head"><div><h2 id="workspace-members-title">成员管理</h2><p class="workspace-description">管理员只管理账户状态，不会看到任何人的复盘正文。</p></div><button class="btn btn-primary" id="add-user" type="button">创建成员 <span class="mobile-action-arrow" aria-hidden="true">↗</span></button></div><div id="users-content" class="card workspace-panel users-card"><div class="skeleton" style="height:140px"></div></div></section>`:''}</section>`);
+  shell(`<section class="workspace-page workspace-users" aria-labelledby="workspace-users-title">${spacePageHead('users',{title:'账户管理',description:'照顾好自己的账户，也为私人的记录留一道门。'})}${accountSecurityHtml()}${admin?`<section class="workspace-members" aria-labelledby="workspace-members-title"><div class="workspace-panel-head workspace-members-head"><div><h2 id="workspace-members-title">成员管理</h2><p class="workspace-description">管理员只管理账户状态，不会看到任何人的复盘正文。</p></div><button class="btn btn-primary" id="add-user" type="button">创建成员 <span class="action-arrow" aria-hidden="true">↗</span></button></div><div id="users-content" class="card workspace-panel users-card"><div class="skeleton" style="height:140px"></div></div></section>`:''}</section>`);
   bindAccountSecurity();
   if(admin){$('#add-user').addEventListener('click',()=>openUserModal());await loadManagedUsers(q)}
 }
@@ -1436,11 +1234,6 @@ function settingsGuideHtml(){return `<div class="guide-flow">${['定标','事实
 
 function renderGuide(){shell(`<section class="workspace-page workspace-guide" aria-labelledby="workspace-guide-title">${spacePageHead('guide',{title:'使用指南',description:'用事实改善下一次行动。',action:'<button type="button" class="workspace-return" data-nav="settings">← 返回设置</button>'})}<div class="prose guide-content workspace-panel">${settingsGuideHtml()}</div></section>`)}
 
-function openPhoneWorkspace({detail:route}){
-  if(!globalThis.matchMedia?.('(max-width: 760px)')?.matches||!['settings','backup','users'].includes(route))return;
-  closeHeaderMenus();
-  attemptNavigate(()=>navigate(route));
-}
 function openSettings(){attemptNavigate(()=>navigate('settings'))}
 function activityEntryHtml(entry){
   const labels={login:'登录慎独',logout:'退出登录',draft_saved:'保存草稿',draft_deleted:'删除草稿',review_completed:'提交并锁定复盘',action_verified:'提交行动验证',stage_updated:'修改阶段与复盘内容',preferences_updated:'修改动态偏好',backup_success:'外部备份成功',backup_failed:'外部备份失败',backup_target_created:'新增备份目标',backup_target_updated:'修改备份目标',backup_target_deleted:'删除备份目标',data_exported:'导出个人备份',data_imported:'恢复个人资料',site_exported:'导出整站备份',site_imported:'恢复整站资料',password_updated:'修改登录密码',backup_password_updated:'修改备份密码'};
@@ -1522,7 +1315,7 @@ function renderFinanceAnnual(){
 function renderSettings(){
   const items=[['stage','阶段设置','目标与复盘问题'],['activity','使用日志','哪天 · 谁 · 做了什么'],['guide','使用指南','记录与验证方法']];
   const rawGlass=Number(state.theme?.glassOpacity),glassOpacity=Number.isFinite(rawGlass)?Math.min(90,Math.max(10,Math.round(rawGlass))):42;
-  shell(`<section class="workspace-page workspace-settings" aria-labelledby="workspace-settings-title">${spacePageHead('settings',{title:'设置',description:'留出适合自己的节奏，让每一次记录更从容。'})}<div class="settings-menu workspace-settings-menu">${items.map(([key,label,note])=>`<button class="settings-menu-item" type="button" data-settings-target="${key}"><span class="workspace-setting-copy"><strong>${label}</strong><small>${note}</small><span class="workspace-setting-enter" aria-hidden="true">打开 <span class="mobile-action-arrow" aria-hidden="true">↗</span></span></span>${workspaceArt(key,'workspace-setting-art')}</button>`).join('')}</div><form id="motion-form" class="workspace-panel workspace-motion-form"><fieldset><div class="workspace-preference-row"><div class="workspace-motion-copy"><label id="wheel-label" for="settings-review-wheel">滚轮切换题目</label><p id="wheel-description">向下下一题，向上上一题。停一下再切换，长内容优先滚动。</p></div><input id="settings-review-wheel" name="reviewWheelNavigation" type="checkbox" aria-labelledby="wheel-label" aria-describedby="wheel-description" ${state.theme?.reviewWheelNavigation!==false?'checked':''}></div><div class="workspace-preference-row"><div class="workspace-motion-copy"><label id="motion-label" for="settings-reduce-motion">减少动态效果</label><p id="motion-description">减弱移动与翻转，让阅读更安静。</p></div><input id="settings-reduce-motion" name="reduceMotion" type="checkbox" aria-labelledby="motion-label" aria-describedby="motion-description" ${state.theme?.reduceMotion?'checked':''}></div><div class="workspace-preference-row workspace-glass-row"><div class="workspace-motion-copy"><label id="glass-label" for="settings-glass-opacity">毛玻璃透明度</label><p id="glass-description">统一调节全站卡片、顶栏与弹窗的毛玻璃透明度，拖动滑块即可实时预览效果。</p></div><div class="workspace-range-control"><input id="settings-glass-opacity" name="glassOpacity" type="range" min="10" max="90" step="1" value="${glassOpacity}" aria-labelledby="glass-label" aria-describedby="glass-description"><output class="workspace-range-value" data-glass-opacity-value for="settings-glass-opacity">${glassOpacity}%</output><button type="button" class="link-button workspace-range-reset" data-glass-opacity-reset ${glassOpacity===42?'hidden':''}>恢复默认</button></div></div><div class="workspace-preferences-actions"><button class="btn btn-primary" type="submit">保存偏好</button></div></fieldset></form></section>`);
+  shell(`<section class="workspace-page workspace-settings" aria-labelledby="workspace-settings-title">${spacePageHead('settings',{title:'设置',description:'留出适合自己的节奏，让每一次记录更从容。'})}<div class="settings-menu workspace-settings-menu">${items.map(([key,label,note])=>`<button class="settings-menu-item" type="button" data-settings-target="${key}"><span class="workspace-setting-copy"><strong>${label}</strong><small>${note}</small><span class="workspace-setting-enter" aria-hidden="true">打开 <span class="action-arrow" aria-hidden="true">↗</span></span></span>${workspaceArt(key,'workspace-setting-art')}</button>`).join('')}</div><form id="motion-form" class="workspace-panel workspace-motion-form"><fieldset><div class="workspace-preference-row"><div class="workspace-motion-copy"><label id="wheel-label" for="settings-review-wheel">滚轮切换题目</label><p id="wheel-description">向下下一题，向上上一题。停一下再切换，长内容优先滚动。</p></div><input id="settings-review-wheel" name="reviewWheelNavigation" type="checkbox" aria-labelledby="wheel-label" aria-describedby="wheel-description" ${state.theme?.reviewWheelNavigation!==false?'checked':''}></div><div class="workspace-preference-row"><div class="workspace-motion-copy"><label id="motion-label" for="settings-reduce-motion">减少动态效果</label><p id="motion-description">减弱移动与翻转，让阅读更安静。</p></div><input id="settings-reduce-motion" name="reduceMotion" type="checkbox" aria-labelledby="motion-label" aria-describedby="motion-description" ${state.theme?.reduceMotion?'checked':''}></div><div class="workspace-preference-row workspace-glass-row"><div class="workspace-motion-copy"><label id="glass-label" for="settings-glass-opacity">毛玻璃透明度</label><p id="glass-description">统一调节全站卡片、顶栏与弹窗的毛玻璃透明度，拖动滑块即可实时预览效果。</p></div><div class="workspace-range-control"><input id="settings-glass-opacity" name="glassOpacity" type="range" min="10" max="90" step="1" value="${glassOpacity}" aria-labelledby="glass-label" aria-describedby="glass-description"><output class="workspace-range-value" data-glass-opacity-value for="settings-glass-opacity">${glassOpacity}%</output><button type="button" class="link-button workspace-range-reset" data-glass-opacity-reset ${glassOpacity===42?'hidden':''}>恢复默认</button></div></div><div class="workspace-preferences-actions"><button class="btn btn-primary" type="submit">保存偏好</button></div></fieldset></form></section>`);
   $$('[data-settings-target]').forEach(button=>button.addEventListener('click',()=>openSettingsTarget(button.dataset.settingsTarget)));
   bindMotionPreferences();
 }
@@ -1663,11 +1456,11 @@ function openModal(content,size='',persistent=false){
   root.dataset.persistent=persistent?'1':'0';
   const template=document.createElement('template');template.innerHTML=content;
   const title=$('.modal-head h2',template.content)?.textContent||'慎独',description=$('.modal-head p',template.content)?.textContent||'';
-  const customSurface=/\b(?:workspace-dialog|verification-dialog|finance-image-dialog|opening-reminder|phone-chapter-sheet|phone-day-sheet)\b/.test(size)||$('form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect-form,#site-restore-form,#target-form,#delete-user-form,#user-form)',template.content);
+  const customSurface=/\b(?:workspace-dialog|verification-dialog|finance-image-dialog|opening-reminder|custom-dialog)\b/.test(size)||$('form:is(#backup-pass-form,#restore-password-form,#site-export-form,#site-inspect-form,#site-restore-form,#target-form,#delete-user-form,#user-form)',template.content);
   if(!customSurface){const head=$('.modal-head',template.content);if(head&&!$('.legacy-dialog-art',head)){const art=$('#apply-restore,#delete-target-confirm',template.content)?'daily-23-protect-time':$('#confirm-complete',template.content)?'daily-30-tomorrow-bag':'daily-14-journal-page';head.insertAdjacentHTML('beforeend',`<div class="legacy-dialog-art" aria-hidden="true"><img src="/assets/records/${art}.webp" alt="" width="640" height="640" draggable="false"></div>`)}content=template.innerHTML}
   showDialog(root,{html:content,className:customSurface?size:`legacy-dialog ${size}`,title,description,canClose:()=>root.dataset.persistent!=='1'&&!$('.modal[data-review-lock-busy]',root),onClose:()=>closeModal(),returnFocus:modalReturnFocus});
   syncOverlayBackground();
-  $$('.modal-close',root).forEach(button=>button.setAttribute('aria-label','关闭弹窗'));
+  $$('.modal-close:not([aria-label])',root).forEach(button=>button.setAttribute('aria-label','关闭弹窗'));
   if(!persistent)$$('[data-close]',root).forEach(button=>button.addEventListener('click',()=>closeModal()));
   setTimeout(()=>($('.modal input:not([type="hidden"]):not([readonly]):not(:disabled),.modal textarea:not([readonly]):not(:disabled),.modal select:not(:disabled)',root)||$('.modal button:not(.modal-close):not(:disabled)',root)||$('.modal button:not(:disabled)',root))?.focus(),0);
 }
@@ -1695,7 +1488,6 @@ function bindHeaderMenus(){
   const descriptors=panel=>$$('button',panel).map(button=>({html:button.innerHTML,className:button.className,current:button.hasAttribute('aria-current'),onSelect:action(button)}));
   const account=$('.header-account-menu'),trigger=$('[data-menu-trigger]',account),panel=$('#account-menu');
   if(account&&trigger&&panel){const options={trigger:{html:trigger.innerHTML,className:trigger.className,props:{type:'button','aria-label':trigger.getAttribute('aria-label')}},items:descriptors(panel),label:'我的空间'};disposeUi(account);account.replaceChildren();account.removeAttribute('data-ui-native');headerMenuControls.push(showMenu(account,options))}
-  const mobile=$('#menu-toggle'),nav=$('#mobile-nav');if(mobile&&nav){const host=document.createElement('span');host.className='sd-mobile-menu-host';const options={trigger:{html:mobile.innerHTML,className:mobile.className,props:{type:'button',id:'menu-toggle','aria-label':'打开顶部菜单'}},items:descriptors(nav).map(item=>({...item,className:''})),className:'sd-menu-mobile',label:'页面导航',clickActivation:true};mobile.replaceWith(host);nav.remove();headerMenuControls.push(showMenu(host,options))}
 }
 
 
@@ -1750,11 +1542,15 @@ window.addEventListener('beforeunload',e=>{
   }
 });
 function saveShortcut(event){if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'&&state.user!==null&&!state.saving&&!state.reauthOpen&&!(typeof document!=='undefined'&&document.querySelector?.('#modal-root .modal'))&&TYPES[state.route]&&state.current?.status==='draft'&&state.current.period===defaultPeriod(state.current.type)){event.preventDefault();saveCurrent().catch(()=>{})}}
-document.addEventListener('keydown',saveShortcut);
-$('#app').addEventListener('phone-workspace-nav',openPhoneWorkspace);
-globalThis.matchMedia?.('(max-width: 760px)')?.addEventListener?.('change',()=>{
-  syncPhoneOverview();
-  syncPhoneArchives({records:state.records});
-});
-initializeToasts($('#toast-root'));
-init();
+function startApp(view = null) {
+  state.view = view;
+  view?.mount?.({
+    navigate:route=>{closeHeaderMenus();attemptNavigate(()=>navigate(route))},
+    getRoute:()=>state.route
+  });
+  document.addEventListener('keydown',saveShortcut);
+  initializeToasts($('#toast-root'));
+  init();
+}
+
+export {startApp};

@@ -12,7 +12,9 @@ plutil -lint Shendu/Info.plist
 plutil -lint Shendu.xcodeproj/project.pbxproj
 xcrun swiftc Shendu/SiteURL.swift Tests/main.swift -o "$tmp/site-tests"
 "$tmp/site-tests"
-node --test Tests/Fluid.test.mjs
+node build-client.mjs
+node --check build/Client/Client.js
+node --test Tests/*.test.mjs
 
 # Keep Xcode build products, simulator apps and the exported Payload disjoint.
 xcodebuild -quiet -project Shendu.xcodeproj -target Shendu -configuration Release \
@@ -39,5 +41,5 @@ with zipfile.ZipFile(sys.argv[2], "w", zipfile.ZIP_DEFLATED, compresslevel=9) as
         if item.is_file():
             z.write(item, "Payload/" + item.relative_to(app.parent).as_posix())
 PY
-python3 Tests/verify_ipa.py "$ipa"
+python3 Tests/verify_ipa.py "$ipa" build/Client
 (cd "$out" && shasum -a 256 Shendu-iPhone-unsigned.ipa > Shendu-iPhone-unsigned.ipa.sha256)

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {JSDOM} from 'jsdom';
-import {DAILY_STEPS, dailyPrompts} from '../public/daily-flow.js';
-import {EXTENDED_FLOW, extendedPrompts} from '../public/extended-flow.js';
-import {overviewDateParts} from '../public/overview-reel.js';
-import {syncPhoneChapters} from '../public/phone-chapters.js';
+import {JSDOM} from './dom.mjs';
+import {DAILY_STEPS, dailyPrompts} from '../../shendu/public/daily-flow.js';
+import {EXTENDED_FLOW, extendedPrompts} from '../../shendu/public/extended-flow.js';
+import {overviewDateParts} from '../../shendu/public/overview-reel.js';
+import {createReviewLayout, syncChapterActions} from '../Web/review.js';
 
-const source = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../../shendu/public/app.js', import.meta.url), 'utf8');
 const {window} = new JSDOM('<div id="app"></div><div id="modal-root"></div>', {
   url: 'http://localhost/', pretendToBeVisual: true
 });
@@ -19,7 +19,7 @@ for (const key of ['window', 'document', 'HTMLElement', 'HTMLInputElement', 'HTM
 Object.defineProperty(globalThis, 'navigator', {value: window.navigator, configurable: true});
 globalThis.requestAnimationFrame = window.requestAnimationFrame.bind(window);
 globalThis.cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
-const ui = await import('../public/ui/shadcn.js');
+const ui = await import('../../shendu/public/ui/shadcn.js');
 const $ = (selector, node = document) => node.querySelector(selector);
 const $$ = (selector, node = document) => [...node.querySelectorAll(selector)];
 
@@ -42,7 +42,7 @@ function fixture(t, type, {template = {}, historical = false, completed = false}
     .filter(ch => prompts.some(p => (p.step ?? p.stage) === ch.id));
   const moves = [];
   const context = {
-    $, $$, state, today, defaultPeriod: today, syncPhoneChapters, overviewDateParts,
+    $, $$, state, today, defaultPeriod: today, locked, overviewDateParts,
     cancelDailyTypewriter() {}, esc: value => String(value),
     prepareDialogContainer: ui.prepareDialogContainer, showDialog: ui.showDialog, dismissDialog: ui.dismissDialog,
     moveReviewPrompt(id) {
@@ -51,25 +51,27 @@ function fixture(t, type, {template = {}, historical = false, completed = false}
       moves.push(id);
     }
   };
-  const names = ['syncPhoneChapterActions', 'openModal', 'closeModal', 'syncOverlayBackground'];
-  const sync = new Function(...Object.keys(context),
-    `let modalReturnFocus=null;\n${names.map(owner).join('\n')}\nreturn syncPhoneChapterActions;`
+  const names = ['openModal', 'closeModal', 'syncOverlayBackground'];
+  const modal = new Function(...Object.keys(context),
+    `let modalReturnFocus=null;\n${names.map(owner).join('\n')}\nreturn {openModal, closeModal};`
   )(...Object.values(context));
   ui.renderMarkup($('#app'), `<div class="daily-flow">
-    <header class="daily-flow-head"><time>${period}</time></header>
+    <header class="daily-flow-head"><span id="daily-current-group" hidden></span><time>${period}</time></header>
+    <div id="daily-intro"></div><section id="daily-editor">
+    <p id="daily-step-status"></p><p id="daily-step-hint"></p>
     <div class="daily-editor-content"><textarea>保留内容</textarea></div>
     <footer class="daily-flow-footer"><button data-daily-back></button><p class="save-state">桌面状态</p>
       ${!completed ? '<button id="delete-draft" hidden>删除草稿</button>' : ''}
       ${locked ? '<button id="daily-finish" hidden>回到历史记录</button>' : '<button id="complete-record" hidden>完成并锁定</button>'}
-      <button data-daily-next>下一题 <span>→</span></button></footer></div>`);
+      <button data-daily-next>下一题 <span>→</span></button></footer></section></div>`);
   const flow = $('.daily-flow');
-  const show = index => sync(flow, chapters, index, prompts, locked);
+  const show = index => syncChapterActions(flow, chapters, index, prompts, {...context, ...modal});
   show(0);
   t.after(() => {
     flow.phoneChapters?.dispose();
     ui.renderMarkup($('#app'), '');
   });
-  return {show, flow, moves, chapters, prompts};
+  return {show, flow, moves, chapters, prompts, state, options: {...context, ...modal, template}};
 }
 
 for (const type of ['daily', ...Object.keys(EXTENDED_FLOW)]) {
@@ -106,7 +108,44 @@ for (const type of ['daily', ...Object.keys(EXTENDED_FLOW)]) {
   });
 }
 
-test('removed sections, live save states and switching back to the wide editor', t => {
+test('opening from a long archive scrolls to the chapter header without stealing focus on redraw', t => {
+  const {flow, prompts, options} = fixture(t, 'daily');
+  const layout = createReviewLayout(flow, {...options, label: '每日复盘', setDailyImmersive() {}});
+  const scrolls = [];
+  $('.daily-flow-head').scrollIntoView = options => scrolls.push(options);
+  layout.show(null, prompts, false);
+  assert.deepEqual(scrolls, [{block: 'start', behavior: 'instant'}]);
+  const field = $('textarea');
+  field.focus();
+  layout.show(prompts[0].id, prompts, false);
+  assert.equal(scrolls.length, 1);
+  assert.equal(document.activeElement, field);
+  layout.show('today', prompts, true);
+  assert.equal(scrolls.length, 2);
+  assert.equal(document.activeElement, $('.mobile-chapter-title'));
+});
+
+test('daily finance writes block chapter selection until the mounted form is available again', t => {
+  const {moves, state} = fixture(t, 'daily');
+  const picker = $('.phone-chapter-picker');
+  state.saving = true;
+  picker.click();
+  assert.equal($('.phone-chapter-sheet'), null);
+  assert.ok(!$('#app').inert);
+  state.saving = false;
+  picker.click();
+  const destination = $$('[data-mobile-chapter-prompt]').at(-1);
+  state.saving = true;
+  destination.click();
+  assert.equal(moves.length, 0);
+  assert.ok(destination.isConnected);
+  state.saving = false;
+  destination.click();
+  assert.deepEqual(moves, [destination.dataset.mobileChapterPrompt]);
+  assert.equal($('#app').inert, false);
+});
+
+test('removed sections, live save states and disposing chapter controls without replacing inputs', t => {
   const {flow, show} = fixture(t, 'daily', {template: {
     disabledFields: ['sleep', 'energy', 'risk', 'journal'], questions: []
   }});

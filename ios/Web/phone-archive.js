@@ -55,11 +55,10 @@ function syncFilters(page) {
 }
 
 // Only shorten the shipped defaults. Custom template text and the original
-// button nodes, listeners and disabled states survive every resize.
+// button nodes, listeners and disabled states remain unchanged.
 function compactLabel(target, original, compact) {
   const text = target?.firstChild;
   if (text?.nodeType !== 3 || text.data.trim() !== original) return;
-  target.dataset.phoneOriginalLabel = text.data;
   text.data = text.data.replace(original, compact);
 }
 
@@ -89,7 +88,6 @@ function actionDetails(card, record) {
   const button = disclosure(card, 'phone-action-result', outcome.id || 'phone-outcome-' + record.id);
   if (!outcome.id) {
     outcome.id = button.getAttribute('aria-controls');
-    outcome.setAttribute('data-phone-outcome', '');
   }
   const label = card.ownerDocument.createElement('b');
   const preview = card.ownerDocument.createElement('span');
@@ -97,39 +95,18 @@ function actionDetails(card, record) {
   label.textContent = title;
   preview.textContent = outcome.querySelector('p')?.textContent || '';
   button.append(label, preview);
-  button.addEventListener('click', () => {
-    label.textContent = button.getAttribute('aria-expanded') === 'true' ? '收起详情' : title;
-  });
+  const updateLabel = () => { label.textContent = button.getAttribute('aria-expanded') === 'true' ? '收起详情' : title; };
+  button.addEventListener('click', updateLabel);
+  card.expandResult = () => {
+    button.setAttribute('aria-expanded', 'true');
+    updateLabel();
+  };
   card.querySelector('.action-reading').before(button);
-}
-
-function restoreArchive(page) {
-  for (const button of page.querySelectorAll('.phone-history-filter,.phone-action-result')) {
-    const card = button.closest('.action-archive-card');
-    if (button === page.ownerDocument.activeElement) {
-      (card?.querySelector('[data-open-record]') || page.querySelector('.history-year-filter [role="combobox"], #history-search'))?.focus({preventScroll: true});
-    }
-    button.remove();
-  }
-  for (const outcome of page.querySelectorAll('[data-phone-outcome]')) {
-    outcome.removeAttribute('id');
-    outcome.removeAttribute('data-phone-outcome');
-  }
-  for (const copy of page.querySelectorAll('.phone-duplicate-title')) copy.classList.remove('phone-duplicate-title');
-  for (const node of page.querySelectorAll('[data-phone-original-label]')) {
-    node.firstChild.data = node.dataset.phoneOriginalLabel;
-    delete node.dataset.phoneOriginalLabel;
-  }
-  for (const extra of page.querySelectorAll('.phone-archive-icon,.phone-action-period')) extra.remove();
 }
 
 export function syncPhoneArchives({records, root = document}) {
   const page = root.querySelector('.history-page,.actions-page');
   if (!page) return;
-  if (!page.ownerDocument.defaultView.matchMedia?.('(max-width: 760px)').matches) {
-    restoreArchive(page);
-    return;
-  }
   syncFilters(page);
   const byId = new Map(records.map(record => [record.id, record]));
   for (const link of page.querySelectorAll('[data-open-record]')) {
@@ -141,4 +118,19 @@ export function syncPhoneArchives({records, root = document}) {
     icon(status, status?.matches('.verified,.completed') ? 'checked' : status?.matches('.overdue') ? 'overdue' : 'clock');
     if (card.matches('.action-archive-card')) actionDetails(card, record);
   }
+}
+
+export function restoreArchivePosition({route, recordId}) {
+  if (!recordId) return;
+  if (route === 'overview') {
+    document.querySelector('.overview-page')?.recaps?.focusRecord(recordId);
+    return;
+  }
+  if (route !== 'actions') return;
+  const page = document.querySelector('.actions-page');
+  const card = [...page.querySelectorAll('[data-open-record]')]
+    .find(button => button.dataset.openRecord === recordId)?.closest('.action-archive-card');
+  if (!card?.closest('.actions-section:not(.actions-section-pending)')) return;
+  page.dataset.mobileActionsView = 'verified';
+  card.expandResult?.();
 }

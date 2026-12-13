@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {JSDOM} from 'jsdom';
-import {overviewVerifiedRecords} from '../public/overview-reel.js';
-import {phoneRecapGroups, createPhoneRecaps} from '../public/phone-overview.js';
+import {JSDOM} from './dom.mjs';
+import {overviewVerifiedRecords} from '../../shendu/public/overview-reel.js';
+import {phoneRecapGroups, createPhoneRecaps} from '../Web/phone-overview.js';
 
 const types = {
   daily: {label: '每日复盘'}, decision: {label: '重大决策'}, weekly: {label: '每周复盘'},

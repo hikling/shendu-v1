@@ -1,5 +1,6 @@
 """Verify a real unsigned iPhone archive on the build host and the receiving computer."""
 import hashlib
+import json
 import plistlib
 import stat
 import struct
@@ -32,7 +33,7 @@ def verify_macho(data):
     require(ios and entry and offset == end, "Missing iOS platform, required minimum or entry point")
 
 
-def verify(ipa):
+def verify(ipa, client_dir=None):
     prefix = "Payload/Shendu.app/"
     with zipfile.ZipFile(ipa) as bundle:
         names = bundle.namelist()
@@ -58,10 +59,31 @@ def verify(ipa):
         source = Path(__file__).resolve().parents[1] / "Shendu" / "Fluid.js"
         require(bundle.read(prefix + "Fluid.js").replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"),
                 "Wrong performance script")
+        require((info["CFBundleShortVersionString"], str(info["CFBundleVersion"])) == ("1.1.0", "2"),
+                "Wrong iPhone client version")
+        resources = {item[len(prefix + "Client/"):] for item in names if item.startswith(prefix + "Client/")}
+        require(resources == {"Client.js", "Viewport.js", "Rules.json", "licenses.txt"},
+                "Missing client resources or unexpected files in the app")
+        source = Path(__file__).resolve().parents[1] / "Shendu" / "Viewport.js"
+        require(bundle.read(prefix + "Client/Viewport.js").replace(b"\r\n", b"\n") ==
+                source.read_bytes().replace(b"\r\n", b"\n"), "Wrong viewport script")
+        script = bundle.read(prefix + "Client/Client.js").decode("utf8")
+        for marker in ("mobile-ios-tabbar", "phone-chapter-picker", "phone-recaps", "--m-overlay-blur",
+                       "data:image/svg+xml;base64,", "shenduClient"):
+            require(marker in script, "Missing iPhone behavior " + marker)
+        for marker in ("phone-nav-handle", "上滑打开导航", "test_session=local", "tap-probe.js", "review-smoke.js"):
+            require(marker not in script, "Stale navigation or test code in packaged client")
+        rules = json.loads(bundle.read(prefix + "Client/Rules.json"))
+        require(rules and all(rule["action"] == {"type": "block"} for rule in rules),
+                "Invalid desktop asset exclusions")
+        if client_dir is not None:
+            for item in resources:
+                require(bundle.read(prefix + "Client/" + item) == (client_dir / item).read_bytes(),
+                        "Packaged resource changed during the build")
         verify_macho(bundle.read(prefix + "Shendu"))
         print("Verified unsigned arm64 device build:", info["CFBundleShortVersionString"], "iOS", info["MinimumOSVersion"])
     print(hashlib.sha256(ipa.read_bytes()).hexdigest(), ipa.name)
 
 
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]))
+    verify(Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) > 2 else None)

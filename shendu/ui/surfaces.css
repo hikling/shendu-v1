@@ -12,16 +12,6 @@
 .sd-menu .header-menu-item:focus-visible{outline:2px solid var(--ink-2);outline-offset:-2px}
 .sd-menu .header-menu-item:focus-visible,.shendu-header [data-slot="dropdown-menu-trigger"]:focus-visible{outline-color:var(--ink-2)}
 .sd-menu .header-menu-caption{display:block;padding:8px 12px;font-size:.69rem;font-weight:650;letter-spacing:.06em;color:var(--ink-2)}
-.sd-menu-mobile .header-menu-item{font-size:.85rem}
-/* Mobile rows own their layout; desktop header-link centering must not leak in. */
-@media(max-width:960px){
- .sd-menu.sd-menu-mobile[data-slot="dropdown-menu-content"]{width:min(280px,calc(100vw - 24px));min-width:0;max-width:calc(100vw - 24px);max-height:min(var(--radix-dropdown-menu-content-available-height,calc(100dvh - 80px)),calc(100dvh - 24px));overflow-y:auto;overscroll-behavior:contain;padding:10px;border-color:#d7dfd3;border-radius:18px;box-shadow:0 12px 32px #243d2d1a}
- .sd-menu.sd-menu-mobile .header-menu-caption{margin:0 6px 5px;padding:10px 12px 12px;border-bottom:1px solid #e2e7dd;color:#647368;font-family:inherit;font-size:13px;font-weight:600;line-height:1.4;letter-spacing:.04em}
- .sd-menu.sd-menu-mobile .header-menu-item{display:flex;align-items:center;justify-content:flex-start;min-height:46px;padding:11px 15px;gap:10px;border-radius:12px;text-align:left;white-space:normal;overflow-wrap:anywhere;font-family:inherit;font-size:15px;font-weight:500;line-height:1.6;color:#334155;touch-action:manipulation;text-decoration:none}
- .sd-menu.sd-menu-mobile .header-menu-item:is(:hover,[data-highlighted],:focus){background:rgba(255,255,255,.55);color:#15584e;text-decoration:none;transform:none}
- .sd-menu.sd-menu-mobile .header-menu-item[aria-current="page"]{background:linear-gradient(135deg,rgba(255,255,255,.86),rgba(240,253,250,.68));border:1px solid rgba(255,255,255,.94);box-shadow:inset 0 1px 0 #fff,0 4px 12px -4px rgba(15,23,42,.1);color:#15584e;font-weight:750;text-decoration:none}
- .sd-menu.sd-menu-mobile .header-menu-item:focus-visible{outline:2px solid #15584e;outline-offset:-2px}
-}
 .sd-calendar [data-slot="calendar"]{width:100%;padding:0;background:transparent;--cell-size:36px}
 .sd-calendar .rdp-months,.sd-calendar .rdp-month{width:100%;display:block;position:relative}
 .sd-calendar .rdp-month_caption{display:flex;align-items:center;justify-content:center;height:42px;margin:0 0 12px;padding:0 42px}
@@ -57,7 +47,3 @@
 .sd-surface [data-sonner-toast].sd-toast{font-family:inherit;background:var(--glass-modal-bg,var(--glass-sheen-strong));backdrop-filter:var(--glass-blur-heavy);-webkit-backdrop-filter:var(--glass-blur-heavy);color:#1b2c38;border:1px solid rgba(255,255,255,.78);border-radius:16px;font-size:.8rem;box-shadow:var(--glass-shadow-hover)}
 [data-sonner-toaster]{z-index:150!important}
 [data-sonner-toaster][data-y-position="top"]{top:72px!important}
-@media(max-width:620px){.sd-calendar .rdp-month_grid{border-spacing:2px 3px}.sd-calendar .rdp-day button{width:30px;height:30px}.sd-calendar .rdp-day{height:32px}}
-@media(max-width:620px){.sd-verification-calendar{--almanac-size:.58rem}.sd-verification-calendar .rdp-day{height:44px}}
-
-.sd-mobile-menu-host{display:contents}

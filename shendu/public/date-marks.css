@@ -333,15 +333,6 @@
 .date-marks-upcoming-more summary:hover{text-decoration:underline;text-underline-offset:4px}
 .date-marks-upcoming-more .date-marks-upcoming-list{margin-top:8px}
 
-@media(max-width:420px){
-  .date-marks-sidebar .date-marks-upcoming-row{row-gap:4px}
-  .date-marks-upcoming-row .date-upcoming-stamp{grid-area:1/1/3/2}
-  .date-marks-upcoming-copy{display:contents}
-  .date-marks-upcoming-title{grid-area:1/2}
-  .date-marks-upcoming-days{grid-area:1/3}
-  .date-marks-upcoming-meta{grid-area:2/2/3/4}
-}
-
 /* Personal dates */
 .date-register-head {
   display:flex;
@@ -980,9 +971,6 @@
 }
 .date-mark-avatar-option:has(:focus-visible){outline:2px solid var(--route-deep,var(--modal-accent));outline-offset:2px}
 .date-mark-avatar-option:has(:disabled){opacity:.65;cursor:default}
-@media(max-width:540px){
-  .date-mark-avatar-options{grid-template-columns:repeat(4,minmax(0,1fr))}
-}
 .date-mark-kind-field [data-ui-choice],
 .date-mark-calendar-field [data-ui-choice]{
   width:100%;
@@ -1348,18 +1336,4 @@
     padding:26px 0 18px;
   }
   .date-marks-hero-art{display:none}
-}
-@media(max-width:600px){
-  .sd-dialog.modal.date-marks-dialog .modal-head{padding:16px 54px 14px 16px!important}
-  .sd-dialog.modal.date-marks-dialog [data-legacy-dialog-body]>form{padding:12px 14px 14px}
-  .sd-dialog.modal.date-marks-dialog form .modal-actions{margin:12px -14px -14px!important;padding:11px 14px 13px!important}
-  .date-mark-cover{min-height:84px;padding:11px 14px 9px 94px}
-  .date-mark-subbar{grid-template-columns:64px minmax(0,1fr);gap:0 14px;padding:7px 14px 12px}
-  .date-mark-stamp{width:64px;height:64px;margin-top:-48px}
-  .date-mark-panel.is-selectors,
-  .date-mark-panel.is-identity{grid-template-columns:minmax(0,1fr)}
-  .date-mark-lunar-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .date-marks-upcoming{padding:18px 16px 20px}
-  .date-marks-upcoming-row{gap:10px;padding:10px 11px}
-  .date-upcoming-stamp{width:38px;height:38px;border-radius:10px}
 }

@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
-import {JSDOM} from 'jsdom';
+import {JSDOM} from './dom.mjs';
 
 // jsdom parses media queries but does not switch them on for innerWidth.
-// Exercise the rules inside the phone breakpoint in their real cascade order.
+// Exercise the rules inside the app screen media in their cascade order.
 async function phoneDocument(t) {
   const {window} = new JSDOM('<div id="app"></div><div id="modal-root"></div>', {url: 'http://localhost/'});
   t.after(() => window.close());
   const doc = window.document;
   for (const file of ['mobile-ui.css', 'phone-palettes.css']) {
     const style = doc.createElement('style');
-    style.textContent = await readFile(new URL('../public/' + file, import.meta.url), 'utf8');
+    style.textContent = await readFile(new URL('../Web/' + file, import.meta.url), 'utf8');
     doc.head.append(style);
     style.textContent = [...style.sheet.cssRules]
-      .filter(rule => rule.conditionText === '(max-width: 760px)')
+      .filter(rule => rule.conditionText === 'screen')
       .flatMap(rule => [...rule.cssRules].map(child => child.cssText)).join('\n');
   }
   return doc;

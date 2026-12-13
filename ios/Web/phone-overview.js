@@ -1,4 +1,4 @@
-import {overviewDateParts, overviewRecordExcerpt} from './overview-reel.js?v=1.0.0-audit1';
+import {overviewDateParts, overviewRecordExcerpt} from '../../shendu/public/overview-reel.js';
 
 // Reuse the overview's verified selection, including its period de-duplication.
 // Daily, 90-day and decision dates are civil days. Week/month/year keys are not, so use
@@ -77,7 +77,7 @@ export function createPhoneRecaps({records, types, artwork, formatDate, summary,
     ).join('');
     openModal(`<div class="modal-head"><h2>${overviewDateParts(day).full}</h2>
       <button type="button" class="modal-close" data-close>×</button></div>
-      <div class="phone-recap-options">${rows}</div>`, 'phone-day-sheet');
+      <div class="phone-recap-options">${rows}</div>`, 'custom-dialog phone-day-sheet');
     sheet = document.querySelector('#modal-root .phone-day-sheet');
     sheet.addEventListener('click', e => {
       const choice = e.target.closest('[data-recap-choice]');
@@ -94,4 +94,68 @@ export function createPhoneRecaps({records, types, artwork, formatDate, summary,
     },
     dispose() { if (sheet?.isConnected) closeModal(); }
   };
+}
+
+// The archive is built once in its final form. The desktop reel and flip
+// animation never mount in this client, even on touch or orientation changes.
+export function renderOverview(options) {
+  const {records, types, state, day, esc, shell, reminder, openActions} = options;
+  const date = new Date(day + 'T00:00:00Z');
+  const weekday = new Intl.DateTimeFormat('zh-CN', {weekday: 'long', timeZone: 'UTC'}).format(date);
+  const record = state.records.find(item => item.type === 'daily' && item.period === day);
+  const cta = !record ? '开始复盘' : record.status === 'draft' ? '继续填写' : '查看复盘';
+  const entries={
+    daily:['每日复盘','daily/journal'],weekly:['每周','extended/weekly-pattern'],
+    monthly:['每月','extended/monthly-result'],quarterly:['90 天','extended/quarterly-direction'],
+    yearly:['年度','extended/yearly-coordinate'],decision:['决策','extended/decision-evidence']
+  };
+  const categories = Object.entries(entries).map(([key, [label, art]]) => {
+    const copy=key==='daily'
+      ?`<span class="phone-daily-copy"><time datetime="${day}">${date.getUTCMonth()+1} 月 ${date.getUTCDate()} 日 · ${weekday}</time><strong>${label}</strong><span class="phone-daily-action">${cta} <span>→</span></span></span>`
+      :`<span>${label}</span>`;
+    return `<div class="overview-type-card type-${key}">
+      <button class="overview-type-trigger" type="button" data-overview-type="${key}" data-nav="${key}" aria-label="进入${esc(types[key].label)}">
+        <span class="phone-entry mobile-only-chrome" aria-hidden="true">
+          <img src="/assets/${art}.webp" alt="" width="160" height="160" draggable="false">${copy}
+        </span>
+      </button></div>`;
+  }).join('');
+  const reelMarkup = records.length
+    ? `<div class="overview-reel" id="overview-reel">
+        <div class="overview-reel-head"><span class="overview-reel-kicker">已验证的回看</span>
+          <button type="button" class="phone-view-all mobile-only-chrome">查看全部 ›</button>
+        </div>
+      </div>`
+    : `<section class="overview-empty" aria-labelledby="overview-empty-title">
+        <h2 id="overview-empty-title">还没有已验证的复盘</h2>
+        <p>写下行动的实际结果后，这里会出现你的回看卡片。</p>
+        <button type="button" data-nav="actions">去行动验证 <span class="action-arrow" aria-hidden="true">↗</span></button>
+      </section>`;
+  shell(`<div class="overview-page">
+    <section class="overview-hero" aria-labelledby="overview-title"><h1 id="overview-title">言寡尤<span class="overview-comma" aria-hidden="true">，</span><span class="sr-only">，</span>行寡悔<br><em>慎独存诚</em></h1><p>把事实、调整与验证，留成一份不会被情绪改写的记录。</p></section>
+    <section class="overview-types" aria-labelledby="overview-types-title"><div class="overview-types-heading"><h2 id="overview-types-title">从哪里开始复盘？</h2></div><div class="overview-type-grid">${categories}</div></section>
+    ${reelMarkup}
+  </div>`);
+  const page = document.querySelector('.overview-page');
+  const host = document.querySelector('#site-header .header-actions');
+  if (host) {
+    const bell=document.createElement('button');
+    bell.type='button';
+    bell.className='mobile-reminder-btn mobile-only-chrome';
+    bell.classList.toggle('has-pending',state.stats.pending>0);
+    bell.setAttribute('aria-label','今日提醒');
+    bell.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21a2.5 2.5 0 0 0 4 0"/></svg>';
+    bell.addEventListener('click', () => {
+      const owner = state.bootOwner;
+      reminder(() => page.isConnected && owner === state.bootOwner, true);
+    });
+    host.prepend(bell);
+  }
+  if (!records.length) return;
+  page.recaps = createPhoneRecaps(options);
+  page.querySelector('#overview-reel').append(page.recaps.root);
+  page.querySelector('.phone-view-all').addEventListener('click', () => openActions(() => {
+    const actions = document.querySelector('.actions-page');
+    if (actions) actions.dataset.mobileActionsView = 'verified';
+  }));
 }

@@ -99,37 +99,5 @@
   .auth-paper-shell .auth-card h1{display:block;font-size:1.65rem;line-height:1.5}
   .auth-paper-shell .auth-card h1 strong{font-size:1em;letter-spacing:inherit}
 }
-@media(max-width:540px){
-  .auth-paper-shell{padding:16px 14px 26px}
-  .auth-paper-shell .auth-art{min-height:286px;padding:24px 23px 25px}
-  .auth-paper-shell .brand-lockup{gap:12px}
-  .auth-brand-note{font-size:.53rem;letter-spacing:.035em}
-  .auth-story{margin-top:27px}
-  .auth-story>.legacy-kicker{font-size:.53rem;letter-spacing:.025em}
-  .auth-paper-shell .auth-quote{font-size:clamp(1.15rem,5.5vw,1.55rem);line-height:1.55;letter-spacing:0}
-  .auth-quote>span+span{margin-top:5px}
-  .auth-story-note{max-width:128px;font-size:.6rem;line-height:1.8;margin-top:16px}
-  .auth-scene{width:145px;bottom:1px;right:10px}
-  .auth-paper-shell .auth-panel{padding:29px 23px 25px}
-  .auth-paper-shell .auth-card h1{font-size:1.45rem;letter-spacing:.025em}
-  .auth-form-head{margin-bottom:24px;padding-bottom:20px}
-  .auth-form-head>.legacy-kicker{margin-bottom:8px;font-size:.59rem}
-  .auth-form-head>p{font-size:.66rem}
-  .auth-paper-shell .field input:not([type="checkbox"]){font-size:.75rem}
-  .sd-dialog.modal.legacy-dialog{width:calc(100vw - 16px);max-width:calc(100vw - 16px);padding:0;border-radius:20px}
-  .legacy-dialog .modal-head{padding:18px 54px 16px 18px}
-  .legacy-dialog .modal-head h2{font-size:1.25rem;line-height:1.4}
-  .legacy-dialog .modal-head p{font-size:.76rem;line-height:1.6;margin-top:6px}
-  .legacy-dialog-art{display:none}
-  .legacy-dialog .modal-close{width:34px;height:34px;min-width:34px;min-height:34px;top:14px;right:14px}
-  .legacy-dialog .modal-head .legacy-kicker{font-size:.6rem;letter-spacing:.04em}
-  .legacy-dialog .modal-actions{gap:8px}
-  .legacy-dialog .modal-actions .btn{font-size:.78rem;padding:0 14px}
-  .connection-screen{padding:24px 16px}
-  .connection-card{padding:24px 21px 29px;border-radius:21px}
-  .connection-art{width:190px}
-  .connection-card h1{font-size:1.5rem}
-}
-@media(max-width:360px){.auth-paper-shell{padding-inline:12px}.auth-paper-shell .auth-art{padding-inline:20px}.auth-brand-note{font-size:.49rem}.auth-paper-shell .brand-row{gap:9px}.auth-scene{width:120px;right:6px;bottom:7px}.auth-paper-shell .auth-panel{padding-inline:20px}.auth-paper-shell .auth-card h1{font-size:1.3rem}.legacy-dialog .modal-head{grid-template-columns:minmax(0,1fr) 70px;gap:8px}.legacy-dialog-art{width:70px}.legacy-dialog .modal-head h2{font-size:1.25rem}}
 @media(prefers-reduced-motion:reduce){.auth-paper-shell *,.connection-screen *,.legacy-dialog *{animation:none!important;transition:none!important}}
 body.reduce-motion .auth-paper-shell *,body.reduce-motion .connection-screen *,body.reduce-motion .legacy-dialog *{animation:none!important;transition:none!important}

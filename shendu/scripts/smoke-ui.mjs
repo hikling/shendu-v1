@@ -22,7 +22,12 @@ assert.ok(scripts.length, 'HTML must load the app module');
 for (const path of styles) await resource(path, /text\/css/);
 let bridgeFound = false;
 for (const path of scripts) {
-  const script = await resource(path, /javascript/);
+  let script = await resource(path, /javascript/);
+  if (path.startsWith('/desktop.js')) {
+    const app = script.match(/from\s*['"](\.\/app\.js(?:\?[^'"]*)?)['"]/);
+    assert.ok(app, 'Desktop entry must load the shared client');
+    script = await resource(new URL(app[1], new URL(path, base)).href, /javascript/);
+  }
   for (const match of script.matchAll(/from\s*['"]([^'"]*\/ui\/[^'"]+\.js(?:\?[^'"]*)?)['"]/g)) {
     const bridge=await resource(new URL(match[1], new URL(path, base)).href, /javascript/);
     assert.match(bridge,/\bdateMarkLunar\b/,'The local component bundle must include lunar date conversion');

@@ -36,7 +36,7 @@ function chapterSheet(type, chapters, index, prompts, esc) {
     <nav class="mobile-chapter-tabs" aria-label="复盘章节">${rows.join('')}</nav>`;
 }
 
-function mountPhoneChapters(flow, {type, date, currentYear, historical, locked, dirty, savedAt, openModal, closeModal, moveReviewPrompt, esc}) {
+function mountPhoneChapters(flow, {type, date, currentYear, historical, locked, dirty, savedAt, openModal, closeModal, moveReviewPrompt, esc, isSaving}) {
   const document = flow.ownerDocument;
   const banner = document.createElement('section');
   banner.className = 'mobile-chapter-chrome mobile-chapter-banner';
@@ -89,7 +89,6 @@ function mountPhoneChapters(flow, {type, date, currentYear, historical, locked, 
   function show(chapters, index, prompts) {
     const {id, label} = chapters[index];
     const last = index === chapters.length - 1;
-    flow.dataset.phoneFirst = String(index === 0);
     const quote = flow.querySelector('#daily-intro-text .sr-only')?.textContent.trim();
     const guide = type === 'daily' ? dailyGuides[id] : last ? '定下具体行动与回看日期，让复盘形成闭环。' : '先写具体事实，再提炼自己的判断。';
     banner.querySelector('.mobile-chapter-title').textContent = label;
@@ -101,13 +100,14 @@ function mountPhoneChapters(flow, {type, date, currentYear, historical, locked, 
     picker.querySelector('span').textContent = `${index + 1} / ${chapters.length}`;
     picker.setAttribute('aria-label', `章节目录，当前第 ${index + 1} 章，共 ${chapters.length} 章`);
     picker.onclick = () => {
-      if (!flow.isConnected || flow.reviewTransition?.busy || flow.closest('[inert]')) return;
+      // A finance write locks navigation without disabling the review footer.
+      if (!flow.isConnected || isSaving() || flow.reviewTransition?.busy || flow.closest('[inert]')) return;
       picker.focus({preventScroll: true});
-      openModal(chapterSheet(type, chapters, index, prompts, esc), 'phone-chapter-sheet');
+      openModal(chapterSheet(type, chapters, index, prompts, esc), 'custom-dialog phone-chapter-sheet');
       sheet = document.querySelector('#modal-root .phone-chapter-sheet');
       sheet.addEventListener('click', event => {
         const button = event.target.closest('[data-mobile-chapter-prompt]');
-        if (!button || button.disabled || !flow.isConnected || !button.isConnected) return;
+        if (!button || button.disabled || !flow.isConnected || !button.isConnected || isSaving()) return;
         closeModal();
         moveReviewPrompt(button.dataset.mobileChapterPrompt);
       });
@@ -122,7 +122,6 @@ function mountPhoneChapters(flow, {type, date, currentYear, historical, locked, 
     picker.remove();
     for (const [field, placeholder] of emptyFields) field.placeholder = placeholder;
     desktopStatus.hidden = false;
-    delete flow.dataset.phoneFirst;
     delete flow.phoneChapters;
   }
 

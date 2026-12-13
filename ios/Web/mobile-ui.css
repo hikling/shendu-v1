@@ -1,26 +1,12 @@
-@import url('/assets/fonts/noto-serif-sc/songti-v1.css?v=1');
-
-/* Shared tablet and phone typography. The phone shell follows at 760px. */
-
-/* Hide mobile chapter folio headers whenever desktop wizard mode is active */
-.daily-flow:not([data-mobile-chapters="true"]) .mobile-chapter-chrome,
-.daily-flow:not([data-mobile-chapters="true"]) .mobile-folio-prompt-head {
-  display: none !important;
-}
-
-@media (min-width: 761px) {
-  .mobile-only-chrome,
-  .mobile-ios-tabbar {
-    display: none !important;
+/* The iPhone entry loads these styles after the common page styles. */
+@media screen {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
-}
 
-/* ==========================================================================
-   1. Shared Mobile & Tablet Typography, Bold Songti Numerals (<= 960px)
-   ========================================================================== */
-@media (max-width: 960px) {
   body.sd-surface {
-    --mobile-songti: "Shendu Songti", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
+    --display-songti: var(--font-serif);
     --mobile-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   }
 
@@ -30,14 +16,10 @@
   body.sd-surface :is(#app, #modal-root) :is(
     .header-brand,
     .brand-cn,
-    .overview-type-back strong,
     .history-record-title,
-    .action-archive-copy h3,
-    .overview-record-title,
-    .overview-record-date-primary,
-    .mobile-prompt-title
+    .action-archive-copy h3
   ) {
-    font-family: var(--mobile-songti) !important;
+    font-family: var(--display-songti) !important;
   }
 
   body.sd-surface :is(#app, #modal-root) :is(
@@ -62,9 +44,6 @@
     .finance-pie em,
     .finance-pie-note strong,
     .finance-receipt-amount,
-    .daily-editor .gauge-reading input,
-    .mobile-stage-num,
-    .mobile-prompt-num,
     .archive-section-count strong,
     .history-ledger-count strong,
     .date-upcoming-stamp b,
@@ -72,7 +51,7 @@
     .date-mark-metric-pill strong,
     .workspace-range-value
   ) {
-    font-family: var(--mobile-songti) !important;
+    font-family: var(--display-songti) !important;
     font-weight: 800 !important;
     font-variant-numeric: tabular-nums;
   }
@@ -80,22 +59,58 @@
   body.sd-surface :is(button, input:not([data-gauge-input]), textarea, select),
   body.sd-surface :is(
     .workspace-settings-menu .settings-menu-item strong,
-    .workspace-motion-copy label,
-    .sd-menu.sd-menu-mobile,
-    .sd-menu.sd-menu-mobile :is(.header-menu-caption, .header-menu-item)
+    .workspace-motion-copy label
   ) {
     font-family: var(--mobile-sans);
   }
 
-  /* Prevent iOS Safari zoom-on-focus */
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-  textarea,
-  select {
-    font-size: 16px;
+  /* Keep direct taps and native scrolling. The numeric gauges have their own
+     larger type, and compact checkbox/radio controls use their labels. */
+  body.sd-surface :is(button, a, label, summary, input, textarea, select, [role="button"], [role="option"]) {
+    touch-action: manipulation;
+  }
+  body.sd-surface :is(#app, #modal-root) :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [data-gauge-input]),
+    textarea, select
+  ) {
+    font-size: 16px !important;
+  }
+  body.sd-surface :is(#app, #modal-root) :is(
+    .btn, summary, [data-slot="select-trigger"], [data-slot="radio-group-item"],
+    label:has([role="checkbox"], input[type="checkbox"])
+  ) {
+    min-height: 44px;
+  }
+  #modal-root .sd-dialog.modal :is(
+    input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+    select:not(.sd-choice-native), [data-slot="radio-group-item"]
+  ) {
+    min-height: 44px !important;
+  }
+  #modal-root .sd-dialog.modal .sd-choice .sd-choice-group {
+    background: var(--m-glass-well);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* Simulated hover must not move a target between touch down and click. */
+  :is(#app, #modal-root) :is(
+    .btn, .modal-close, .overview-type-trigger, .history-record, .action-archive-card, .date-mark-card,
+    .settings-menu-item, .sd-choice-item, .finance-day-card, .finance-annual-card,
+    .finance-entry, .finance-hero-cta, .finance-hero-annual-btn, .date-marks-create
+  ):is(:hover, :active, :focus-within) {
+    transform: none !important;
+    transition-property: background-color, border-color, color, opacity !important;
+  }
+  #app :is(.mobile-ios-tab, .mobile-ios-seg-btn, .mobile-top-space-btn,
+           .mobile-reminder-btn, .phone-chapter-picker, .mobile-history-chip) > *,
+  #modal-root :is(.phone-recap-choice, .mobile-chapter-tab) > *,
+  .phone-archive-icon, .action-arrow, .mobile-reminder-btn::after {
+    pointer-events: none;
   }
 
   /* Crisp vector arrow inheriting currentColor */
-  body.sd-surface .mobile-action-arrow[aria-hidden="true"] {
+  body.sd-surface .action-arrow[aria-hidden="true"] {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -106,7 +121,7 @@
     vertical-align: middle;
   }
 
-  body.sd-surface .mobile-action-arrow[aria-hidden="true"]::before {
+  body.sd-surface .action-arrow[aria-hidden="true"]::before {
     content: "";
     display: block;
     width: 0.86rem;
@@ -117,29 +132,8 @@
   }
 }
 
-/* Tablet-only (761px..960px) Header Chrome */
-@media (min-width: 761px) and (max-width: 960px) {
-  .app-shell {
-    --header-height: 56px;
-  }
-
-  .shendu-header {
-    height: var(--header-height);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(246, 250, 254, 0.52) 100%) !important;
-    backdrop-filter: blur(30px) saturate(195%) !important;
-    -webkit-backdrop-filter: blur(30px) saturate(195%) !important;
-  }
-
-  .header-mobile-trigger,
-  #menu-toggle {
-    width: 38px !important;
-    height: 38px !important;
-    border-radius: 13px !important;
-  }
-}
-/* Phone layouts stop at the same breakpoint as the mounted chapter editor.
-   Keep the shared font and tablet rules above independent of these tokens. */
-@media (max-width: 760px) {
+/* Each page supplies its own artwork and ink tokens. */
+@media screen {
   :root {
     --m-ink: #1b3541;
     --m-sub: #506674;
@@ -286,7 +280,12 @@
     --m-glass-blur: blur(22px) saturate(126%);
     --m-glass-blur-heavy: blur(30px) saturate(132%);
     --m-glass-blur-well: blur(12px) saturate(110%);
-    --m-overlay-blur: blur(8px);
+    --m-overlay-blur: blur(12px) saturate(118%);
+    /* Keep just the one small floating control surface frosted while scrolling. */
+    --m-dock-blur: blur(14px) saturate(132%);
+    --m-dock-surface: linear-gradient(119deg, #ffffffe0, #ffffffb8 55%, #fcfeffd4);
+    --m-dialog-surface: linear-gradient(146deg, #ffffffef, #f8fcffd4);
+    --m-overlay-bg: rgb(27 50 66 / .17);
     --m-sheen: radial-gradient(87% 80% at 1% 0%, #ffffff6b, transparent 69%),
       linear-gradient(127deg, #ffffff24 7%, transparent 44%, #ffffff0a 74%, #ffffff41);
     --m-glass-surface: var(--glass-noise), var(--m-sheen), var(--glass-bg);
@@ -303,6 +302,7 @@
     --m-shadow-button: inset 0 1px 1px #ffffff4f, inset 0 -1px 1px #0001,
       0 5px 12px -5px color-mix(in srgb, var(--m-deep) 38%, transparent);
     --m-bottom: max(12px, env(safe-area-inset-bottom));
+    --m-control-bottom: max(var(--m-bottom), calc(var(--ios-keyboard, 0px) + 8px));
     --m-dock-space: calc(90px + var(--m-bottom));
     background: #fff;
     scroll-padding-block: max(16px, env(safe-area-inset-top)) var(--m-dock-space);
@@ -325,14 +325,13 @@
   }
 
   body.sd-surface {
-    --m-title: 640 clamp(25px, 7.2vw, 29px)/1.34 var(--mobile-songti);
-    --m-section: 650 clamp(18px, 4.9vw, 20px)/1.45 var(--mobile-songti);
+    --m-title: 640 clamp(25px, 7.2vw, 29px)/1.34 var(--display-songti);
+    --m-section: 650 clamp(18px, 4.9vw, 20px)/1.45 var(--display-songti);
     --m-label: 500 13px/1.55 var(--mobile-sans);
     background: transparent;
     color: var(--m-ink);
     font-family: var(--mobile-sans);
     line-break: strict;
-    -webkit-text-size-adjust: 100%;
   }
 
   body.sd-surface::before {
@@ -367,7 +366,7 @@
   }
   #app > .app-shell:not(.daily-immersive) > .workspace {
     min-height: 0;
-    padding: 0 env(safe-area-inset-right) var(--m-dock-space) env(safe-area-inset-left);
+    padding: 0 env(safe-area-inset-right) calc(var(--m-dock-space) + var(--ios-keyboard, 0px)) env(safe-area-inset-left);
   }
   #app .app-shell:not(.daily-immersive) .main {
     width: min(100%, 580px);
@@ -382,7 +381,7 @@
     content: "";
     position: fixed;
     z-index: 8;
-    inset: auto 0 0;
+    inset: auto 0 var(--ios-keyboard, 0px);
     height: var(--m-dock-space);
     background: linear-gradient(transparent, color-mix(in srgb, var(--m-edge) 4%, #fff) 93%);
     pointer-events: none;
@@ -403,13 +402,13 @@
   #site-header .header-brand { gap: 9px; padding: 0 2px; min-height: 44px; }
   #site-header .header-wordmark, #app .auth-art .brand-cn {
     color: var(--m-ink);
-    font: 650 22px/1.3 var(--mobile-songti);
+    font: 650 22px/1.3 var(--display-songti);
     letter-spacing: .08em;
   }
   #site-header .header-seal, #app .auth-art .header-seal {
     width: 26px;
     height: 28px;
-    font: 680 17px/1 var(--mobile-songti);
+    font: 680 17px/1 var(--display-songti);
     color: #fffaf4;
     border: 1px solid #b64a3b;
     border-radius: 6px 5px 6px 4px;
@@ -418,7 +417,7 @@
     text-shadow: none;
   }
   #site-header .header-actions { gap: 4px; }
-  #site-header:has(.mobile-top-space-btn) #menu-toggle { display: none; }
+  #site-header :is(.header-nav, .header-account-menu) { display: none; }
   .mobile-top-space-btn,
   .mobile-reminder-btn {
     display: inline-grid;
@@ -428,7 +427,7 @@
     height: 44px;
     padding: 0;
     color: var(--m-ink);
-    font: 620 16px/1 var(--mobile-songti);
+    font: 620 16px/1 var(--display-songti);
     border-radius: 50%;
     border: 0;
     background: transparent;
@@ -457,75 +456,23 @@
     border-radius: 50%;
   }
 
-  /* A stable bottom inset means toggling the floating controls never reflows
-     the current record. The independent handle remains reachable on short pages. */
-  .phone-nav-handle:not([hidden]) {
-    display: grid;
-    place-items: center;
-    position: fixed;
-    z-index: 58;
-    bottom: max(2px, calc(env(safe-area-inset-bottom) - 10px));
-    inset-inline: 0;
-    width: 112px;
-    min-height: 44px;
-    margin: auto;
-    border: 0;
-    padding: 0;
-    background: none;
-    cursor: pointer;
-    border-radius: 99px;
-    touch-action: manipulation;
-  }
-  .phone-nav-handle::before {
-    content: "";
-    width: 46px;
-    height: 4px;
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--m-ink) 47%, #ffffffa8);
-    box-shadow: 0 0 0 1px #ffffffb8, 0 1px 6px #fff;
-  }
-  .phone-nav-handle:focus-visible {
-    outline: 2px solid var(--m-main);
-    outline-offset: -6px;
-  }
-  body:has(#app[inert], #modal-root .modal) .phone-nav-handle,
-  .phone-nav-handle[hidden] { display: none; }
-
-  html[data-phone-nav] :is(.mobile-ios-tabbar, #daily-editor .daily-flow-footer) {
-    transition: translate .22s cubic-bezier(.2,.78,.2,1), opacity .17s ease, visibility .22s;
-  }
-  html[data-phone-nav="closed"] :is(.mobile-ios-tabbar, #daily-editor .daily-flow-footer) {
-    visibility: hidden;
-    pointer-events: none;
-    opacity: 0;
-    translate: 0 calc(100% + var(--m-bottom) + 16px);
-  }
-  html[data-phone-nav] body.reduce-motion :is(.mobile-ios-tabbar, #daily-editor .daily-flow-footer) {
-    transition: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    html[data-phone-nav] :is(.mobile-ios-tabbar, #daily-editor .daily-flow-footer) { transition: none; }
-  }
-  @media (forced-colors: active) {
-    .phone-nav-handle::before { border: 2px solid ButtonText; }
-  }
-
-  .mobile-ios-tabbar:not([hidden]) {
+  /* A sibling of the shell stays fixed and shares the app's modal inert state. */
+  #app > .mobile-ios-tabbar:not([hidden]) {
     display: block;
     position: fixed;
     z-index: 58;
-    bottom: var(--m-bottom);
+    bottom: var(--m-control-bottom);
     left: max(var(--m-gutter), env(safe-area-inset-left));
     right: max(var(--m-gutter), env(safe-area-inset-right));
     margin: auto;
     max-width: 536px;
     padding: 6px;
     border-radius: 99px;
-    background: linear-gradient(119deg, #ffffff94, #ffffff36 55%, #ffffff52), var(--m-glass-elevated);
+    background: var(--m-dock-surface);
     border: 1px solid var(--m-rim);
     box-shadow: var(--m-shadow-floating);
-    -webkit-backdrop-filter: var(--m-glass-blur-heavy);
-    backdrop-filter: var(--m-glass-blur-heavy);
+    -webkit-backdrop-filter: var(--m-dock-blur);
+    backdrop-filter: var(--m-dock-blur);
   }
   .mobile-ios-tabbar-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .mobile-ios-tab,
@@ -609,10 +556,14 @@
   :is(.mobile-ios-tab, .mobile-ios-seg-btn, .mobile-chapter-tab, .mobile-top-space-btn, .mobile-reminder-btn, .overview-type-trigger):active {
     opacity: .72;
   }
-  [data-sd-reveal] { animation-duration: .2s !important; animation-delay: 0s !important; }
+  /* Controls are tappable at their final positions from the first frame. */
+  #app [data-sd-reveal],
+  .sd-surface:is(.sd-select-menu, .finance-period-menu, .finance-day-menu, .sd-solar-picker-popover) {
+    animation: none !important;
+  }
 }
 
-@media (max-width: 760px) and (prefers-reduced-transparency: reduce), (max-width: 760px) and (forced-colors: active) {
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   :root, body.sd-surface {
     --m-glass-surface: #f9fbfd;
     --m-glass-elevated: #fff;
@@ -621,18 +572,21 @@
     --m-glass-blur: none;
     --m-glass-blur-heavy: none;
     --m-glass-blur-well: none;
+    --m-dock-blur: none;
+    --m-dock-surface: #fff;
+    --m-dialog-surface: #fff;
     --m-overlay-blur: none;
+    --m-overlay-bg: #e9eff3;
   }
 }
 
 /* Overview. Keep a single reading line from the masthead to today's entry. */
-@media (max-width: 760px) {
-  body:has(#app[inert], #modal-root .modal) .mobile-ios-tabbar,
+@media screen {
   .mobile-ios-tabbar[hidden], .mobile-ios-tab-badge[hidden] { display: none; }
 
   #app .overview-page {
     --overview-copy-drop: 0;
-    --panorama: url('/assets/phone/mist.svg?v=1');
+    --panorama: url('/assets/phone/mist.svg');
     min-height: 0;
     overflow: visible;
     color: var(--m-ink);
@@ -656,7 +610,7 @@
   }
   body.sd-surface #app .overview-hero h1 {
     color: var(--m-ink);
-    font: 610 clamp(23px, 6.75vw, 30px)/1.52 var(--mobile-songti);
+    font: 610 clamp(23px, 6.75vw, 30px)/1.52 var(--display-songti);
     text-wrap: initial;
     letter-spacing: .075em;
     margin: 0;
@@ -773,7 +727,7 @@
   }
   .phone-daily-copy strong {
     display: block;
-    font: 660 clamp(23px, 6.9vw, 29px)/1.42 var(--mobile-songti);
+    font: 660 clamp(23px, 6.9vw, 29px)/1.42 var(--display-songti);
     color: var(--m-ink);
     letter-spacing: .04em;
     margin: 5px 0 19px;
@@ -909,7 +863,7 @@
     letter-spacing: .06em;
   }
   .phone-recap time b {
-    font: 620 28px/1.22 var(--mobile-songti);
+    font: 620 28px/1.22 var(--display-songti);
     font-variant-numeric: lining-nums tabular-nums;
     letter-spacing: -.025em;
     color: var(--m-main);
@@ -934,22 +888,16 @@
   }
   .phone-recap-copy strong, .phone-recap-choice strong {
     color: var(--m-ink);
-    font: 625 15.5px/1.55 var(--mobile-songti);
+    font: 625 15.5px/1.55 var(--display-songti);
     letter-spacing: .01em;
   }
   .phone-recap img { width: 100%; height: 55px; object-fit: contain; }
 
-  /* Override the fixed sizes and art header of the shared workspace dialog. */
-  #modal-root:has(:is(.phone-chapter-sheet, .phone-day-sheet)) .sd-dialog-overlay.modal-backdrop {
-    background: color-mix(in srgb, var(--m-deep) 12%, transparent) !important;
-  }
-
+  /* Short choice lists use the same centering as all other dialogs. */
   #modal-root .sd-dialog.modal:is(.phone-chapter-sheet, .phone-day-sheet) {
     --modal-head-bg: transparent;
-    width: min(460px, calc(100% - 2 * var(--m-gutter))) !important;
+    --m-dialog-width: 460px;
     padding: 14px !important;
-    border-radius: 28px !important;
-    bottom: var(--m-bottom);
   }
 
   #modal-root .sd-dialog.modal:is(.phone-chapter-sheet, .phone-day-sheet) [data-legacy-dialog-body] > .modal-head:has(.modal-close) {
@@ -964,16 +912,13 @@
     font: var(--m-section) !important;
   }
 
-  #modal-root :is(.phone-chapter-sheet, .phone-day-sheet) .modal-head .modal-close {
+  #modal-root .sd-dialog.modal:is(.phone-chapter-sheet, .phone-day-sheet) .modal-head .modal-close {
     position: relative !important;
     inset: auto !important;
-    width: 44px !important;
-    height: 44px !important;
     color: var(--m-main) !important;
     background: color-mix(in srgb, var(--m-edge) 9%, transparent) !important;
     box-shadow: none !important;
     border: 0 !important;
-    backdrop-filter: none;
   }
 
   .phone-recap-options {
@@ -1016,7 +961,7 @@
   .phone-recap-copy strong { font-size: 15px; }
 }
 
-@media (min-width: 581px) and (max-width: 760px) {
+@media (min-width: 581px) {
   .overview-page .overview-hero::before {
     -webkit-mask-image: radial-gradient(ellipse 39% 46% at 60% 54%, #000 54%, transparent);
     mask-image: radial-gradient(ellipse 39% 46% at 60% 54%, #000 54%, transparent);
@@ -1035,7 +980,7 @@
 }
 
 /* Leave the primary review visible above the dock on short phones. */
-@media (max-width: 760px) and (max-height: 660px) {
+@media (max-height: 660px) {
   :root { --m-bottom: max(8px, env(safe-area-inset-bottom)); --m-dock-space: calc(67px + var(--m-bottom)); }
   .mobile-ios-tab { min-height: 46px; gap: 2px; }
   .mobile-ios-tab-icon svg { width: 20px; height: 20px; }
@@ -1050,7 +995,7 @@
   #app .overview-page :is(.overview-empty, .overview-reel) { margin-top: 15px; }
   #app .overview-page .overview-empty { padding-block: 7px 11px; }
 }
-@media (min-width: 480px) and (max-width: 760px) and (max-height: 520px) {
+@media (min-width: 480px) and (max-height: 520px) {
   .overview-page .overview-hero::before {
     height: 124px;
     bottom: -65px;
@@ -1065,7 +1010,7 @@
 }
 
 /* Sign in and dialogs retain their original labels, scroll containers and focus. */
-@media (max-width: 760px) {
+@media screen {
   #app :is(.auth-paper-shell, .connection-screen) {
     --legacy-muted: var(--m-sub);
     --legacy-ink: var(--m-ink);
@@ -1100,7 +1045,7 @@
     padding: 0 0 0 3px;
   }
   #app .auth-paper-shell .auth-quote {
-    font: 610 clamp(21px, 6.25vw, 28px)/1.58 var(--mobile-songti);
+    font: 610 clamp(21px, 6.25vw, 28px)/1.58 var(--display-songti);
     color: var(--m-ink);
     letter-spacing: .065em;
   }
@@ -1109,7 +1054,7 @@
   #app .auth-scene { width: 44%; right: -2px; bottom: 4px; }
   #app .auth-paper-shell .auth-card { padding: clamp(18px, 5.5vw, 25px); width: 100%; }
   #app .auth-form-head { margin: 0 0 18px; border: 0; padding: 0; }
-  #app .auth-card h1 { color: var(--m-ink); font: 640 clamp(21px, 6.2vw, 25px)/1.5 var(--mobile-songti); margin: 0 0 5px; }
+  #app .auth-card h1 { color: var(--m-ink); font: 640 clamp(21px, 6.2vw, 25px)/1.5 var(--display-songti); margin: 0 0 5px; }
   #app .auth-card h1 strong { color: inherit; font: inherit; }
   #app .auth-form-head p, #app .auth-card .field .help, #app .auth-card .help, #app .auth-card .auth-privacy-note {
     color: var(--m-sub);
@@ -1134,9 +1079,17 @@
   #app .auth-card .auth-privacy-note { margin-top: 16px; padding-top: 0; border: 0; }
   #app .auth-card :focus-visible { outline: 2px solid var(--m-main); outline-offset: 2px; }
   #toast-root [data-sonner-toaster][data-y-position="top"] {
-    top: max(14px, env(safe-area-inset-top)) !important;
+    top: calc(12px + env(safe-area-inset-top)) !important;
+    left: 50% !important;
+    right: auto !important;
+    width: min(324px, 100vw - 124px) !important;
+    transform: translateX(-50%) !important;
   }
+  /* Notifications announce progress without intercepting the next tap. */
+  #toast-root, #toast-root * { pointer-events: none !important; }
   #toast-root [data-sonner-toast].sd-toast {
+    width: 100% !important;
+    box-sizing: border-box;
     background: rgba(249, 252, 254, .96);
     color: var(--m-ink);
     -webkit-backdrop-filter: var(--m-glass-blur-heavy);
@@ -1144,43 +1097,47 @@
     font: 550 14px/1.5 var(--mobile-sans);
     box-shadow: var(--m-shadow-floating);
   }
-  #toast-root [data-sonner-toast] [data-close-button] {
-    inset: 50% 4px auto auto;
-    transform: translateY(-50%);
-    width: 36px;
-    height: 36px;
-    border: none;
-    background: transparent;
-  }
-  #toast-root [data-sonner-toast] [data-content] { padding-right: 25px; }
+  #toast-root [data-sonner-toast] [data-close-button] { display: none !important; }
+  #toast-root [data-sonner-toast] [data-content] { padding-right: 0; }
 
-  /* The desktop dialog chrome pins its own glass and button colours. */
+  /* One frosted scrim covers the inert app, including the fixed controls. */
   #modal-root .sd-dialog-overlay.modal-backdrop {
-    background: #21384730 !important;
+    background: var(--m-overlay-bg) !important;
     -webkit-backdrop-filter: var(--m-overlay-blur) !important;
     backdrop-filter: var(--m-overlay-blur) !important;
-  }
-  #modal-root .sd-dialog.modal:not(.finance-image-dialog, .finance-day-detail-dialog) {
-    --glass-modal-bg: linear-gradient(146deg, #ffffff94, #ffffff69), var(--m-glass-elevated);
-    --glass-blur-heavy: var(--m-glass-blur-heavy);
-    --glass-shadow-modal: var(--m-shadow-floating);
-    top: auto;
-    bottom: max(12px, env(safe-area-inset-bottom));
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    width: min(530px, calc(100vw - 24px));
-    max-width: none;
-    max-height: calc(100dvh - max(24px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
-    border: 1px solid #fff;
-    border-radius: 25px;
-    color: var(--m-ink);
-    box-shadow: var(--m-shadow-floating);
-    background: var(--glass-modal-bg);
-    -webkit-backdrop-filter: var(--m-glass-blur-heavy);
-    backdrop-filter: var(--m-glass-blur-heavy);
     animation: none;
+  }
+
+  /* Center on the visual viewport. Symmetric safe insets leave room for both
+     the notch and the home indicator. Only the dialog scrolls above the keyboard. */
+  #modal-root .sd-dialog.modal[data-slot="dialog-content"] {
+    --m-dialog-x: max(var(--m-gutter), env(safe-area-inset-left), env(safe-area-inset-right));
+    --m-dialog-y: max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+    --m-dialog-height: var(--ios-height, 100dvh);
+    --glass-modal-bg: var(--m-dialog-surface);
+    position: fixed;
+    /* Radix can lock body taps before its first inline pointer update.
+       A nested menu can still set pointer-events: none inline. */
+    pointer-events: auto;
+    inset: calc(var(--ios-top, 0px) + var(--m-dialog-height) / 2) auto auto 50%;
+    margin: 0;
+    translate: none;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+    width: min(var(--m-dialog-width, 530px), 100vw - 2 * var(--m-dialog-x)) !important;
+    max-width: none !important;
+    max-height: calc(var(--m-dialog-height) - 2 * var(--m-dialog-y));
+    overflow: auto !important;
     overscroll-behavior: contain;
+    scroll-padding-block: 16px;
+    border-radius: 25px !important;
+    color: var(--m-ink);
+    box-shadow: var(--m-shadow-floating) !important;
+    background: var(--glass-modal-bg) !important;
+    -webkit-backdrop-filter: var(--m-glass-blur-heavy) !important;
+    backdrop-filter: var(--m-glass-blur-heavy) !important;
+    animation: none;
+    transition: none;
   }
   #modal-root .sd-dialog.modal.legacy-dialog {
     --modal-btn-bg: var(--m-primary);
@@ -1189,7 +1146,7 @@
     --legacy-ink: var(--m-ink);
   }
 
-  #modal-root .sd-dialog.modal:is(.legacy-dialog, .opening-reminder) .modal-head .modal-close {
+  #modal-root .sd-dialog.modal [data-legacy-dialog-body] .modal-close {
     width: 44px !important;
     height: 44px !important;
     min-width: 44px !important;
@@ -1205,16 +1162,12 @@
   }
 
   #modal-root .sd-dialog.modal.legacy-dialog:is(:has(.modal-head + .modal-actions), :has(#confirm-complete, #delete-target-confirm)) {
-    border-radius: 25px !important;
-    background: var(--glass-modal-bg) !important;
-    -webkit-backdrop-filter: var(--m-glass-blur-heavy) !important;
-    backdrop-filter: var(--m-glass-blur-heavy) !important;
-    box-shadow: var(--m-shadow-floating) !important;
+    --m-dialog-width: 396px;
   }
 
   #modal-root .sd-dialog.modal.legacy-dialog .modal-head h2 {
     color: var(--m-ink) !important;
-    font: 650 clamp(19px, 5.65vw, 23px)/1.45 var(--mobile-songti) !important;
+    font: 650 clamp(19px, 5.65vw, 23px)/1.45 var(--display-songti) !important;
     letter-spacing: .018em;
   }
   #modal-root .sd-dialog.modal.legacy-dialog .modal-head p {
@@ -1239,7 +1192,7 @@
   }
 
   #modal-root .opening-sheet {
-    max-height: min(90dvh, calc(100dvh - env(safe-area-inset-bottom) - env(safe-area-inset-top) - 32px));
+    max-height: none;
     color: var(--m-ink);
   }
   #modal-root .opening-date-tile, #modal-root .opening-section-head h3 > i { display: none; }
@@ -1254,7 +1207,7 @@
   }
   #modal-root .opening-reminder .opening-heading h2 {
     color: var(--m-ink) !important;
-    font: 640 24px/1.4 var(--mobile-songti) !important;
+    font: 640 24px/1.4 var(--display-songti) !important;
   }
   #modal-root .opening-reminder .opening-heading p {
     font-size: 13px !important;
@@ -1265,10 +1218,15 @@
     color: var(--m-sub);
     font: 400 13px/1.6 var(--mobile-sans);
   }
-  #modal-root .opening-content { padding: 14px var(--m-pad) 0; gap: 12px; }
+  #modal-root .opening-content {
+    flex: none;
+    overflow: visible;
+    padding: 14px var(--m-pad) 0;
+    gap: 12px;
+  }
   #modal-root .opening-card { padding: 0; background: none; box-shadow: none; border: 0; }
   #modal-root .opening-section-head { padding: 0; margin: 0; }
-  #modal-root .opening-section-head h3 { color: var(--m-ink); font: 640 18px/1.5 var(--mobile-songti); }
+  #modal-root .opening-section-head h3 { color: var(--m-ink); font: 640 18px/1.5 var(--display-songti); }
   #modal-root .opening-list { gap: 0; }
   #modal-root .opening-task-info strong { color: var(--m-ink); font: 550 15px/1.55 var(--mobile-sans); }
   #modal-root .opening-list li {
@@ -1298,9 +1256,7 @@
     min-width: 95px;
   }
 }
-@media (max-width: 760px) and (max-height: 540px) {
+@media (max-height: 540px) {
   #app .auth-paper-shell .auth-art .auth-story { min-height: 110px; }
   #app .auth-scene { width: min(37%, 128px); bottom: 0; }
-  #modal-root .sd-dialog.modal.opening-reminder { overflow-y: auto !important; }
-  #modal-root .opening-sheet { max-height: none; }
 }

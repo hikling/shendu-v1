@@ -1,5 +1,5 @@
 /* Finance on phones. The same form and picker instances stay mounted. */
-@media (max-width: 760px) {
+@media screen {
   .finance-page {
     --route-line: var(--m-line);
     --route-ink: var(--m-ink);
@@ -915,11 +915,18 @@
     background: none !important;
   }
   #modal-root .finance-dialog :is(.modal-actions, .finance-form-actions, .finance-storage-actions) button { min-height: 44px; min-width: 44px; }
-  #modal-root :is(.finance-dialog, .finance-image-dialog) .modal-close {
-    width: 44px !important;
-    height: 44px !important;
-    right: 9px !important;
-    top: 9px !important;
+  @media (max-height: 650px) {
+    #modal-root .finance-detail-dialog.finance-dialog :is(.modal-actions, .finance-form-actions) {
+      position: sticky;
+      bottom: 0;
+      z-index: 1;
+      padding: 8px 0 !important;
+      background: var(--m-dialog-surface) !important;
+    }
+    #modal-root .finance-detail-dialog .modal-head { padding-block: 10px !important; }
+    #modal-root .finance-detail-dialog .finance-income-grid { gap: 6px; }
+    #modal-root .finance-detail-dialog .finance-income-grid .field { row-gap: 3px; }
+    #modal-root .finance-detail-dialog .finance-income-form .finance-form-actions { margin-top: 8px !important; }
   }
   #modal-root .finance-image-dialog .finance-receipt-head {
     display: grid !important;

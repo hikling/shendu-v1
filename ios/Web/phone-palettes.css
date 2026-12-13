@@ -1,4 +1,4 @@
-@media (max-width: 760px) {
+@media screen {
   /* Clear the desktop route gradient under the translucent phone layers. */
   html:root { background: white; }
 
@@ -132,10 +132,7 @@
     --m-primary: linear-gradient(132deg, var(--m-edge), var(--m-deep));
   }
   #modal-root:has(.opening-reminder) .sd-dialog-overlay.modal-backdrop {
-    background: white !important;
     overflow: hidden;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
   }
   #modal-root:has(.opening-reminder) .sd-dialog-overlay::before,
   #modal-root:has(.opening-reminder) .sd-dialog-overlay::after {
@@ -150,6 +147,10 @@
     inset: -10% -26%;
     background: var(--m-fold);
     transform: rotate(var(--m-tilt));
+  }
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    #modal-root:has(.opening-reminder) .sd-dialog-overlay::before,
+    #modal-root:has(.opening-reminder) .sd-dialog-overlay::after { content: none; }
   }
 
   /* Route controls also supply the menu and dialog colours outside #app. */

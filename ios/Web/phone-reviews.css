@@ -1,5 +1,5 @@
 /* Phone chapters keep the mounted questions in reading order. */
-@media (max-width: 760px) {
+@media screen {
   .daily-immersive .main:has(.daily-flow) {
     margin: 0;
     padding: 0;
@@ -29,6 +29,7 @@
     display: flex;
     flex-direction: column;
   }
+  .daily-art-flow .daily-scene-art { display: none; }
 
   /* Keep native exit and save actions, with the category and period centered. */
   .daily-art-flow .daily-flow-head {
@@ -53,7 +54,7 @@
 
   .daily-flow-head #daily-current-group {
     color: var(--m-ink);
-    font: 650 clamp(18px, 5.2vw, 21px)/1.4 var(--mobile-songti);
+    font: 650 clamp(18px, 5.2vw, 21px)/1.4 var(--display-songti);
     letter-spacing: .04em;
   }
 
@@ -125,11 +126,6 @@
     margin-left: -10px;
     font-size: 0;
     color: var(--m-ink);
-    visibility: hidden;
-  }
-
-  html[data-phone-nav="open"] .daily-flow[data-phone-first="false"] .daily-exit {
-    visibility: visible;
   }
 
   .daily-flow-head .daily-exit::before {
@@ -141,8 +137,7 @@
     transform: translateX(2px) rotate(45deg);
   }
 
-  .daily-flow-head .daily-exit .mobile-action-arrow,
-  .daily-flow:has(.mobile-review-top-save:not([hidden])) #save-draft,
+  .daily-flow-head .daily-exit .action-arrow,
   .daily-flow[data-mobile-chapters="true"] .daily-question-heading {
     display: none !important;
   }
@@ -171,7 +166,7 @@
     flex: 1;
     gap: 0;
     margin: 0;
-    padding: 0 0 var(--review-clearance);
+    padding: 0 0 calc(var(--review-clearance) + var(--ios-keyboard, 0px));
   }
 
   .mobile-chapter-banner {
@@ -251,7 +246,7 @@
   .mobile-folio-title-row::before {
     content: counter(question, decimal-leading-zero);
     color: var(--m-edge);
-    font: 600 16px/1.45 var(--mobile-songti);
+    font: 600 16px/1.45 var(--display-songti);
     font-variant-numeric: tabular-nums;
     letter-spacing: .025em;
   }
@@ -615,11 +610,11 @@
     white-space: nowrap;
   }
 
-  /* Visibility and touch gestures are shared with the main phone navigation. */
+  /* Keep chapter actions outside the animated question content. */
   #daily-editor .daily-flow-footer {
     position: fixed;
     inset: auto max(var(--m-gutter), env(safe-area-inset-right))
-      var(--review-bottom) max(var(--m-gutter), env(safe-area-inset-left));
+      var(--m-control-bottom) max(var(--m-gutter), env(safe-area-inset-left));
     z-index: 58;
     width: auto;
     max-width: 470px;
@@ -629,9 +624,9 @@
     border-radius: 100px;
     grid-template-columns: minmax(0, 1fr) minmax(0, .87fr) minmax(0, 1.28fr);
     gap: 1px;
-    background: linear-gradient(119deg, #ffffff94, #ffffff36 55%, #ffffff52), var(--m-glass-elevated);
-    -webkit-backdrop-filter: var(--m-glass-blur-heavy);
-    backdrop-filter: var(--m-glass-blur-heavy);
+    background: var(--m-dock-surface);
+    -webkit-backdrop-filter: var(--m-dock-blur);
+    backdrop-filter: var(--m-dock-blur);
     box-shadow: var(--m-shadow-floating);
   }
 
@@ -757,7 +752,7 @@
   }
   .phone-chapter-sheet .mobile-tab-idx {
     color: var(--m-edge);
-    font: 570 16px/1.5 var(--mobile-songti);
+    font: 570 16px/1.5 var(--display-songti);
     font-variant-numeric: lining-nums tabular-nums;
   }
 

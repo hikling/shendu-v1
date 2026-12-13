@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {JSDOM} from 'jsdom';
-import {syncPhoneArchives} from '../public/phone-archive.js';
+import {JSDOM} from './dom.mjs';
+import {syncPhoneArchives} from '../Web/phone-archive.js';
 
 const records = [
   {id: 'pending', type: 'daily', status: 'completed', period: '2026-12-13'},
@@ -14,7 +14,6 @@ function fixture(t, markup) {
   const {window} = new JSDOM('<main id="app">' + markup + '</main>');
   t.after(() => window.close());
   const root = window.document.querySelector('#app');
-  window.matchMedia = query => ({matches: query === '(max-width: 760px)' && window.innerWidth <= 760});
   return {
     root, find: selector => root.querySelector(selector),
     sync(width = 390) {
@@ -44,14 +43,12 @@ function action({id, status}) {
 
 test('same-day actions keep distinct results, adjustment targets and original guarded buttons', t => {
   const {root, find, sync} = fixture(t, '<section class="actions-page">' + records.map(action).join('') + '</section>');
-  const original = root.innerHTML;
   const open = find('[data-open-record="second"]');
   const ready = find('[data-open-action="pending"]');
   const waiting = find('[data-open-action="waiting"]');
   const calls = [];
   for (const control of [open, ready, waiting]) control.addEventListener('click', () => calls.push(control));
   sync(761);
-  assert.equal(root.innerHTML, original);
   sync(760);
   sync(320);
   assert.equal(root.querySelectorAll('.phone-action-period').length, 4);
@@ -75,8 +72,8 @@ test('same-day actions keep distinct results, adjustment targets and original gu
   assert.deepEqual(calls, [ready, open]);
   results[1].focus();
   sync(761);
-  assert.equal(root.ownerDocument.activeElement, open);
-  assert.equal(root.innerHTML, original);
+  assert.equal(root.ownerDocument.activeElement, results[1]);
+  assert.equal(results[1].getAttribute('aria-expanded'), 'true');
   assert.equal(find('[data-open-action="pending"]'), ready);
 });
 
@@ -110,7 +107,8 @@ test('phone filters keep search focus, native select values and record IDs acros
   assert.equal(search.selectionStart, 1);
   assert.equal(find('#history-month').disabled, true);
   sync(761);
-  assert.equal(find('.phone-archive-icon,.phone-history-filter'), null);
+  assert.equal(find('.phone-history-filter'), toggle);
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
   assert.equal(find('#history-type'), type);
   assert.equal(type.value, 'decision');
   assert.equal(search.value, '散步');

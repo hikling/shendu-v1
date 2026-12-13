@@ -2,7 +2,7 @@
    Legacy CSS owns page geometry; shadcn owns native controls and interaction. */
 .sd-ui-host { display: contents; }
 /* Header links retain their text-only navigation treatment in every Button state. */
-.shendu-header :is(.header-link,.header-menu-trigger,.header-account-trigger,.header-mobile-trigger)[data-slot] {
+.shendu-header :is(.header-link,.header-menu-trigger,.header-account-trigger)[data-slot] {
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -55,12 +55,7 @@
 .verification-times > .sd-ui-host > .badge { justify-self: end; }
 .actions-page .verification-times > .sd-ui-host > .badge { grid-column: 1/-1; justify-self: start; max-width: 100%; padding: 4px 8px; border-color: rgba(255,255,255,.82); background: rgba(238,245,236,.74); color: #426039; font-size: .67rem; white-space: normal; overflow-wrap: anywhere; }
 .actions-page .verification-times > .sd-ui-host > .badge.overdue { border-color: rgba(251,191,146,.78); background: rgba(255,240,228,.82); color: #8c4a2a; }
-@media (max-width: 620px) { .verification-times > .sd-ui-host > .badge { justify-self: start; } }
-@media (max-width: 700px) { .users-table td > .sd-ui-host > .badge { justify-self: start; } }
-@media (max-width: 390px) { .daily-contingency-field > .sd-ui-host > label { font-size: .78rem; } }
 .verification-times > .sd-ui-host > .badge { justify-self: end; }
 .users-table td > .sd-ui-host > .badge { justify-self: start; }
-@media (max-width: 620px) { .verification-times > .sd-ui-host > .badge { justify-self: start; } }
 @media (max-width: 820px) { .list-item > .sd-ui-host > .badge { grid-column: 2; } }
-@media (max-width: 520px) { .list-item > .sd-ui-host > .badge { justify-self: start; } }
 @media (prefers-reduced-motion: reduce) { .sd-ui, .sd-ui * { animation: none !important; transition: none !important; } }

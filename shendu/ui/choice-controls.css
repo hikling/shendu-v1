@@ -16,8 +16,5 @@
 .sd-choice .sd-choice-group[aria-invalid="true"] .sd-choice-item{border-color:var(--red,#aa2a23)}
 .metric-status-control:has(.sd-choice),.daily-editor .metric-status-control:has(.sd-choice){width:100%;height:auto;min-height:0;align-self:stretch}
 .metric-status-control:has(.sd-choice)>.metric-status-chevron{display:none}
-@media(max-width:620px){
- .sd-choice .sd-choice-item{min-height:40px;font-size:.72rem;padding-block:8px}
-}
 @media(prefers-reduced-motion:reduce){.sd-choice .sd-choice-item{transition:none}}
 body.reduce-motion .sd-choice .sd-choice-item{transition:none}

@@ -18,10 +18,14 @@ cleanup() {
 trap cleanup EXIT
 
 # Use a disposable simulator. The loopback certificate is never installed on the Mac or in the app.
+export SHENDU_SIM_SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
 model=$(xcrun simctl list devices available --json | python3 -c '
-import sys, json
+import os, sys, json
 devices = json.load(sys.stdin)["devices"]
-for key, phones in reversed(list(devices.items())):
+sdk = "iOS-" + os.environ["SHENDU_SIM_SDK"].replace(".", "-")
+runtimes = sorted(devices, key=lambda k: k.endswith(sdk), reverse=True)
+for key in runtimes:
+    phones = devices[key]
     found = [p for p in phones if p["name"].startswith("iPhone ") and p.get("deviceTypeIdentifier")]
     if found and ".iOS-" in key:
         phone = next((p for p in found if "Pro" in p["name"] and "Max" not in p["name"]), found[0])
@@ -59,6 +63,7 @@ openssl req -x509 -newkey rsa:2048 -sha256 -days 1 -nodes -config "$tmp/tls.conf
   -out "$tmp/cert.pem" -keyout "$tmp/key.pem" 2>/dev/null
 openssl x509 -in "$tmp/cert.pem" -out "$tmp/cert.der" -outform der
 xcrun simctl keychain "$device" add-root-cert "$tmp/cert.der"
+touch "$tmp/screenshots"
 python3 Tests/fixture.py "$tmp" &
 server=$!
 for i in {1..50}; do
@@ -70,6 +75,18 @@ for mode in smooth original; do
   flag=NO
   if [[ "$mode" == original ]]; then flag=YES; fi
   xcrun simctl launch "$device" "$bundle" -ShenduOrigin "$origin" -ShenduFullEffects "$flag"
+  if [[ "$mode" == smooth ]]; then
+    for scene in reminder review chapters; do
+      marker="$tmp/capture-$scene"
+      for i in {1..180}; do
+        if [[ -f "$marker" || -f "$tmp/failed" ]]; then break; fi
+        sleep 0.2
+      done
+      xcrun simctl io "$device" screenshot "$out/$scene.png"
+      test -f "$marker"
+      touch "$marker.done"
+    done
+  fi
   for i in {1..35}; do
     if [[ -f "$tmp/$mode" || -f "$tmp/failed" ]]; then break; fi
     sleep 1
@@ -77,6 +94,11 @@ for mode in smooth original; do
   sleep 1
   xcrun simctl io "$device" screenshot "$out/$mode.png"
   test -f "$tmp/$mode"
+  test ! -e "$tmp/failed"
   xcrun simctl terminate "$device" "$bundle"
 done
-echo "iPhone simulator verified native startup, local HTTPS, persistent WebKit cookies, review transitions and both appearance modes."
+echo "Verified startup, HTTPS, cookies, centered dialogs, dock, review navigation and both appearance modes."
+bash Tests/tap-test.sh "$device" "$origin" "$tmp" || {
+  xcrun simctl io "$device" screenshot "$out/tap-failure.png" || true
+  exit 1
+}

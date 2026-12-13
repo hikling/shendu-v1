@@ -1,6 +1,6 @@
 /* The archive, verification and personal pages share the same phone artboard.
    Keep existing controls mounted; the switchers only change the visible pane. */
-@media (max-width: 760px) {
+@media screen {
   #app :is(.history-page, .actions-page, .workspace-page) {
     --workspace-ink: var(--m-ink);
     --workspace-tone: var(--m-main);
@@ -85,7 +85,7 @@
   #app .workspace-page .mobile-workspace-close { width: 44px; padding: 0; border-radius: 50%; font-size: 23px; }
   #app .history-page .history-hero { gap: 6px; }
   #app .history-page .history-hero .history-write { padding-inline: 11px; }
-  #app .history-page .history-hero .history-write .mobile-action-arrow { display: none; }
+  #app .history-page .history-hero .history-write .action-arrow { display: none; }
   #app .history-page h1 { flex-grow: 0; }
   #app .history-page .history-hero-actions { order: 1; margin-left: auto; }
   #app .history-page:not(:has(#history-reset)) .history-archive-visual { display: none; }
@@ -260,7 +260,7 @@
   }
   #app .history-page #history-results-desc { display: none; }
   #app .history-page .archive-section-label { flex-wrap: wrap; gap: 7px; }
-  #app .history-page #history-records-title { font: 620 17px/1.6 var(--mobile-songti); color: var(--m-deep); }
+  #app .history-page #history-records-title { font: 620 17px/1.6 var(--display-songti); color: var(--m-deep); }
   #app .history-page .archive-section-count :is(strong, span) { font: var(--m-label); color: var(--m-sub); }
   #app .history-page .history-reset { min-height: 44px; font-size: 14px; padding: 0; color: var(--m-main); }
 
@@ -373,7 +373,7 @@
   body.sd-surface #app .history-record .is-period-title + .history-record-excerpt {
     min-width: 0;
     color: color-mix(in srgb, var(--record-ink) 56%, #213954);
-    font: 660 clamp(16px, 4.6vw, 18px)/1.5 var(--mobile-songti) !important;
+    font: 660 clamp(16px, 4.6vw, 18px)/1.5 var(--display-songti) !important;
     letter-spacing: .01em;
     overflow-wrap: anywhere;
     text-wrap: pretty;
@@ -480,7 +480,7 @@
   body.sd-surface #app .actions-page .action-reading-plan > p {
     margin: 0;
     color: color-mix(in srgb, var(--record-ink) 77%, #182f41);
-    font: 655 clamp(17px, 5vw, 20px)/1.5 var(--mobile-songti);
+    font: 655 clamp(17px, 5vw, 20px)/1.5 var(--display-songti);
     letter-spacing: .01em;
   }
   #app .actions-page .action-archive-body > .verification-times {
@@ -643,7 +643,7 @@
   }
   @media (max-width: 355px) {
     #app .actions-page :is(.action-record-open, .action-verify-button) { font-size: 13px; }
-    #app .actions-page .action-archive-footer .mobile-action-arrow { display: none; }
+    #app .actions-page .action-archive-footer .action-arrow { display: none; }
     #app .actions-page .action-verify-button:not(:disabled) { padding-inline: 9px; }
   }
   #app .actions-page .action-verify-button:disabled {
@@ -750,7 +750,7 @@
     align-items: baseline;
   }
   #app .date-marks-upcoming-row .date-marks-upcoming-days strong {
-    font: 600 22px/1.25 var(--mobile-songti);
+    font: 600 22px/1.25 var(--display-songti);
     font-variant-numeric: tabular-nums;
     color: var(--m-main);
   }
@@ -834,7 +834,7 @@
     background: var(--m-glass-well);
   }
   #app .date-mark-card .date-mark-metric-pill strong:not(.date-mark-today-value) {
-    font: 620 21px/1.32 var(--mobile-songti);
+    font: 620 21px/1.32 var(--display-songti);
     font-variant-numeric: lining-nums tabular-nums;
   }
   #app .date-mark-card .date-mark-metric-pill strong small { font: 530 13px/1.4 var(--mobile-sans); margin-left: 3px; }
@@ -917,7 +917,7 @@
     transform: translateY(-50%) rotate(45deg);
     opacity: .65;
   }
-  #app .workspace-settings .workspace-setting-enter .mobile-action-arrow { display: none; }
+  #app .workspace-settings .workspace-setting-enter .action-arrow { display: none; }
   #app .workspace-settings .workspace-setting-art { grid-area: 1 / 1; width: 44px; height: 44px; margin: 0; }
   #app .workspace-settings .workspace-setting-copy { grid-area: 1 / 2; min-width: 0; position: static; }
   #app .workspace-settings .settings-menu-item strong,
@@ -1096,7 +1096,7 @@
     background: none;
     box-shadow: none;
   }
-  #app .workspace-page .guide-step b { color: var(--m-main); font: 600 19px/1.35 var(--mobile-songti); }
+  #app .workspace-page .guide-step b { color: var(--m-main); font: 600 19px/1.35 var(--display-songti); }
   #app .workspace-page .guide-step span { font: var(--m-label); color: var(--m-sub); }
   #app .workspace-page .guide-content h3 {
     font: var(--m-section);
@@ -1211,7 +1211,7 @@
     font-size: 16px !important;
   }
   #modal-root .date-marks-dialog .date-mark-solar-arrow { width: 44px; height: 44px; }
-  #modal-root .date-marks-dialog .date-mark-solar-today { min-height: 44px !important; }
+  #modal-root .date-marks-dialog :is(.date-mark-solar-today, .date-mark-solar-close) { min-height: 44px !important; }
   #modal-root .date-marks-dialog .date-mark-solar-presets {
     display: grid;
     grid-template-columns: 1fr 1fr 1.2fr 1fr;
