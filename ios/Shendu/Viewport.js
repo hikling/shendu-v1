@@ -62,7 +62,7 @@
     }, passive);
 
     const root = document.documentElement;
-    const screen = window.visualViewport;
+    const visual = window.visualViewport;
     let frame, revealFrame, editor, checkFocus;
     const writingTypes = new Set(['text', 'number', 'email', 'url', 'tel', 'password', 'search']);
     function activeField() {
@@ -91,8 +91,8 @@
       if (!box.width || !box.height) return;
       const modal = field.closest('#modal-root .sd-dialog.modal');
       if (!modal && field.closest('#modal-root')) return;
-      const top = Math.max(0, screen?.offsetTop || 0);
-      const height = screen?.height || window.innerHeight;
+      const top = Math.max(0, visual?.offsetTop || 0);
+      const height = visual?.height || window.innerHeight;
       let start = top + 12, end = top + height - 14;
       if (modal) {
         const area = modal.getBoundingClientRect();
@@ -135,14 +135,30 @@
       if (!revealFrame) revealFrame = requestAnimationFrame(reveal);
     }
 
+    // The native browser fills the iPhone at scale 1. On a later keyboard
+    // opening WebKit can shrink innerHeight to visualViewport.height. Use
+    // the matching display axis, including when the phone rotates mid-edit.
+    let previousWidth, restingHeight = 0;
+    function fullHeight() {
+      const width = Math.round(window.innerWidth);
+      const display = window.screen;
+      if (previousWidth !== width) restingHeight = 0;
+      previousWidth = width;
+      // Preserve the last matched height if the display briefly reports
+      // stale dimensions during a keyboard or rotation transition.
+      if (display?.width === width && display.height) restingHeight = display.height;
+      else if (display?.height === width && display.width) restingHeight = display.width;
+      else restingHeight = Math.max(restingHeight, window.innerHeight);
+      return restingHeight;
+    }
     let lastHeight, lastTop, lastCovered;
     function layout() {
       frame = 0;
-      const height = Math.round(screen?.height || window.innerHeight);
-      const top = Math.max(0, Math.round(screen?.offsetTop || 0));
+      const height = Math.round(visual?.height || window.innerHeight);
+      const top = Math.max(0, Math.round(visual?.offsetTop || 0));
       // A keyboard may pan the visual viewport as well as shrink it.
       // The remaining gap below the viewport can be zero while typing.
-      const covered = Math.max(0, window.innerHeight - height);
+      const covered = Math.max(0, Math.round(fullHeight() - height));
       const keyboard = covered > 80;
       const resized = height !== lastHeight || covered !== lastCovered;
       if (!checkFocus && !resized && top === lastTop) return;
@@ -192,8 +208,8 @@
       requestReveal();
     });
     document.addEventListener('compositionend', requestReveal);
-    screen?.addEventListener('resize', schedule, {passive: true});
-    screen?.addEventListener('scroll', schedule, {passive: true});
+    visual?.addEventListener('resize', schedule, {passive: true});
+    visual?.addEventListener('scroll', schedule, {passive: true});
     window.addEventListener('resize', schedule, {passive: true});
     window.addEventListener('pageshow', schedule);
     layout();

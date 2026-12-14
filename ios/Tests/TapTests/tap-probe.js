@@ -51,6 +51,9 @@ async function until(condition, label) {
   }
   throw new Error((typeof label === 'function' ? label() : label) + ' at step ' + index);
 }
+// The simulator stays in portrait. Compare to its actual resting height
+// independently of the application signal, even when innerHeight shrinks.
+const restingHeight = innerHeight;
 const hasKeyboard = () => document.documentElement.hasAttribute('data-ios-keyboard');
 function finishInput(field) {
   // Move focus inside a trapped dialog. Background focus is deliberately
@@ -62,7 +65,7 @@ function finishInput(field) {
 async function dismissed() {
   let stable = 0;
   await until(() => {
-    const closed = !hasKeyboard() && innerHeight - visualViewport.height < 80 &&
+    const closed = !hasKeyboard() && Math.abs(restingHeight - visualViewport.height) < 8 &&
       visualViewport.offsetTop < 2 && document.activeElement?.localName !== 'textarea';
     stable = closed ? stable + 1 : 0;
     return stable >= 8;
@@ -79,10 +82,14 @@ function checkActions() {
   }
 }
 async function checkInput(field, [scene, text]) {
+  const metrics = () => new URLSearchParams({
+    focused: field === document.activeElement, keyboard: hasKeyboard(), length: field.value.length,
+    width: innerWidth, layout: innerHeight, resting: restingHeight, visual: Math.round(visualViewport.height),
+    display: screen.width + 'x' + screen.height, covered: document.documentElement.style.getPropertyValue('--ios-covered')
+  });
   await until(() => field === document.activeElement && hasKeyboard() &&
-    (!text || field.value.trim() === text), () => 'Waiting for ' + scene +
-    ' focus=' + (field === document.activeElement) + ' keyboard=' + hasKeyboard() +
-    ' length=' + field.value.length + ' height=' + Math.round(visualViewport.height));
+    restingHeight - visualViewport.height > 80 && (!text || field.value.trim() === text),
+    () => 'Waiting for ' + scene + ' ' + metrics());
   await pause(550);
   const area = field.closest('.sd-dialog')?.getBoundingClientRect();
   const box = field.getBoundingClientRect();
@@ -99,7 +106,7 @@ async function checkInput(field, [scene, text]) {
     throw new Error('Chapter bar still showing while writing');
   }
   checkScale();
-  await fetch('/capture-' + scene);
+  await fetch('/capture-' + scene + '?' + metrics());
   finishInput(field);
   await dismissed();
   if (footer) await until(() => footer.offsetHeight && footer.hasAttribute('data-ios-material'),

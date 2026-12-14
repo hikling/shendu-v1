@@ -258,6 +258,7 @@ test('only a short software keyboard viewport reclaims the primary dock', async 
   ready();
   for (const [layout, height, display] of [[844, 410, 'block'], [390, 142, 'none'],
     [568, 217, 'none'], [390, 390, 'block'], [844, 844, 'block']]) {
+    window.innerWidth = layout === 390 ? 844 : layout === 568 ? 320 : 390;
     window.innerHeight = layout;
     viewport.height = height;
     viewport.dispatchEvent(new window.Event('resize'));
@@ -290,4 +291,55 @@ test('a keyboard pan beyond the first line lets WebKit reveal it without negativ
   field.dispatchEvent(new window.Event('input', {bubbles: true}));
   drain(frames);
   assert.equal(calls.length, 1);
+});
+
+test('reopening the keyboard still covers the iPhone when WebKit shrinks both viewport heights', t => {
+  const {window, viewport, frames, ready, style} = page(t, '');
+  const {document, Event} = window;
+  const root = document.documentElement;
+  window.innerWidth = 402;
+  window.innerHeight = viewport.height = 874;
+  document.getElementById('app').innerHTML = '<div id="daily-editor"><textarea></textarea><textarea></textarea></div>';
+  const editor = document.getElementById('daily-editor');
+  const [first, second] = editor.children;
+  function resize(inner, visible, expected) {
+    window.innerHeight = inner;
+    viewport.height = visible;
+    viewport.dispatchEvent(new Event('resize'));
+    drain(frames);
+    assert.equal(style.getPropertyValue('--ios-covered'), expected + 'px');
+    assert.equal(root.hasAttribute('data-ios-keyboard'), expected > 0);
+    assert.equal(editor.hasAttribute('data-ios-editing'), expected > 0);
+  }
+  ready();
+  first.focus();
+  resize(874, 471, 403);
+  first.blur();
+  resize(874, 874, 0);
+  second.focus();
+  resize(471, 471, 403);
+  resize(435, 435, 439);
+  resize(874, 874, 0);
+});
+
+test('a screen rotation while composing uses the matching full-screen dimension', t => {
+  const {window, viewport, frames, ready, style} = page(t, '');
+  Object.defineProperties(window.screen, {width: {value: 402, writable: true}, height: {value: 874}});
+  window.innerWidth = 402;
+  window.innerHeight = viewport.height = 471;
+  ready();
+  assert.equal(style.getPropertyValue('--ios-covered'), '403px');
+  window.screen.width = 0;
+  window.innerHeight = viewport.height = 435;
+  viewport.dispatchEvent(new window.Event('resize'));
+  drain(frames);
+  assert.equal(style.getPropertyValue('--ios-covered'), '439px', 'keep the matched height on a transient mismatch');
+  window.screen.width = 402;
+  for (const [width, height, expected] of [[874, 151, 251], [874, 402, 0], [402, 471, 403], [402, 874, 0]]) {
+    window.innerWidth = width;
+    window.innerHeight = viewport.height = height;
+    window.dispatchEvent(new window.Event('resize'));
+    drain(frames);
+    assert.equal(style.getPropertyValue('--ios-covered'), expected + 'px');
+  }
 });

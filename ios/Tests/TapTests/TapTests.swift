@@ -58,13 +58,11 @@ final class TapTests: XCTestCase {
                     app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
                     if steps[index] == "result" || steps[index] == "adjustment" {
                         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20))
-                        if steps[index] == "result" {
-                            // A fresh simulator can present the one-time QuickPath
-                            // introduction over the keys. The fixture has no such button.
-                            let intro = app.buttons["Continue"]
-                            if intro.waitForExistence(timeout: 2), intro.isHittable {
-                                intro.tap()
-                            }
+                        // QuickPath can introduce itself on either of the first
+                        // two keyboard presentations of a new simulator.
+                        let intro = app.buttons["Continue"]
+                        if intro.waitForExistence(timeout: 2), intro.isHittable {
+                            intro.tap()
                         }
                         app.typeText(steps[index] == "result" ? "20" : "30")
                     }
