@@ -47,6 +47,7 @@ def verify(ipa, client_dir=None):
             require("_CodeSignature" not in name and path.suffix not in
                     {".mobileprovision", ".p12", ".p8", ".cer", ".pem", ".sqlite", ".key"}, "Unexpected private file")
         info = plistlib.loads(bundle.read(prefix + "Info.plist"))
+        require(info.get("UIUserInterfaceStyle", "Automatic") == "Automatic", "Forced device appearance")
         require(info["CFBundleIdentifier"] == "app.shendu.personal" and info["CFBundleExecutable"] == "Shendu",
                 "Incorrect bundle identity")
         require(info["CFBundleDisplayName"] == "慎独" and info["CFBundlePackageType"] == "APPL", "Wrong bundle")
@@ -60,7 +61,7 @@ def verify(ipa, client_dir=None):
         source = Path(__file__).resolve().parents[1] / "Shendu" / "Fluid.js"
         require(bundle.read(prefix + "Fluid.js").replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"),
                 "Wrong performance script")
-        require((info["CFBundleShortVersionString"], str(info["CFBundleVersion"])) == ("1.1.3", "5"),
+        require((info["CFBundleShortVersionString"], str(info["CFBundleVersion"])) == ("1.1.4", "6"),
                 "Wrong iPhone client version")
         resources = {item[len(prefix + "Client/"):] for item in names if item.startswith(prefix + "Client/")}
         require(resources == {"Client.js", "Viewport.js", "GlassChrome.js", "Rules.json", "licenses.txt"},
@@ -74,7 +75,7 @@ def verify(ipa, client_dir=None):
         require("data:image/png;base64," + base64.b64encode(mark).decode("ascii") in script,
                 "Missing bundled mountain artwork")
         for marker in ("data-ios-material", "mobile-ios-tabbar", "phone-chapter-picker", "phone-recaps", "--m-overlay-blur",
-                       "/.shendu/iphone-settings", "data-ios-editing", "data-ios-keyboard", "#verify-form",
+                       "/.shendu/iphone-settings", "data-ios-editing", "data-ios-keyboard", "#verify-form", "prefers-color-scheme: dark",
                        "data:image/svg+xml;base64,", "shenduClient"):
             require(marker in script, "Missing iPhone behavior " + marker)
         for marker in ("phone-nav-handle", "上滑打开导航", "test_session=local", "tap-probe.js", "review-smoke.js", "/tap-ready", "/capture-verify"):

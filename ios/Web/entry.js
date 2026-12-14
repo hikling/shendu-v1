@@ -9,6 +9,5 @@ startApp({
   overview: renderOverview,
   archive: syncPhoneArchives,
   restore: restoreArchivePosition,
-  review: createReviewLayout,
-  saveButton: '<button type="button" class="mobile-review-top-save" id="save-draft" aria-label="保存草稿">保存</button>'
+  review: createReviewLayout
 });

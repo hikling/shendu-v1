@@ -18,6 +18,8 @@ const dailyGuides = {
 
 const icon = body => `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 const listIcon = icon('<path d="M4 5h1m-1 7h1m-1 7h1M9 5h11M9 12h11M9 19h11"/>');
+const saveIcon = icon('<path d="M12 3v11m-4-4 4 4 4-4M7 9H5L3 15v5h18v-5l-2-6h-2M3 15h5l1.5 2h5l1.5-2h5"/>');
+const trashIcon = icon('<path d="M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7"/>');
 const lockIcon = icon('<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/>');
 const checkIcon = icon('<path d="m4 12 5 5L20 6"/>');
 const rightIcon = icon('<path d="m9 5 7 7-7 7"/>');
@@ -42,6 +44,26 @@ function mountPhoneChapters(flow, {type, date, currentYear, historical, locked, 
   banner.className = 'mobile-chapter-chrome mobile-chapter-banner';
   banner.innerHTML = '<div class="mobile-chapter-copy"><h2 class="mobile-chapter-title" tabindex="-1"></h2><p class="mobile-chapter-quote"></p></div><div class="mobile-chapter-art" aria-hidden="true"><img alt="" width="160" height="160" draggable="false"></div>';
   flow.querySelector('.daily-editor-content').before(banner);
+
+  // Move the original controls once so their existing click handlers,
+  // save guards and delete confirmation remain in charge.
+  const top = flow.querySelector('.daily-top-actions');
+  const exit = top.querySelector('[data-daily-exit]');
+  const footer = flow.querySelector('.daily-flow-footer');
+  const actions = footer.querySelector('.daily-flow-actions');
+  const save = actions.querySelector('#save-draft');
+  const remove = actions.querySelector('#delete-draft');
+  exit.setAttribute('aria-label', '返回');
+  if (save) {
+    save.setAttribute('aria-label', '保存草稿');
+    save.innerHTML = saveIcon + '保存';
+    footer.prepend(save);
+  }
+  if (remove) {
+    remove.setAttribute('aria-label', '删除草稿');
+    remove.innerHTML = trashIcon;
+    top.append(remove);
+  }
 
   const time = flow.querySelector('.daily-flow-head time');
   const originalDate = time.textContent;
@@ -82,7 +104,7 @@ function mountPhoneChapters(flow, {type, date, currentYear, historical, locked, 
   picker.className = 'phone-chapter-picker';
   picker.setAttribute('aria-haspopup', 'dialog');
   picker.innerHTML = listIcon + '<span></span>';
-  const desktopStatus = flow.querySelector('.daily-flow-footer .save-state');
+  const desktopStatus = footer.querySelector('.save-state');
   desktopStatus.hidden = true;
   desktopStatus.before(picker);
   let sheet;
@@ -120,6 +142,13 @@ function mountPhoneChapters(flow, {type, date, currentYear, historical, locked, 
     meta.replaceWith(time);
     banner.remove();
     picker.remove();
+    exit.removeAttribute('aria-label');
+    for (const control of [save, remove]) {
+      if (!control) continue;
+      control.textContent = control.getAttribute('aria-label');
+      control.removeAttribute('aria-label');
+      actions.prepend(control);
+    }
     for (const [field, placeholder] of emptyFields) field.placeholder = placeholder;
     desktopStatus.hidden = false;
     delete flow.phoneChapters;

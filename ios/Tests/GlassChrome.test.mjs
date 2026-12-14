@@ -22,6 +22,11 @@ function fixture(t, handler = async () => 'liquid', url = 'https://example.test/
     posts.push(JSON.parse(JSON.stringify(info)));
     return handler(info);
   }}}};
+  const appearance = new window.EventTarget();
+  window.matchMedia = query => {
+    assert.equal(query, '(prefers-color-scheme: dark)');
+    return appearance;
+  };
   window.requestAnimationFrame = callback => queue.push(callback);
   window.ResizeObserver = class {observe() {} disconnect() {}};
   window.visualViewport = Object.assign(new window.EventTarget(), {height: window.innerHeight, scale: 1, offsetTop: 0});
@@ -41,7 +46,7 @@ function fixture(t, handler = async () => 'liquid', url = 'https://example.test/
   layout(bar);
   if (started) document.documentElement.dataset.shenduClient = 'iphone';
   window.eval(source);
-  return {window, document, Event, app, bar, posts, flush, layout};
+  return {window, document, Event, app, bar, posts, flush, layout, appearance};
 }
 
 test('a single native surface keeps the original hit targets and sends no text or scroll events', async t => {
@@ -69,6 +74,24 @@ test('a single native surface keeps the original hit targets and sends no text o
   assert.equal(posts.length, 2);
   assert.equal(posts[1].items[1].selected, true);
   assert.equal(posts[1].items[2].count, 7);
+});
+
+test('a live system appearance change sends the new native tint just once with unchanged hit targets', async t => {
+  const {document, Event, bar, posts, flush, appearance} = fixture(t);
+  await flush();
+  document.documentElement.style.setProperty('--m-main', '#88dfd1');
+  appearance.dispatchEvent(new Event('change'));
+  await flush();
+  assert.equal(posts[1].tint, 0x88dfd1);
+  assert.deepEqual(posts[1].items, posts[0].items);
+  assert.equal(bar.dataset.iosMaterial, 'liquid');
+  appearance.dispatchEvent(new Event('change'));
+  await flush();
+  assert.equal(posts.length, 2);
+  document.documentElement.style.setProperty('--m-main', '#123abc');
+  appearance.dispatchEvent(new Event('change'));
+  await flush();
+  assert.equal(posts[2].tint, posts[0].tint);
 });
 
 test('modal, keyboard and popover suppression keeps the underlying controls available afterwards', async t => {
@@ -104,7 +127,7 @@ test('swapping pages hides stale glass and recognizes chapter counts without exp
   const {app, bar, posts, flush, layout} = fixture(t);
   await flush();
   app.innerHTML = `<div id="daily-editor"><textarea>secret note</textarea><footer class="daily-flow-footer">
-    <button data-daily-back>返回</button><button class="phone-chapter-picker">1 / 4</button>
+    <button id="save-draft">保存</button><button class="phone-chapter-picker">1 / 4</button>
     <button data-daily-next>下一章</button><button id="complete-record" hidden>完成并锁定</button>
     <button id="unknown">unexpected</button></footer></div>`;
   const footer = app.querySelector('footer');
@@ -115,16 +138,24 @@ test('swapping pages hides stale glass and recognizes chapter counts without exp
   footer.querySelector('#unknown').remove();
   await flush();
   assert.equal(footer.dataset.iosMaterial, 'liquid');
-  assert.deepEqual(posts.at(-1).items.map(item => item.key), ['back', 'chapters', 'next']);
+  assert.deepEqual(posts.at(-1).items.map(item => item.key), ['save', 'chapters', 'next']);
   assert.equal(posts.at(-1).items[1].index, 1);
   assert.equal(posts.at(-1).items[1].count, 4);
   assert.ok(!JSON.stringify(posts).includes('secret'));
-  footer.querySelector('[data-daily-back]').textContent = '上一章';
+  const save = footer.querySelector('#save-draft');
+  save.disabled = true;
+  save.textContent = '正在保存…';
+  await flush();
+  assert.equal(posts.at(-1).items[0].key, 'save');
+  assert.equal(posts.at(-1).items[0].disabled, true);
+  assert.ok(!JSON.stringify(posts).includes('正在保存'));
+  save.disabled = false;
+  save.textContent = '保存';
   footer.querySelector('.phone-chapter-picker').textContent = '4 / 4';
   footer.querySelector('[data-daily-next]').hidden = true;
   footer.querySelector('#complete-record').hidden = false;
   await flush();
-  assert.deepEqual(posts.at(-1).items.map(item => item.key), ['previous', 'chapters', 'complete']);
+  assert.deepEqual(posts.at(-1).items.map(item => item.key), ['save', 'chapters', 'complete']);
   assert.equal(posts.at(-1).items[1].index, 4);
 });
 
@@ -199,7 +230,8 @@ test('startup is acknowledged once when the initial dialog keeps the dock hidden
 test('an edit removes native chapters once before the keyboard pans and restores them on dismissal', async t => {
   const {app, document, window, Event, posts, flush, layout} = fixture(t);
   app.innerHTML = '<section id="daily-editor"><textarea></textarea><footer class="daily-flow-footer">' +
-    '<button data-daily-back>返回</button><button data-daily-next>下一章</button></footer></section>';
+    '<button id="save-draft">保存</button><button class="phone-chapter-picker">1 / 4</button>' +
+    '<button data-daily-next>下一章</button></footer></section>';
   const editor = app.firstElementChild;
   const footer = editor.querySelector('footer');
   layout(footer);

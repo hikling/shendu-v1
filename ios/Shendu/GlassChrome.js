@@ -27,14 +27,11 @@
   let modal, waitingForPan = false;
 
   function identify(button) {
-    if (button.hasAttribute('data-daily-back')) {
-      const title = button.textContent.trim();
-      return title === '返回' ? 'back' : title === '上一章' ? 'previous' : null;
-    }
+    if (button.id === 'save-draft') return 'save';
+    if (button.hasAttribute('data-daily-back')) return 'previous';
     if (button.hasAttribute('data-daily-next')) return 'next';
     if (button.classList.contains('phone-chapter-picker')) return 'chapters';
     if (button.id === 'complete-record') return 'complete';
-    if (button.id === 'delete-draft') return 'delete';
     if (button.id === 'daily-finish') return 'finish';
     return tabs.includes(button.dataset.mobileTab) ? button.dataset.mobileTab : null;
   }
@@ -133,6 +130,9 @@
   observer.observe(root, {attributes: true, attributeFilter: ['data-ios-keyboard']});
   observer.observe(app, {childList: true, attributes: true, attributeFilter: ['inert', 'aria-hidden']});
   observer.observe(document.body, {childList: true, attributes: true, attributeFilter: ['style', 'class', 'data-scroll-locked']});
+  // The geometry often stays identical across an appearance change.
+  // Read the new CSS accent in the next frame without touching the page.
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', schedule);
   window.addEventListener('resize', schedule, {passive: true});
   window.visualViewport?.addEventListener('resize', schedule, {passive: true});
   // The final keyboard pan can finish after the last resize. Ignore

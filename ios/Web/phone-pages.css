@@ -388,7 +388,7 @@
   body.sd-surface #app .history-record .is-period-title + .history-record-excerpt {
     min-width: 0;
     color: color-mix(in srgb, var(--record-ink) 56%, #213954);
-    font: 660 clamp(16px, 4.6vw, 18px)/1.5 var(--display-songti) !important;
+    font: var(--m-archive-copy) !important;
     letter-spacing: .01em;
     overflow-wrap: anywhere;
     text-wrap: pretty;
@@ -811,8 +811,8 @@
   #app .date-marks-page .date-mark-list { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   #app .date-marks-page .date-mark-empty { padding: var(--m-pad); line-height: 1.6; font-size: 14px; color: var(--m-sub); }
 
-  /* A single pale gradient carries the desktop palette across the full
-     cover. Dark type stays legible where a long title wraps. */
+  /* Keep the shared date-marks.css cover, highlights and rings intact.
+     Only the spacing and shadow treatment change on the phone. */
   #app .date-marks-page .date-mark-card {
     --stamp: clamp(55px, 16.7vw, 65px);
     --inset: clamp(13px, 4.35vw, 17px);
@@ -826,18 +826,8 @@
     padding: 12px 15px 11px calc(var(--inset) + var(--stamp) + 13px);
     min-height: 92px;
     gap: 9px;
-    background: linear-gradient(126deg, var(--c-tint-deep), var(--c-tint) 52%, var(--c-tint-border));
     box-shadow: none;
   }
-  @supports (color: color-mix(in srgb, black, white)) {
-    #app .date-marks-page .date-mark-cover {
-      background: linear-gradient(126deg,
-        color-mix(in srgb, var(--c-a) 48%, white),
-        color-mix(in srgb, var(--c-b) 36%, white) 52%,
-        color-mix(in srgb, var(--c-c) 48%, white));
-    }
-  }
-  #app .date-mark-cover::before, #app .date-mark-cover::after { content: none; }
   #app .date-mark-cover .date-mark-pill {
     max-width: 100%;
     min-height: 25px;
@@ -851,7 +841,6 @@
   #app .date-mark-cover .date-mark-pill i { flex: none; }
   body.sd-surface #app .date-mark-card .date-mark-cover h3 {
     margin: 0;
-    color: #152f40;
     font: 700 clamp(19px, 5.1vw, 21px)/1.44 var(--mobile-sans) !important;
     text-shadow: none;
     letter-spacing: .02em;
@@ -1236,6 +1225,14 @@
     color: var(--m-sub);
   }
   #modal-root .date-marks-dialog :is(.date-mark-avatar-groups button, [role="radio"]) { min-height: 44px; }
+  /* Give the percentage-sized image a definite square before decoding.
+     The radio covers 44pt inside the two-point border. */
+  #modal-root .date-marks-dialog .date-mark-avatar-option {
+    box-sizing: border-box;
+    place-self: center;
+    width: 48px;
+    height: 48px;
+  }
   /* A single row would leave only ~40px for the actual Gregorian date at 320px. */
   #modal-root .date-marks-dialog .date-mark-solar-bar {
     display: grid;

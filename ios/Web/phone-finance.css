@@ -131,7 +131,7 @@
       .finance-day-cards, .finance-day-detail, .finance-annual-card, .finance-annual-spread) {
     min-width: 0;
     border: 1px solid var(--m-rim);
-    border-top-color: #fffe;
+    border-top-color: var(--m-highlight, #fffe);
     border-radius: var(--m-radius);
     background: var(--m-glass-surface);
     box-shadow: var(--m-shadow-glass);

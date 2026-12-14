@@ -49,11 +49,24 @@ async function ready() {
   await settle();
 }
 
+async function appearance(dark) {
+  await waitFor(() => matchMedia('(prefers-color-scheme: dark)').matches === dark &&
+    !!getComputedStyle(document.documentElement).getPropertyValue('--night-paper').trim() === dark,
+    dark ? 'system dark palette' : 'system light palette');
+  await settle();
+}
+
+function readingSize(node) {
+  const size = parseFloat(getComputedStyle(node).fontSize);
+  check(size >= 15 && size <= 16.1, 'Reading text size ' + size);
+}
+
 async function exercise() {
   const persisted = document.cookie.includes('test_session=local');
   document.cookie = 'test_session=local; Path=/; Max-Age=600; Secure; SameSite=Strict';
   await waitFor(() => select('.opening-close') && select('.phone-recap'), 'opening reminder and recaps');
   const active = !!select('#shendu-fluid');
+  await appearance(!active);
   check(document.documentElement.dataset.shenduClient === 'iphone', 'Did not start the bundled client');
   check(!select('.phone-nav-handle'), 'Stale gesture control');
   check(visualViewport.scale === 1 && innerWidth < 760, 'Incorrect viewport');
@@ -105,6 +118,7 @@ async function exercise() {
   // and never mount a separate component for every record in the archive.
   const dock = select('.mobile-ios-tabbar');
   const recap = select('.phone-recap');
+  readingSize(recap.querySelector('.phone-recap-copy'));
   const radius = parseFloat(getComputedStyle(recap).borderTopLeftRadius);
   check(radius > 0 && radius < 30 && radius < recap.offsetHeight / 3, 'Capsule-shaped recap');
   check(document.querySelectorAll('.phone-recap').length === 75, 'Missing verified days');
@@ -112,6 +126,10 @@ async function exercise() {
     recap.scrollIntoView({block: 'center', behavior: 'instant'});
     await ready();
     await fetch('/capture-recaps');
+    await fetch('/capture-recaps-dark');
+    await appearance(true);
+    await material('.mobile-ios-tabbar');
+    check(recap.isConnected && dock.isConnected, 'Appearance replaced the overview');
     scrollTo({top: 0, behavior: 'instant'});
     await settle();
   }
@@ -129,6 +147,14 @@ async function exercise() {
     }
   }
   await settle();
+  if (active) {
+    dock.querySelector('[data-mobile-tab="history"]').click();
+    await waitFor(() => select('.history-record'), 'reading history');
+    await ready();
+    const title = select('.history-record-title');
+    readingSize(title.classList.contains('is-period-title') ? select('.history-record-excerpt') : title);
+    await fetch('/capture-history-dark');
+  }
   dock.querySelector('[data-mobile-tab="date-marks"]').click();
   await waitFor(() => select('.date-mark-card .date-mark-cover h3'), 'anniversary cover');
   await ready();
@@ -137,12 +163,32 @@ async function exercise() {
   const cover = card.querySelector('.date-mark-cover');
   check(getComputedStyle(card).boxShadow === 'none' && getComputedStyle(cover).boxShadow === 'none' &&
         getComputedStyle(cover.querySelector('h3')).textShadow === 'none', 'Anniversary shadow');
-  check(getComputedStyle(cover).backgroundImage.startsWith('linear-gradient(') &&
-        getComputedStyle(cover, '::after').content === 'none', 'Anniversary gradient missing or covered');
+  const gradient = getComputedStyle(cover).backgroundImage;
+  check(gradient.includes('radial-gradient(') && gradient.includes('linear-gradient(') &&
+        ['::before', '::after'].every(p => !['none', 'normal'].includes(getComputedStyle(cover, p).content)) &&
+        getComputedStyle(cover.querySelector('h3')).color === 'rgb(255, 255, 255)', 'Missing website cover');
   if (active) {
     card.scrollIntoView({block: 'center', behavior: 'instant'});
     await ready();
+    await fetch('/capture-anniversaries-dark');
     await fetch('/capture-anniversaries');
+    await appearance(false);
+    check(card.isConnected && getComputedStyle(cover).backgroundImage === gradient, 'System recolored the cover');
+    select('[data-date-action="create"][data-mark-kind="anniversary"]').click();
+    await waitFor(() => select('.date-mark-avatar-option img'), 'illustration form');
+    const group = select('.date-mark-avatar-options');
+    group.scrollIntoView({block: 'center', behavior: 'instant'});
+    await ready();
+    await fetch('/capture-avatars');
+    await fetch('/capture-avatars-dark');
+    await appearance(true);
+    check(group.isConnected, 'Appearance reset the form');
+    for (const node of group.querySelectorAll('.date-mark-avatar-option, img')) {
+      const box = node.getBoundingClientRect();
+      check(box.width >= 36 && Math.abs(box.width - box.height) < 1, 'Stretched illustration');
+    }
+    select('.modal-close').click();
+    await waitFor(() => !select('#app[inert]') && !select('#modal-root .modal'), 'dismiss illustrations');
   }
   dock.querySelector('[data-mobile-tab="overview"]').click();
   await waitFor(() => select('.phone-recap'), 'return to recaps');
@@ -153,7 +199,13 @@ async function exercise() {
   await material('.daily-flow-footer');
   reachable('.phone-chapter-picker');
   reachable('[data-daily-next]');
-  if (active) await fetch('/capture-review');
+  check(!select('#save-draft') && select('[data-daily-back]').disabled, 'Incorrect read-only actions');
+  if (active) {
+    await fetch('/capture-review-dark');
+    await fetch('/capture-review');
+    await appearance(false);
+    await material('.daily-flow-footer');
+  }
   select('.phone-chapter-picker').click();
   await waitFor(() => select('.phone-chapter-sheet'), 'chapter menu');
   await dialog();
@@ -170,11 +222,13 @@ async function exercise() {
     const start = performance.now();
     select(selector).click();
     await waitFor(() => previous !== root.dataset.dailyCurrentPrompt && !root.dataset.reviewTransition, name);
+    if (name === 'next') readingSize(select('.daily-pane:not([hidden]) .daily-prompt textarea[readonly]'));
     check(!copy.inert && !root.reviewTransition?.busy, 'Transition still blocking input');
     await frame();
     times.push(Math.round(performance.now() - start));
   }
-  select('[data-daily-back]').click();
+  reachable('[data-daily-exit]');
+  select('[data-daily-exit]').click();
   await waitFor(() => select('.phone-recap') && select('.mobile-ios-tabbar'), 'overview return');
   await ready();
   scrollTo({top: 0, behavior: 'instant'});

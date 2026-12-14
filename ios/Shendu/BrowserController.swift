@@ -27,7 +27,6 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        overrideUserInterfaceStyle = .light
         view.backgroundColor = Palette.paper
         spinner.color = Palette.teal
         spinner.hidesWhenStopped = true
@@ -185,7 +184,10 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         message.font = .preferredFont(forTextStyle: .body)
         message.adjustsFontForContentSizeCategory = true
         recovery.addArrangedSubview(message)
-        let retry = UIButton(configuration: .filled())
+        var retryStyle = UIButton.Configuration.filled()
+        retryStyle.baseBackgroundColor = Palette.teal
+        retryStyle.baseForegroundColor = Palette.onAccent
+        let retry = UIButton(configuration: retryStyle)
         retry.setTitle("重新连接", for: .normal)
         retry.addTarget(self, action: #selector(reconnect), for: .touchUpInside)
         let edit = UIButton(type: .system)

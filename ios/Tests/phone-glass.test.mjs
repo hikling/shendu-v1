@@ -3,61 +3,97 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {JSDOM} from './dom.mjs';
 
-function luminance(rgb) {
-  const linear = rgb.map(channel => {
-    const c = channel / 255;
-    return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
-  });
-  return .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2];
-}
+const css = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const web = css('../../shendu/public/date-marks.css');
+const phone = [css('../Web/compact.css'), css('../Web/mobile-ui.css'), css('../Web/phone-pages.css')].join('\n');
 
-test('iPhone anniversary covers have one shadowless gradient with readable titles for every palette', t => {
-  const {window} = new JSDOM('<body class="sd-surface"><main id="app"><section class="date-marks-page">' +
-    '<article class="date-mark-card"><header class="date-mark-cover"><span class="date-mark-pill"></span>' +
-    '<h3>纪念日</h3></header><div class="date-mark-stamp"></div></article></section></main>');
+function fixture(t, markup) {
+  const {window} = new JSDOM('<body class="sd-surface">' + markup + '</body>');
   t.after(() => window.close());
   const doc = window.document;
-  const addStyle = path => {
+  function add(source) {
     const tag = doc.createElement('style');
-    tag.textContent = readFileSync(new URL(path, import.meta.url), 'utf8');
+    tag.textContent = source;
     doc.head.append(tag);
     return tag;
-  };
-  addStyle('../../shendu/public/date-marks.css');
-  const pages = addStyle('../Web/phone-pages.css');
-  // jsdom does not evaluate device media or resolve custom properties in gradients.
-  const rules = [...pages.sheet.cssRules].filter(rule => rule.conditionText === 'screen')
-    .flatMap(rule => [...rule.cssRules]);
-  const modern = rules.filter(rule => rule.conditionText?.includes('color-mix')).flatMap(rule => [...rule.cssRules]);
-  pages.textContent = [...rules, ...modern].map(rule => rule.cssText).join('\n');
+  }
+  // jsdom does not activate screen media queries.
+  function applyPhone(source = phone, width = 393) {
+    const tag = add(source);
+    const rules = [...tag.sheet.cssRules].filter(rule => {
+      const max = rule.conditionText?.match(/^\(max-width:\s*(\d+)px\)$/);
+      return rule.conditionText === 'screen' || (max && width <= Number(max[1]));
+    }).flatMap(rule => [...rule.cssRules]);
+    const modern = rules.filter(rule => rule.conditionText?.includes('color-mix')).flatMap(rule => [...rule.cssRules]);
+    tag.textContent = [...rules, ...modern].map(rule => rule.cssText).join('\n');
+    return [...tag.sheet.cssRules].filter(rule => rule.selectorText);
+  }
+  return {doc, add, applyPhone, style: selector => window.getComputedStyle(doc.querySelector(selector))};
+}
+
+test('anniversary covers use the original desktop highlights, rings and palette without shadows', t => {
+  const {doc, add, applyPhone, style} = fixture(t, '<main id="app"><section class="date-marks-page">' +
+    '<article class="date-mark-card"><div class="date-mark-cover"><span class="date-mark-pill"></span>' +
+    '<h3>纪念日</h3></div><div class="date-mark-stamp"></div></article></section></main>');
+  const desktop = add(web);
   const card = doc.querySelector('.date-mark-card');
-  for (const element of [card, ...card.querySelectorAll('.date-mark-cover, .date-mark-pill, .date-mark-stamp')]) {
-    assert.equal(window.getComputedStyle(element).boxShadow, 'none', element.className);
+  const colors = () => Array.from({length: 10}, (_, index) => {
+    card.dataset.palette = String(index);
+    const palette = style('.date-mark-card');
+    return ['--c-a', '--c-b', '--c-c'].map(name => palette.getPropertyValue(name).trim());
+  });
+  const expected = colors();
+  assert.equal(new Set(expected.map(row => row.join())).size, 10);
+  // jsdom drops multilayer gradients containing var(). Resolve the stops
+  // from a real card before comparing the two cascades.
+  const palette = style('.date-mark-card');
+  const resolveStops = source => source.replace(/var\((--c-[\w-]+)\)/g, (_, name) =>
+    palette.getPropertyValue(name).trim());
+  desktop.textContent = resolveStops(web);
+  const gradient = style('.date-mark-cover').backgroundImage;
+  assert.match(gradient, /^radial-gradient\(.+linear-gradient\(/);
+  const title = style('h3').color;
+  const rules = applyPhone(resolveStops(phone));
+  assert.deepEqual(colors(), expected);
+  assert.equal(style('.date-mark-cover').backgroundImage, gradient);
+  assert.equal(style('h3').color, title);
+  assert.equal(rules.some(rule => /\.date-mark-cover::(before|after)/.test(rule.selectorText)), false);
+  for (const selector of ['.date-mark-card', '.date-mark-cover', '.date-mark-pill', '.date-mark-stamp']) {
+    assert.equal(style(selector).boxShadow, 'none', selector);
   }
   assert.equal(rules.find(rule => rule.selectorText?.endsWith('.date-mark-cover h3')).style.textShadow, 'none');
-  const title = window.getComputedStyle(doc.querySelector('h3')).color.match(/\d+/g).map(Number);
-  const covers = [...rules, ...modern].filter(rule => rule.selectorText?.endsWith(' .date-mark-cover'));
-  assert.equal(covers.length, 2, 'cover gradient and pre-color-mix fallback');
-  for (const {style} of covers) {
-    const gradient = style.background;
-    assert.equal(gradient.match(/gradient\(/g)?.length, 1);
-    const stops = [...gradient.matchAll(/var\((--c-[\w-]+)\)(?:\s+(\d+)%,\s*white)?/g)];
-    assert.equal(stops.length, 3);
-    const palettes = new Set();
-    for (let i = 0; i < 10; i++) {
-      card.dataset.palette = String(i);
-      const palette = window.getComputedStyle(card);
-      const colors = stops.map(([, property, percent = 100]) => {
-        const value = palette.getPropertyValue(property).trim();
-        assert.match(value, /^#[a-f0-9]{6}$/i);
-        return value.slice(1).match(/../g).map(pair => 255 + (parseInt(pair, 16) - 255) * percent / 100);
-      });
-      palettes.add(colors.join());
-      // The minimum of each sRGB channel bounds the contrast between stops too.
-      const darkest = [0, 1, 2].map(c => Math.min(...colors.map(rgb => rgb[c])));
-      const contrast = (luminance(darkest) + .05) / (luminance(title) + .05);
-      assert.ok(contrast >= 4.5, 'palette ' + i + ' contrast ' + contrast);
-    }
-    assert.equal(palettes.size, 10);
+});
+
+test('new and edited date illustrations have square hit targets independent of image loading', t => {
+  const {add, applyPhone, style} = fixture(t, '<div id="modal-root"><div class="sd-dialog modal date-marks-dialog">' +
+    '<div class="date-mark-avatar-options"><span class="sd-ui-host" style="display:contents">' +
+    '<label class="date-mark-avatar-option" data-slot="label"><input type="radio" name="avatarChoice" checked>' +
+    '<img width="48" height="48" alt=""></label></span></div></div></div>');
+  add(web);
+  // A narrow landscape dialog can lose 124pt to the two safe-area insets.
+  applyPhone(phone, 568);
+  assert.match(style('.date-mark-avatar-options').gridTemplateColumns, /^repeat\(4,/);
+  const option = style('.date-mark-avatar-option');
+  assert.equal(option.boxSizing, 'border-box');
+  assert.equal(option.width, option.height);
+  assert.ok(parseFloat(option.width) - 2 * parseFloat(option.borderLeftWidth) >= 44);
+  assert.equal(option.borderRadius, '50%');
+  const avatar = style('img');
+  assert.equal(avatar.width, avatar.height);
+  assert.equal(avatar.borderRadius, '50%');
+  assert.equal(avatar.objectFit, 'cover');
+});
+
+test('recaps, saved titles and untitled history excerpts share compact reading type', t => {
+  const {doc, applyPhone, style} = fixture(t, '<main id="app"><strong class="phone-recap-copy"></strong>' +
+    '<article class="history-record"><strong class="history-record-title"></strong>' +
+    '<span class="is-period-title"></span><span class="history-record-excerpt"></span></article></main>');
+  const rules = applyPhone();
+  // jsdom leaves custom properties in font shorthands unresolved.
+  const type = style('body').getPropertyValue('--m-archive-copy');
+  assert.match(type, /clamp\(15px,\s*[\d.]+vw,\s*16px\)/);
+  const previews = rules.filter(rule => rule.style.font === 'var(--m-archive-copy)');
+  for (const selector of ['.phone-recap-copy', '.history-record-title', '.history-record-excerpt']) {
+    assert.ok(previews.some(rule => doc.querySelector(selector).matches(rule.selectorText)), selector);
   }
 });

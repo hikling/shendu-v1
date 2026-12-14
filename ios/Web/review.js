@@ -29,8 +29,9 @@ export function syncChapterActions(flow, chapters, index, prompts, options) {
   const last = index === chapters.length - 1;
   const back = flow.querySelector('[data-daily-back]');
   const next = flow.querySelector('[data-daily-next]');
-  back.hidden = false;
-  back.textContent = index === 0 ? '返回' : '上一章';
+  back.hidden = !locked;
+  back.disabled = !locked || index === 0;
+  back.textContent = '上一章';
   next.hidden = last;
   if (next.firstChild?.nodeType === 3) next.firstChild.nodeValue = '下一章 ';
   flow.querySelector('#complete-record')?.toggleAttribute('hidden', locked || !last);
@@ -47,7 +48,7 @@ export function syncChapterActions(flow, chapters, index, prompts, options) {
 // One controller per mounted editor. A turn only changes visibility. Validation,
 // saving, guarded exits and the real form values keep the shared app as owner.
 export function createReviewLayout(flow, options) {
-  const {state, locked, template, today, label, collectCurrent, moveReviewPrompt, exit,
+  const {state, locked, template, today, label, collectCurrent, moveReviewPrompt,
     cancelDailyTypewriter, setDailyImmersive, dailyPromptCopy, extendedPromptCopy, renderDailyCalendar,
     showDailyIssues, showExtendedIssues} = options;
   const type = state.current.type;
@@ -115,7 +116,6 @@ export function createReviewLayout(flow, options) {
 
   function step(direction) {
     if (!flow.isConnected || state.saving || flow.closest('[inert]')) return;
-    if (direction < 0 && index === 0) return exit();
     if (direction > 0 && !locked) {
       collectCurrent();
       const {data, title} = state.current;

@@ -25,7 +25,7 @@ final class TapTests: XCTestCase {
         let steps = ["close reminder", "history", "actions", "open verification",
                      "result", "adjustment", "cancel verification", "verified", "expand result",
                      "finance", "date marks", "calendar", "list", "overview", "recap",
-                     "next", "previous", "back", "daily", "reflection", "write", "previous",
+                     "next", "previous", "back", "daily", "reflection", "write", "save", "chapters", "first chapter",
                      "back", "profile", "server settings"]
         for index in 0...steps.count {
             let deadline = Date().addingTimeInterval(index == 0 ? 50 : 65)

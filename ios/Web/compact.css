@@ -631,7 +631,8 @@
   .date-marks-upcoming-days{grid-area:1/3}
   .date-marks-upcoming-meta{grid-area:2/2/3/4}
 }
-@media(max-width:540px){
+/* Eight 48pt illustrations need 440pt inside the dialog after safe insets. */
+@media(max-width:640px){
   .date-mark-avatar-options{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media(max-width:600px){

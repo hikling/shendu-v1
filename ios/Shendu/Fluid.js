@@ -20,7 +20,7 @@
         --glass-blur-soft: none;
         --glass-blur-heavy: none;
         /* Match the page's 20% field under the status icons without a live filter. */
-        --m-status-surface: linear-gradient(#fffc, #fffc), var(--m-field);
+        --m-status-surface: linear-gradient(var(--m-status-base, #fffc), var(--m-status-base, #fffc)), var(--m-field);
         --m-glass-blur: none;
         --m-glass-blur-well: none;
         --m-glass-blur-heavy: none;

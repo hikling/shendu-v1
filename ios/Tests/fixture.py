@@ -70,6 +70,29 @@ class Handler(BaseHTTPRequestHandler):
             return
         super().handle()
 
+    def do_PUT(self):
+        # Only the simulator's single draft tap is accepted. No account data
+        # is persisted and no completion, deletion or verification is handled.
+        if self.path != "/api/records" or not (temp / "tap-test").exists():
+            self.send_error(404)
+            return
+        length = int(self.headers.get("Content-Length", 0))
+        if not 0 < length <= 65536:
+            self.send_error(400)
+            return
+        draft = json.loads(self.rfile.read(length))
+        if draft.get("type") != "daily" or draft.get("status", "draft") != "draft":
+            self.send_error(400)
+            return
+        draft.update(id="00000000-0000-4000-8000-000000000102", status="draft",
+                     version=1, updated_at="2026-12-14T10:00:00Z")
+        body = json.dumps({"record": draft}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         path = urlsplit(self.path).path
         if path == "/":
@@ -99,7 +122,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/tap-target" and (temp / "tap-test").exists():
             status = {"passed": (temp / "tap-passed").exists(), "failed": (temp / "failed").exists()}
             body, mime = json.dumps({**status, **self.server.tap_target}).encode(), "application/json"
-        elif path in ("/capture-reminder", "/capture-recaps", "/capture-anniversaries",
+        elif path in ("/capture-reminder", "/capture-recaps", "/capture-recaps-dark",
+                      "/capture-history-dark", "/capture-anniversaries", "/capture-anniversaries-dark",
+                      "/capture-avatars", "/capture-avatars-dark", "/capture-review-dark",
                       "/capture-review", "/capture-chapters", "/capture-verification",
                       "/capture-verify-input", "/capture-verify-next", "/capture-writing", "/capture-restored"):
             if (temp / "screenshots").exists():

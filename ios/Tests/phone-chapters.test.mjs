@@ -19,7 +19,7 @@ for (const key of ['window', 'document', 'HTMLElement', 'HTMLInputElement', 'HTM
 Object.defineProperty(globalThis, 'navigator', {value: window.navigator, configurable: true});
 globalThis.requestAnimationFrame = window.requestAnimationFrame.bind(window);
 globalThis.cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
-const ui = await import('../../shendu/public/ui/shadcn.js');
+const ui = await import('../Web/client-ui.js');
 const $ = (selector, node = document) => node.querySelector(selector);
 const $$ = (selector, node = document) => [...node.querySelectorAll(selector)];
 
@@ -55,32 +55,44 @@ function fixture(t, type, {template = {}, historical = false, completed = false}
   const modal = new Function(...Object.keys(context),
     `let modalReturnFocus=null;\n${names.map(owner).join('\n')}\nreturn {openModal, closeModal};`
   )(...Object.values(context));
-  ui.renderMarkup($('#app'), `<div class="daily-flow">
-    <header class="daily-flow-head"><span id="daily-current-group" hidden></span><time>${period}</time></header>
+  ui.renderMarkup($('#app'), `<main id="main-content" class="app-shell"><div class="daily-flow">
+    <header class="daily-flow-head"><span id="daily-current-group" hidden></span><time>${period}</time>
+      <div class="daily-top-actions"><button data-daily-exit>退出复盘</button></div></header>
     <div id="daily-intro"></div><section id="daily-editor">
     <p id="daily-step-status"></p><p id="daily-step-hint"></p>
     <div class="daily-editor-content"><textarea>保留内容</textarea></div>
     <footer class="daily-flow-footer"><button data-daily-back></button><p class="save-state">桌面状态</p>
+      <div class="daily-flow-actions">
       ${!completed ? '<button id="delete-draft" hidden>删除草稿</button>' : ''}
+      ${locked ? '' : '<button id="save-draft" class="btn toolbar-save">保存草稿</button>'}
       ${locked ? '<button id="daily-finish" hidden>回到历史记录</button>' : '<button id="complete-record" hidden>完成并锁定</button>'}
-      <button data-daily-next>下一题 <span>→</span></button></footer></section></div>`);
+      <button data-daily-next>下一题 <span>→</span></button></div></footer></section></div></main>`);
   const flow = $('.daily-flow');
+  const original = {save: $('#save-draft'), exit: $('[data-daily-exit]'), remove: $('#delete-draft')};
   const show = index => syncChapterActions(flow, chapters, index, prompts, {...context, ...modal});
   show(0);
   t.after(() => {
     flow.phoneChapters?.dispose();
     ui.renderMarkup($('#app'), '');
   });
-  return {show, flow, moves, chapters, prompts, state, options: {...context, ...modal, template}};
+  return {show, flow, moves, chapters, prompts, state, original, options: {...context, ...modal, template}};
 }
+
+const visibleActions = () => $$('.daily-flow-footer button:not([hidden])');
 
 for (const type of ['daily', ...Object.keys(EXTENDED_FLOW)]) {
   test(`${type} chapter picker jumps by real prompt and preserves the mounted form`, t => {
-    const {show, moves, chapters, prompts} = fixture(t, type);
+    const {show, moves, chapters, prompts, original} = fixture(t, type);
     const picker = $('.phone-chapter-picker');
     const field = $('textarea');
     assert.equal($('.mobile-chapter-tabs'), null);
-    assert.equal($('[data-daily-back]').textContent, '返回');
+    assert.equal($('.daily-top-actions [data-daily-exit]'), original.exit);
+    assert.equal(original.exit.getAttribute('aria-label'), '返回');
+    assert.equal($('[data-daily-back]').hidden, true);
+    assert.equal($$('#save-draft').length, 1);
+    assert.equal(original.save.textContent.trim(), '保存');
+    assert.ok(original.save.querySelector('svg[aria-hidden="true"]'));
+    assert.deepEqual(visibleActions(), [original.save, picker, $('[data-daily-next]')]);
     assert.equal($('#delete-draft').hidden, true);
     assert.equal(picker.getAttribute('aria-haspopup'), 'dialog');
     picker.click();
@@ -92,7 +104,8 @@ for (const type of ['daily', ...Object.keys(EXTENDED_FLOW)]) {
     choices.at(-1).querySelector('strong').click();
     assert.deepEqual(moves, [prompts.find(p => (p.stage ?? p.step) === chapters.at(-1).id).id]);
     show(chapters.length - 1);
-    assert.equal($('[data-daily-back]').textContent, '上一章');
+    assert.deepEqual(visibleActions(), [original.save, picker, $('#complete-record')]);
+    assert.equal($('.daily-top-actions #delete-draft'), original.remove);
     assert.equal($('[data-daily-next]').hidden, true);
     assert.equal($('#complete-record').hidden, false);
     assert.equal($('#delete-draft').hidden, false);
@@ -107,6 +120,61 @@ for (const type of ['daily', ...Object.keys(EXTENDED_FLOW)]) {
     assert.equal(moves.length, 1);
   });
 }
+
+test('a busy save keeps the same button, icon and mounted answer without adding click handlers', t => {
+  const {show, chapters, original} = fixture(t, 'daily');
+  const setBusy = new Function('$', '$$', 'renderMarkup',
+    owner('setReviewBusy') + '\nreturn setReviewBusy;')($, $$, ui.renderMarkup);
+  const field = $('textarea');
+  const clicks = [];
+  original.save.addEventListener('click', () => clicks.push('save'));
+  original.exit.addEventListener('click', () => clicks.push('exit'));
+  original.remove.addEventListener('click', () => clicks.push('delete'));
+  show(chapters.length - 1);
+  original.save.click();
+  setBusy(true);
+  assert.equal(original.save.textContent, '正在保存…');
+  for (const button of [...visibleActions(), original.exit, original.remove]) {
+    assert.equal(button.disabled, true);
+    button.click();
+  }
+  setBusy(false);
+  assert.equal($('.daily-flow-footer #save-draft'), original.save);
+  assert.equal(original.save.textContent, '保存');
+  assert.ok(original.save.querySelector('svg'));
+  original.remove.click();
+  show(0);
+  assert.equal(original.remove.hidden, true);
+  original.exit.click();
+  assert.deepEqual(clicks, ['save', 'delete', 'exit']);
+  assert.equal($('textarea'), field);
+  assert.equal(field.value, '保留内容');
+});
+
+test('read-only chapters have a single header exit and previous becomes available on chapter two', t => {
+  const {flow, show, chapters, original, prompts, options, moves} = fixture(t, 'daily', {completed: true});
+  const layout = createReviewLayout(flow, {...options, label: '每日复盘', setDailyImmersive() {},
+    exit: () => assert.fail('previous must not exit a read-only review')});
+  const previous = $('[data-daily-back]');
+  const picker = $('.phone-chapter-picker');
+  assert.equal($('#save-draft'), null);
+  assert.equal(original.exit.getAttribute('aria-label'), '返回');
+  assert.deepEqual(visibleActions(), [previous, picker, $('[data-daily-next]')]);
+  assert.equal(previous.textContent, '上一章');
+  assert.equal(previous.disabled, true);
+  layout.show(prompts[0].id, prompts, false);
+  layout.step(-1);
+  assert.deepEqual(moves, []);
+  layout.show(prompts.find(p => p.step === chapters[1].id).id, prompts, false);
+  assert.equal(previous.disabled, false);
+  layout.step(-1);
+  assert.deepEqual(moves, [prompts[0].id]);
+  show(chapters.length - 1);
+  assert.equal($('#save-draft', flow), null);
+  assert.deepEqual(visibleActions(), [previous, picker, $('#daily-finish')]);
+  show(0);
+  assert.equal(previous.disabled, true);
+});
 
 test('opening from a long archive scrolls to the chapter header without stealing focus on redraw', t => {
   const {flow, prompts, options} = fixture(t, 'daily');
@@ -166,10 +234,13 @@ test('removed sections, live save states and disposing chapter controls without 
   assert.equal($('.phone-review-meta,.phone-chapter-picker,.phone-chapter-sheet,.mobile-chapter-chrome'), null);
   assert.equal($('.daily-flow-head > time').textContent, '2026-12-13');
   assert.equal($('.save-state').hidden, false);
+  assert.equal($('.daily-flow-actions #save-draft').textContent, '保存草稿');
+  assert.equal($('.daily-flow-actions #delete-draft').textContent, '删除草稿');
   assert.equal($('#app').inert, false);
   show(0);
   assert.equal($('textarea'), field);
   assert.equal($$('.phone-chapter-picker').length, 1);
+  assert.equal($$('.daily-flow-footer > #save-draft').length, 1);
 });
 
 test('historical drafts retain deletion only at the end and use the original year', t => {

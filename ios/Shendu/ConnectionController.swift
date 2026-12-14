@@ -1,10 +1,22 @@
 import UIKit
 
 enum Palette {
-    static let paper = UIColor(red: 0.968, green: 0.978, blue: 0.971, alpha: 1)
-    static let ink = UIColor(red: 0.10, green: 0.22, blue: 0.26, alpha: 1)
-    static let note = UIColor(red: 0.28, green: 0.38, blue: 0.42, alpha: 1)
-    static let teal = UIColor(red: 0.03, green: 0.39, blue: 0.36, alpha: 1)
+    // The launch screen, privacy cover and browser share the same asset.
+    static let paper = UIColor(named: "Paper") ?? .systemBackground
+    static let ink = pair(0x193842, 0xe7f2f5)
+    static let note = pair(0x47616b, 0xb2c5cd)
+    static let teal = pair(0x08635c, 0x80dfcd)
+    static let onAccent = pair(0xffffff, 0x092e2c)
+    static let warning = pair(0xa62b21, 0xffaba0)
+
+    private static func pair(_ day: Int, _ night: Int) -> UIColor {
+        UIColor { traits in
+            let rgb = traits.userInterfaceStyle == .dark ? night : day
+            return UIColor(red: CGFloat(rgb >> 16) / 255,
+                           green: CGFloat((rgb >> 8) & 255) / 255,
+                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        }
+    }
 }
 
 /// The background gradients are static, even as the keyboard moves.
@@ -15,20 +27,51 @@ private final class PaperView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         let field = layer as! CAGradientLayer
-        field.colors = [
-            UIColor(red: 0.85, green: 0.94, blue: 0.93, alpha: 1).cgColor,
-            Palette.paper.cgColor,
-            UIColor(red: 0.89, green: 0.93, blue: 0.98, alpha: 1).cgColor
-        ]
         field.locations = [0, 0.53, 1]
         field.startPoint = CGPoint(x: 0.07, y: 0.08)
         field.endPoint = CGPoint(x: 0.85, y: 1)
-        let cream = UIColor(red: 1, green: 0.92, blue: 0.80, alpha: 1)
-        morning.colors = [cream.cgColor, cream.withAlphaComponent(0).cgColor]
         morning.type = .radial
         morning.startPoint = CGPoint(x: 0.86, y: 0.15)
         morning.endPoint = CGPoint(x: 1.47, y: 0.8)
         layer.addSublayer(morning)
+        if #available(iOS 17.0, *) {
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: PaperView, _: UITraitCollection) in
+                view.updateColors()
+            }
+        }
+        updateColors()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { updateColors() }
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if #unavailable(iOS 17.0) {
+            if traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
+                updateColors()
+            }
+        }
+    }
+
+    // Gradient layers store resolved CGColors. Updating just these stops
+    // preserves text selection and the current connection form.
+    private func updateColors() {
+        let night = traitCollection.userInterfaceStyle == .dark
+        let first = night ? UIColor(red: 0.065, green: 0.20, blue: 0.205, alpha: 1)
+                          : UIColor(red: 0.85, green: 0.94, blue: 0.93, alpha: 1)
+        let last = night ? UIColor(red: 0.07, green: 0.12, blue: 0.20, alpha: 1)
+                         : UIColor(red: 0.89, green: 0.93, blue: 0.98, alpha: 1)
+        let glow = night ? UIColor(red: 0.46, green: 0.35, blue: 0.24, alpha: 0.36)
+                         : UIColor(red: 1, green: 0.92, blue: 0.80, alpha: 1)
+        let paper = Palette.paper.resolvedColor(with: traitCollection)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        (layer as! CAGradientLayer).colors = [first.cgColor, paper.cgColor, last.cgColor]
+        morning.colors = [glow.cgColor, glow.withAlphaComponent(0).cgColor]
+        CATransaction.commit()
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -53,7 +96,6 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        overrideUserInterfaceStyle = .light
         let stamp = UIImageView(image: UIImage(named: "Seal"))
         stamp.clipsToBounds = true
         stamp.layer.cornerRadius = 15
@@ -93,7 +135,7 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         address.leftViewMode = .always
         address.heightAnchor.constraint(greaterThanOrEqualToConstant: 52).isActive = true
         let hint = caption("填写平时登录慎独的网址，仅支持 HTTPS。", style: .footnote)
-        warning.textColor = UIColor(red: 0.65, green: 0.17, blue: 0.13, alpha: 1)
+        warning.textColor = Palette.warning
         warning.font = .preferredFont(forTextStyle: .footnote)
         warning.adjustsFontForContentSizeCategory = true
         warning.numberOfLines = 0
@@ -120,7 +162,7 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         if #available(iOS 26.0, *) { config = .prominentGlass() }
         else { config = .filled() }
         config.baseBackgroundColor = Palette.teal
-        config.baseForegroundColor = .white
+        config.baseForegroundColor = Palette.onAccent
         config.cornerStyle = .capsule
         config.title = initial == nil ? "连接慎独" : "保存设置"
         config.image = UIImage(systemName: initial == nil ? "arrow.right" : "checkmark")

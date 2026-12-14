@@ -46,9 +46,14 @@ xcodebuild -quiet -project Shendu.xcodeproj -target Shendu -configuration Debug 
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$tmp/sim/Shendu.app"
 bundle=app.shendu.personal
+xcrun simctl ui "$device" appearance light
 xcrun simctl launch "$device" "$bundle" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
 sleep 4
 xcrun simctl io "$device" screenshot "$out/setup.png"
+xcrun simctl ui "$device" appearance dark
+sleep 1
+xcrun simctl io "$device" screenshot "$out/setup-dark.png"
+xcrun simctl ui "$device" appearance light
 xcrun simctl terminate "$device" "$bundle"
 
 cat > "$tmp/tls.conf" <<'EOF'
@@ -78,15 +83,25 @@ done
 origin="https://127.0.0.1:$(cat "$tmp/port")/"
 for mode in smooth original; do
   flag=NO
-  if [[ "$mode" == original ]]; then flag=YES; fi
+  if [[ "$mode" == original ]]; then
+    flag=YES
+    xcrun simctl ui "$device" appearance dark
+  fi
   xcrun simctl launch "$device" "$bundle" -ShenduOrigin "$origin" -ShenduFullEffects "$flag"
   if [[ "$mode" == smooth ]]; then
-    for scene in reminder recaps anniversaries review chapters; do
+    # The same live document must adopt system colors, including while a
+    # dialog is open. The fixture keeps each scene mounted until the shot.
+    for scene in reminder recaps recaps-dark history-dark anniversaries-dark anniversaries \
+                 avatars avatars-dark review-dark review chapters; do
       marker="$tmp/capture-$scene"
       for i in {1..180}; do
         if [[ -f "$marker" || -f "$tmp/failed" ]]; then break; fi
         sleep 0.2
       done
+      case "$scene" in
+        recaps-dark|avatars-dark) xcrun simctl ui "$device" appearance dark; sleep 1 ;;
+        anniversaries|review) xcrun simctl ui "$device" appearance light; sleep 1 ;;
+      esac
       xcrun simctl io "$device" screenshot "$out/$scene.png"
       test -f "$marker"
       touch "$marker.done"
@@ -102,5 +117,6 @@ for mode in smooth original; do
   test ! -e "$tmp/failed"
   xcrun simctl terminate "$device" "$bundle"
 done
-echo "Verified startup, HTTPS, cookies, centered dialogs, native glass bars, anniversary gradients, review navigation and both appearance modes."
+xcrun simctl ui "$device" appearance light
+echo "Verified startup, HTTPS, cookies, centered dialogs, native glass bars, anniversary gradients, review navigation, live system appearance and both effects modes."
 bash Tests/tap-test.sh "$device" "$origin" "$tmp" "$out"

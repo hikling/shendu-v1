@@ -1,0 +1,343 @@
+/* The media query belongs to the bundled iPhone client. No settings or
+   document state are changed when the system appearance changes. */
+@media screen {
+  html:root { color-scheme: light dark; }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  /* The isolated native renderer reads a six-digit --m-main value from
+     the document. Preserve the existing dark button fills for white text. */
+  html:root {
+    --night-accent: #88dfd1;
+    --night-glow: #425a85;
+    --m-main: var(--night-accent) !important;
+    --m-ink: #ecf4f7 !important;
+    --m-sub: #b5c6cf !important;
+    --m-deep: var(--m-main) !important;
+    --m-primary: linear-gradient(132deg, var(--m-edge), var(--m-edge));
+    --night-on-accent: #0a202a;
+    --night-paper: #0b1218;
+    --night-sheet: #263643;
+    --night-muted: #aabec9;
+    --night-ok: #88dec1;
+    --night-alert: #ffaba2;
+    --night-caution: #f2c28a;
+    --night-info: #adceff;
+    --night-well: rgb(6 14 23 / .46);
+    --m-highlight: rgb(211 239 255 / .27);
+    --m-rim: rgb(214 238 255 / .16);
+    --m-line: rgb(192 226 243 / .16);
+    --m-reflection: rgb(135 194 222 / .08);
+    --m-status-base: #0b1218ef;
+    --m-status-surface: linear-gradient(#0b1218e6, #0b1218cb);
+    --m-field:
+      radial-gradient(ellipse 107% 60% at var(--wash-x, 12%) var(--wash-top, 0%), var(--m-edge), transparent 80%),
+      radial-gradient(ellipse 94% 55% at var(--wash-opposite, 95%) var(--wash-center, 50%), var(--night-glow), transparent 88%),
+      linear-gradient(var(--wash-angle, 164deg), #11243300 34%, #152135, var(--m-edge) 150%) !important;
+    --m-fold:
+      radial-gradient(ellipse 125% 57% at 95% 9%, transparent 54%, #d2f5ff20 73%, #a4e7f029 73.3%, transparent 75%),
+      radial-gradient(ellipse 102% 55% at 7% 98%, transparent 55%, #a2e3ff20 77%, transparent 78%) !important;
+
+    /* Keep opacity in step with the user's glass setting. The shared
+       theme writes the alpha channels to the document's --glass-bg*. */
+    --night-pane: rgb(38 53 64 / .48);
+    --night-raised: rgb(45 61 73 / .63);
+    --night-tray: rgb(39 55 70 / .36);
+    --m-sheen: radial-gradient(ellipse 84% 130% at 4% -28%, #c5eeff14, transparent 67%),
+      linear-gradient(118deg, #ffffff04, #ffffff00 52%, #b0e6ff06);
+    --m-glass-surface: var(--glass-noise), var(--m-sheen), var(--night-pane);
+    --m-glass-elevated: var(--glass-noise), var(--m-sheen), var(--night-raised);
+    --m-glass-tray: var(--m-sheen), var(--night-tray);
+    --m-glass-well: linear-gradient(137deg, #07121b80, #0b172056);
+    --m-dock-surface: linear-gradient(130deg, #24343fee, #14212ddb 72%, #1c2a37ed);
+    --m-dialog-surface: var(--m-sheen), linear-gradient(152deg, #23313cf7, #131e29ed);
+    --m-overlay-bg: rgb(2 7 14 / .54);
+    --m-shadow-glass: inset 0 1px .5px #e5fcff13, 0 5px 16px -9px #0006;
+    --m-shadow-floating: inset 0 1px .5px #f4fbff26, 0 10px 38px -12px #0009;
+    --m-shadow-well: inset 0 1px 3px #02070c45, 0 1px 0 #ffffff0a;
+    --m-shadow-button: inset 0 1px 1px #ffffff38, 0 4px 10px -6px #000a;
+    background: var(--night-paper);
+  }
+  @supports (color: color-mix(in srgb, black, white)) {
+    html:root {
+      --m-primary: linear-gradient(132deg, var(--m-edge), color-mix(in srgb, var(--m-edge) 74%, #071822));
+    }
+  }
+  @supports (color: rgb(from #fff 0 0 0 / alpha)) {
+    html:root {
+      --night-pane: rgb(from var(--glass-bg) 38 53 64 / alpha);
+      --night-raised: rgb(from var(--glass-bg-strong) 45 61 73 / alpha);
+      --night-tray: rgb(from var(--glass-bg-subtle) 39 55 70 / alpha);
+    }
+  }
+  :root:has(.daily-art-flow:not([data-review-type])) { --night-accent: #80e6d2; --night-glow: #206753; }
+  :root:has([data-review-type="weekly"]) { --night-accent: #ffa9bf; --night-glow: #7d4474; }
+  :root:has([data-review-type="monthly"]) { --night-accent: #ffc282; --night-glow: #7c423b; }
+  :root:has([data-review-type="quarterly"]) { --night-accent: #a3d0ff; --night-glow: #245e74; }
+  :root:has([data-review-type="yearly"]) { --night-accent: #dfbcff; --night-glow: #53568a; }
+  :root:has([data-review-type="decision"]) { --night-accent: #bfdd92; --night-glow: #2e6963; }
+  :root:has(.history-page) { --night-accent: #c9bcff; --night-glow: #3a5291; }
+  :root:has(.actions-page) { --night-accent: #ffbc94; --night-glow: #854658; }
+  :root:has(.actions-page[data-mobile-actions-view="verified"]) { --night-accent: #92dfbc; --night-glow: #556739; }
+  :root:has(.finance-page) { --night-accent: #8ad9ff; --night-glow: #217569; }
+  :root:has(.finance-annual-page, .workspace-backup) { --night-accent: #aecaff; --night-glow: #485694; }
+  :root:has(.date-marks-page) { --night-accent: #ffb2ce; --night-glow: #954e34; }
+  :root:has(.workspace-settings) { --night-accent: #a3deb6; --night-glow: #6c6545; }
+  :root:has(.workspace-stage) { --night-accent: #c3de99; --night-glow: #716333; }
+  :root:has(.workspace-users) { --night-accent: #f2b9dd; --night-glow: #87464a; }
+  :root:has(.workspace-guide) { --night-accent: #f5c799; --night-glow: #71664c; }
+  :root:has(.workspace-activity) { --night-accent: #95dfec; --night-glow: #3f4f82; }
+  :root:has(.daily-editor[data-daily-locked="true"]) { --night-accent: #aecdfc; --night-glow: #4c6b86; }
+
+  body.sd-surface {
+    --ink: var(--m-ink);
+    --ink-2: var(--m-sub);
+    --muted: var(--m-sub);
+    --paper: var(--night-paper);
+    --sheet: var(--night-sheet);
+    --surface: var(--night-sheet);
+    --soft: var(--night-tray);
+    --line: var(--m-line);
+    --red: var(--night-alert);
+    --gold: var(--night-caution);
+    --glass-bg: var(--night-pane);
+    --glass-bg-strong: var(--night-raised);
+    --glass-bg-subtle: var(--night-tray);
+    --glass-header-bg: var(--m-dock-surface);
+    --glass-modal-bg: var(--m-dialog-surface);
+    --glass-sheen: var(--m-glass-surface);
+    --glass-sheen-strong: var(--m-glass-elevated);
+    --glass-sheen-subtle: var(--m-glass-tray);
+    --glass-well: var(--night-well);
+    --glass-well-hover: #243644bf;
+    --glass-well-focus: #101e2af5;
+    --glass-border: var(--m-rim);
+    --glass-border-subtle: var(--m-line);
+    --glass-well-border: #bad6ed38;
+    --glass-shadow: var(--m-shadow-glass);
+    --glass-shadow-hover: var(--m-shadow-glass);
+    --glass-shadow-sm: var(--m-shadow-glass);
+    --glass-shadow-well: var(--m-shadow-well);
+    --glass-shadow-modal: var(--m-shadow-floating);
+    --legacy-ink: var(--m-ink);
+    --legacy-muted: var(--m-sub);
+    --route-ink: var(--m-ink);
+    --route-muted: var(--m-sub);
+    --route-soft: var(--night-tray) !important;
+    --route-line: var(--m-line);
+    accent-color: var(--m-main);
+    caret-color: var(--m-main);
+  }
+  body.sd-surface::after { background: var(--glass-noise); }
+  #app > .app-shell:not(.daily-immersive)::after {
+    background: linear-gradient(transparent, #0c151df5 90%);
+  }
+  .mobile-ios-tab.is-active { background: #bddff31a; box-shadow: inset 0 1px 1px #ffffff15; }
+  #app :is(.mobile-actions-seg, .mobile-workspace-tabs) .mobile-ios-seg-btn:not(.is-active) { color: var(--m-sub); }
+  #app .overview-type-card:not(.type-daily) .phone-entry img { background: #d4f1f119; }
+  #app .overview-page .overview-hero::before { opacity: .76; }
+  #app .overview-page .phone-daily-action { background: #85dfce; color: #092e2c; }
+  #toast-root [data-sonner-toast].sd-toast { background: #20313bf7; }
+
+  /* The six reading tints are shared by filters, recaps and record cards. */
+  :is([data-overview-type="daily"], [data-recap-kind="daily"], [data-mobile-history-type="daily"], .type-daily) { --m-kind: #87e6cd; }
+  :is([data-overview-type="weekly"], [data-recap-kind="weekly"], [data-mobile-history-type="weekly"], .type-weekly) { --m-kind: #ffb1c6; }
+  :is([data-overview-type="monthly"], [data-recap-kind="monthly"], [data-mobile-history-type="monthly"], .type-monthly) { --m-kind: #ffbf87; }
+  :is([data-overview-type="quarterly"], [data-recap-kind="quarterly"], [data-mobile-history-type="quarterly"], .type-quarterly) { --m-kind: #9ecbff; }
+  :is([data-overview-type="yearly"], [data-recap-kind="yearly"], [data-mobile-history-type="yearly"], .type-yearly) { --m-kind: #d9b8ff; }
+  :is([data-overview-type="decision"], [data-recap-kind="decision"], [data-mobile-history-type="decision"], .type-decision) { --m-kind: #bee195; }
+  #app :is(.history-record, .action-archive-card)[class*="type-"] { --record-ink: var(--m-kind, var(--m-main)); }
+  body.sd-surface #app .history-page .history-record .history-record-copy :is(
+    .history-record-title:not(.is-period-title), .is-period-title + .history-record-excerpt
+  ) { color: var(--m-ink); }
+  body.sd-surface #app .history-record :is(.history-record-period, .is-period-title, .history-period-weekday),
+  #app .actions-page :is(.phone-action-period, .action-record-open, .action-verify-button:disabled),
+  #app .actions-page .verification-times :is(small, strong) { color: var(--m-sub); }
+  #app :is(.history-record, .action-archive-card) :is(.history-status, .action-state) { color: var(--night-info); }
+  #app :is(.history-record, .action-archive-card) :is(.history-status.draft, .action-state.today) { color: var(--night-caution); }
+  #app :is(.history-record, .action-archive-card) :is(.history-status, .action-state).verified,
+  #app .actions-page .verification-times .badge, #app .actions-page .phone-action-result b { color: var(--night-ok); }
+  #app .actions-page :is(.action-state.overdue, .verification-times .badge.overdue) { color: var(--night-alert); }
+  #app .actions-page .action-reading-plan > p, #app .actions-page .phone-action-result { color: var(--m-ink); }
+
+  /* The writing area keeps the system caret, focus and selection. */
+  .daily-flow.daily-art-flow { --review-note: var(--m-sub); --review-question: var(--m-ink); }
+  .daily-art-flow .daily-flow-head { background: linear-gradient(180deg, #ffffff04, transparent); }
+  .phone-review-meta { color: var(--m-sub); }
+  .phone-review-meta [role="status"] { color: var(--night-ok); }
+  .phone-review-meta [data-state="locked"] { color: var(--night-info); }
+  .phone-review-meta [data-state="dirty"], #daily-editor .gauge-baseline { color: var(--night-caution); }
+  .phone-review-meta [data-state="error"], #daily-editor .mobile-folio-tag.is-required,
+  .daily-flow-head .daily-top-actions .review-delete-draft { color: var(--night-alert); }
+  #daily-editor .daily-prompt:not(.daily-finance-prompt) textarea,
+  #daily-editor .daily-answer-preview { color: var(--m-ink); }
+  #daily-editor .daily-prompt:not(.daily-finance-prompt) textarea:focus-visible,
+  #daily-editor .gauge-number-field:has(input:focus-visible) { background: var(--glass-well-focus); }
+  #daily-editor .metric-status-control .sd-choice-item[aria-checked="true"] {
+    background: color-mix(in srgb, var(--m-main) 13%, transparent);
+  }
+  .phone-chapter-sheet .mobile-tab-idx,
+  .mobile-folio-title-row::before { color: var(--m-main); }
+  #daily-editor .daily-flow-footer { border-color: var(--m-rim); }
+  #daily-editor .daily-flow-footer:not([data-ios-material]) :is(.btn-primary, #daily-finish):not([hidden]) {
+    background: var(--m-main) !important;
+    color: var(--night-on-accent);
+  }
+  body.sd-surface :is(#app, #modal-root) :is(input, textarea)::placeholder {
+    color: var(--night-muted) !important;
+    opacity: 1;
+  }
+
+  /* Keep the shared website's full-color date covers untouched. */
+  #app .date-marks-page :is(.date-register-tags, .date-section-count) { color: var(--m-sub); }
+  #app .date-marks-page :is(.date-marks-upcoming-empty, .date-marks-calendar-today, .date-marks-calendar-add, .rdp-nav button),
+  #modal-root .date-marks-dialog :is(.date-mark-avatar-groups, .date-mark-solar-trigger,
+      .date-mark-solar-lunar, .date-mark-solar-arrow, .date-mark-solar-today,
+      .date-mark-solar-close, .date-mark-solar-preset, .date-mark-solar-ym select[data-date-native]) {
+    background: var(--m-glass-tray) !important;
+    color: var(--m-main) !important;
+    border-color: var(--m-line) !important;
+    box-shadow: none;
+  }
+  #app .date-marks-page .date-marks-calendar .date-marks-calendar-today {
+    background: var(--night-well) !important;
+    color: var(--m-ink) !important;
+  }
+  :is(#app .date-marks-calendar-grid, #modal-root .sd-solar-picker-popover) .rdp-day:not(.rdp-selected) {
+    --almanac-muted: var(--m-sub);
+    --almanac-term: var(--night-ok);
+    --almanac-festival: var(--night-caution);
+  }
+  #app .date-marks-calendar-grid .rdp-selected :is(button, .calendar-almanac-number, .calendar-almanac-label) {
+    color: var(--night-on-accent) !important;
+  }
+  #app .date-marks-calendar-review-symbol,
+  #app .date-marks-calendar-grid button[data-review-mark]::before {
+    -webkit-text-fill-color: currentColor;
+    background: none;
+    color: var(--night-ok);
+  }
+  #modal-root .date-marks-dialog .sd-solar-picker-popover {
+    background: var(--night-sheet);
+    border-color: var(--m-rim);
+  }
+  #modal-root .date-marks-dialog .date-mark-solar-bar:not(.is-invalid),
+  #modal-root .sd-solar-picker-popover .rdp-day:not(.rdp-selected) button.calendar-almanac-day {
+    background: var(--night-well);
+    color: var(--m-ink);
+    border-color: var(--m-line);
+  }
+  #modal-root .date-marks-dialog .date-mark-solar-bar:focus-within { border-color: var(--m-main); }
+  #modal-root .sd-solar-picker-popover .rdp-selected button.calendar-almanac-day {
+    --almanac-muted: var(--night-on-accent);
+    --almanac-term: var(--night-on-accent);
+    --almanac-festival: var(--night-on-accent);
+    color: var(--night-on-accent);
+    background: var(--m-main);
+    outline-color: var(--m-main);
+  }
+  #modal-root .date-marks-dialog :is(.date-mark-lunar-field legend, .date-mark-avatar-groups button) { color: var(--m-sub); }
+  #modal-root .date-marks-dialog :is(.date-mark-avatar-groups button[aria-pressed="true"],
+      .date-mark-solar-trigger[aria-expanded="true"], .date-mark-solar-preset.is-active,
+      .sd-choice-item[aria-checked="true"]),
+  #modal-root .date-marks-dialog .date-mark-avatar-option:has(:checked)::after {
+    background: var(--m-main) !important;
+    color: var(--night-on-accent) !important;
+    box-shadow: none;
+  }
+  #modal-root .date-marks-dialog .date-mark-solar-trigger[aria-expanded="true"] svg { color: inherit; }
+  #app .date-mark-card :is(.date-mark-date, .date-mark-focus, .date-mark-note) { color: var(--m-ink); }
+  #app .date-mark-card :is(.date-mark-period, .date-card-action.is-delete) { color: var(--m-sub); }
+  #app .date-mark-card .date-mark-lunar-sub { color: var(--m-main); }
+  #app .date-mark-card :is(.date-mark-subline, .date-mark-metric-pill, .date-card-action.is-edit) {
+    color: var(--m-main);
+    color: color-mix(in srgb, var(--c-b) 34%, white);
+  }
+  #app .date-mark-card .date-card-action { border-color: var(--m-line); }
+
+  :is(.finance-page, .finance-image-dialog) :is(.is-expense, .kind-expense) { --amount-ink: var(--night-alert); }
+  :is(.finance-page, .finance-image-dialog) :is(.is-income, .kind-income, .finance-stat-income) { --amount-ink: var(--night-ok); }
+  :is(.finance-page, .finance-image-dialog) :is(.is-refund, .kind-refund) { --amount-ink: #97deee; }
+  .finance-page .finance-stat-balance { --amount-ink: var(--night-info); }
+  .finance-page .finance-summary { background: var(--m-glass-surface); border-top-color: var(--m-rim); }
+  .finance-page .finance-day-detail-list .finance-entry-dot::before { color: var(--m-ink); }
+
+  #app .finance-pie-empty-ring,
+  #app .finance-pie-empty-ring > span,
+  #app .workspace-page .badge {
+    background: var(--m-glass-tray);
+    border-color: var(--m-rim);
+    box-shadow: none;
+  }
+  #app .workspace-page #logout {
+    color: var(--night-alert);
+    background: #953b361f;
+    border-color: #ffaba25e;
+  }
+  #modal-root .finance-dialog .finance-amount-composer output:not(.is-error) { color: var(--m-sub); }
+
+  #modal-root:has(.opening-reminder) {
+    --m-ink: #f6f1ed;
+    --m-sub: #d0c8be;
+    --m-main: #ffd098;
+    --m-field: radial-gradient(ellipse at 85% 6%, #8d5534, transparent 77%);
+    --m-fold: none;
+  }
+  #modal-root .sd-dialog.modal[data-slot="dialog-content"] { border-color: var(--m-rim) !important; }
+  #modal-root .sd-dialog.modal:not(.opening-reminder) {
+    --modal-head-bg: var(--m-sheen);
+    --modal-accent: var(--m-main);
+    --modal-ink: var(--m-ink);
+    --modal-muted: var(--m-sub);
+    --modal-btn-bg: var(--m-primary);
+  }
+  #modal-root .sd-dialog.modal :is(.modal-actions, .modal-head, .finance-form-actions) {
+    border-color: var(--m-line) !important;
+  }
+  #modal-root .sd-dialog.modal:not(.opening-reminder) .modal-head {
+    background: var(--m-sheen) !important;
+    box-shadow: none !important;
+  }
+  #modal-root .sd-dialog.modal :is(.modal-kicker, .verification-original, .sd-choice-group) {
+    border-color: var(--m-line) !important;
+    box-shadow: none !important;
+  }
+  #modal-root .sd-dialog.modal :is(.modal-head h2, .field label, .field label span) { color: var(--m-ink) !important; }
+  #modal-root .sd-dialog.modal :is(.modal-head p, .modal-head h2 + p,
+      .sd-choice-item[aria-checked="false"]) { color: var(--m-sub) !important; }
+  #modal-root .sd-dialog.modal .sd-choice-item[aria-checked="false"] { background: transparent !important; }
+  #modal-root .sd-dialog.modal .modal-head p.verification-category { color: var(--m-main) !important; }
+  #modal-root .sd-dialog.modal :is(.modal-actions, .finance-form-actions, .finance-storage-actions) .btn {
+    background: var(--m-glass-tray) !important;
+    color: var(--m-ink) !important;
+    box-shadow: var(--m-shadow-glass) !important;
+    border-color: var(--m-rim) !important;
+  }
+  #modal-root .sd-dialog.modal :is(.modal-actions, .finance-form-actions, .finance-storage-actions) :is(.btn-primary, .btn-red) {
+    background: var(--m-main) !important;
+    color: var(--night-on-accent) !important;
+  }
+  #modal-root .sd-dialog.modal.legacy-dialog .modal-actions .btn-primary {
+    color: white !important;
+    background: var(--m-primary) !important;
+  }
+  #modal-root .sd-dialog.modal .modal-actions :is(.btn-danger, #discard-change, #delete-target-confirm) {
+    color: var(--night-alert) !important;
+    background: #812c2933 !important;
+    border-color: #ffaba257 !important;
+  }
+}
+
+@media screen and (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce) {
+  html:root {
+    --m-glass-surface: #1c2a33;
+    --m-glass-elevated: #253640;
+    --m-glass-tray: #21303b;
+    --m-glass-well: #101a21;
+    --m-dock-surface: #19272f;
+    --m-dialog-surface: #202d36;
+    --m-overlay-bg: #050a10de;
+    --m-overlay-blur: none;
+  }
+  html #app::before { background: var(--night-paper); }
+}

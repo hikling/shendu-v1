@@ -13,12 +13,12 @@ enum PhoneMaterial {
                 panel.cornerConfiguration = .capsule()
             }
         } else {
-            panel.effect = UIBlurEffect(style: .systemThinMaterialLight)
+            panel.effect = UIBlurEffect(style: .systemThinMaterial)
             panel.layer.cornerCurve = .continuous
             panel.layer.cornerRadius = radius ?? 0
             panel.clipsToBounds = true
             panel.layer.borderWidth = 1
-            panel.layer.borderColor = UIColor.white.withAlphaComponent(0.8).cgColor
+            panel.layer.borderColor = UIColor.white.withAlphaComponent(0.24).cgColor
         }
         return panel
     }
@@ -49,7 +49,7 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
 
     private enum Key: String, Decodable {
         case overview, finance, actions, history, dates = "date-marks"
-        case back, previous, chapters, delete, complete, finish, next
+        case save, previous, chapters, complete, finish, next
 
         var label: String {
             switch self {
@@ -58,10 +58,9 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
             case .actions: return "验证"
             case .history: return "历史"
             case .dates: return "纪念日"
-            case .back: return "返回"
+            case .save: return "保存"
             case .previous: return "上一章"
             case .chapters: return ""
-            case .delete: return "删除草稿"
             case .complete: return "完成并锁定"
             case .finish: return "回到历史记录"
             case .next: return "下一章"
@@ -75,7 +74,8 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
             case .actions: return "checkmark.shield"
             case .history: return "book.closed"
             case .dates: return "calendar"
-            case .back, .previous: return "chevron.left"
+            case .save: return "tray.and.arrow.down"
+            case .previous: return "chevron.left"
             case .chapters: return "list.bullet"
             case .next: return "arrow.right"
             default: return nil
@@ -108,13 +108,13 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
             if tabs {
                 guard keys == [.overview, .finance, .actions, .history, .dates] else { return false }
             } else {
-                guard keys.first == .back || keys.first == .previous, items.count >= 3,
+                guard items.count == 3, keys[0] == .save || keys[0] == .previous,
                       keys[1] == .chapters,
                       let index = items[1].index, let count = items[1].count,
                       index >= 1, index <= count, count <= 99 else { return false }
-                let end = Array(keys.dropFirst(2))
-                guard end == [.next] || end == [.finish] || end == [.complete] ||
-                        end == [.delete, .complete] else { return false }
+                let last: Key = keys[0] == .save ? .complete : .finish
+                guard keys[2] == (index == count ? last : .next) else { return false }
+                if keys[0] == .previous && index == 1 && !items[0].disabled { return false }
             }
             let bounds = CGRect(origin: .zero, size: frame.size).insetBy(dx: -1, dy: -1)
             var edge: CGFloat = -1
@@ -195,8 +195,12 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         let primary = item.key == .next || item.key == .finish || item.key == .complete
         let vertical = tabs && item.h > 45
         let text = UILabel()
-        let color: UIColor = primary ? .white : item.key == .delete ? .systemRed :
-            tabs && !item.selected ? Palette.ink : tint
+        let color: UIColor
+        if primary {
+            color = item.key == .complete ? .white : Palette.onAccent
+        } else {
+            color = tabs && !item.selected ? Palette.ink : tint
+        }
         cell.alpha = item.disabled ? 0.52 : 1
         if primary {
             cell.backgroundColor = item.key == .complete ? UIColor(red: 0.64, green: 0.21, blue: 0.17, alpha: 1) : tint

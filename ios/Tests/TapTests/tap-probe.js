@@ -24,12 +24,14 @@ const steps = [
   ['.phone-recap', '.phone-recaps'],
   ['[data-daily-next]', '[data-daily-pane="evidence"]:not([hidden])'],
   ['[data-daily-back]', '[data-daily-pane="reflection"]:not([hidden])'],
-  ['[data-daily-back]', '[data-daily-pane="evidence"]:not([hidden])'],
+  ['[data-daily-exit]', '[data-daily-pane="evidence"]:not([hidden])'],
   ['[data-overview-type="daily"]', '.overview-page'],
   ['[data-daily-next]', '[data-daily-pane="evidence"]:not([hidden])'],
   [reviewInput, '[data-daily-pane="reflection"]:not([hidden])'],
-  ['[data-daily-back]', '[data-daily-pane="reflection"]:not([hidden])'],
-  ['[data-daily-back]', '[data-daily-pane="evidence"]:not([hidden])'],
+  ['.daily-flow-footer > #save-draft', '[data-daily-pane="reflection"]:not([hidden])'],
+  ['.phone-chapter-picker', '.phone-review-meta [data-state="saved"]'],
+  ['.phone-chapter-sheet [data-mobile-chapter-prompt]', '.phone-chapter-sheet'],
+  ['[data-daily-exit]', '[data-daily-pane="evidence"]:not([hidden])'],
   ['.mobile-top-space-btn', '.phone-recap'],
   ['.iphone-settings', '.workspace-settings-menu']
 ];
@@ -140,6 +142,12 @@ async function checkInput(field, [scene, text]) {
   };
   await until(() => restored()?.offsetHeight && restored().hasAttribute('data-ios-material'),
     () => 'Missing restored chapter controls ' + barState());
+  const actions = [...restored().querySelectorAll('button')].filter(button => button.offsetWidth);
+  if (actions.length !== 3 || actions[0].id !== 'save-draft' ||
+      !actions[1].matches('.phone-chapter-picker') || !actions[2].matches('[data-daily-next]') ||
+      document.querySelectorAll('#save-draft').length !== 1) {
+    throw new Error('Expected save, chapters, next after editing');
+  }
   await fetch('/capture-restored?' + barState());
 }
 
@@ -174,7 +182,7 @@ function center() {
   const y = rect.y + rect.height / 2;
   if (!rect.width || !rect.height) return;
   if (!node.contains(document.elementFromPoint(x, y))) {
-    if (!hasKeyboard() && [reviewInput, '[data-open-action]', '.phone-recap'].includes(selector)) {
+    if (!hasKeyboard() && [reviewInput, '[data-open-action]', '.phone-recap', '[data-daily-exit]'].includes(selector)) {
       node.scrollIntoView({block: 'center', behavior: 'instant'});
     }
     return;
