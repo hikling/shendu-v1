@@ -632,8 +632,8 @@
 
   /* Leave the system's keyboard controls alone. Neither normal scrolling
      nor a read-only field affects the permanent chapter controls. */
-  #daily-editor[data-ios-editing] .daily-flow-footer,
-  :root[data-ios-keyboard] #daily-editor .daily-flow-footer {
+  #daily-editor[data-ios-editing] :is(.daily-flow-footer, #daily-step-hint),
+  :root[data-ios-keyboard] #daily-editor :is(.daily-flow-footer, #daily-step-hint) {
     display: none !important;
   }
   :root[data-ios-keyboard] #daily-editor:not([hidden]) {

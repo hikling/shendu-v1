@@ -180,7 +180,7 @@ test('verification follows focus inside the dialog, preserving selection and a r
   const {window, viewport, frames, ready} = page(t, '');
   const {document, Event, DOMRect} = window;
   document.body.insertAdjacentHTML('beforeend', '<div id="modal-root"><section class="sd-dialog modal">' +
-    '<form id="verify-form"><textarea></textarea><textarea id="verify-adjustment"></textarea>' +
+    '<form id="verify-form"><textarea id="verify-result"></textarea><textarea id="verify-adjustment"></textarea>' +
     '<div class="modal-actions"></div></form></section></div>');
   const dialog = document.querySelector('.modal');
   const [first, second, row] = dialog.querySelector('form').children;
@@ -201,6 +201,7 @@ test('verification follows focus inside the dialog, preserving selection and a r
   drain(frames);
   assert.ok(first.getBoundingClientRect().top >= 74 && first.getBoundingClientRect().bottom <= 376);
   assert.deepEqual([first.selectionStart, first.selectionEnd], [2, 4]);
+  assert.ok(row.getBoundingClientRect().bottom <= 376, 'show both fields and the row when they fit');
   viewport.height = 300;
   second.focus();
   viewport.dispatchEvent(new Event('resize'));
@@ -263,4 +264,30 @@ test('only a short software keyboard viewport reclaims the primary dock', async 
     drain(frames);
     assert.equal(window.getComputedStyle(dock).display, display);
   }
+});
+
+test('a keyboard pan beyond the first line lets WebKit reveal it without negative document scroll', t => {
+  const {window, viewport, frames, ready} = page(t, '');
+  const app = window.document.getElementById('app');
+  app.innerHTML = '<div id="daily-editor"><textarea></textarea></div>';
+  const field = app.querySelector('textarea');
+  const calls = [];
+  field.getBoundingClientRect = () => new window.DOMRect(20, 310, 320, 120);
+  window.scrollBy = () => assert.fail('no upward document scroll remains');
+  field.scrollIntoView = options => {
+    calls.push(options.block);
+    viewport.offsetTop = 170;
+    viewport.dispatchEvent(new window.Event('scroll'));
+  };
+  ready();
+  field.focus();
+  viewport.height = 410;
+  viewport.offsetTop = 434;
+  viewport.dispatchEvent(new window.Event('resize'));
+  drain(frames);
+  assert.deepEqual(calls, ['center']);
+  assert.equal(window.document.activeElement, field);
+  field.dispatchEvent(new window.Event('input', {bubbles: true}));
+  drain(frames);
+  assert.equal(calls.length, 1);
 });

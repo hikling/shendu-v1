@@ -59,6 +59,16 @@ api = {
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    timeout = 45
+
+    def handle(self):
+        # Speculative connections may be dropped before sending any HTTP.
+        # Reject failed handshakes here, before entering the request handler.
+        try:
+            self.connection.do_handshake()
+        except (ConnectionError, ssl.SSLError, TimeoutError):
+            return
+        super().handle()
 
     def do_GET(self):
         path = urlsplit(self.path).path
@@ -137,6 +147,8 @@ server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 server.tap_target = {}
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 context.load_cert_chain(temp / "cert.pem", temp / "key.pem")
-server.socket = context.wrap_socket(server.socket, server_side=True)
+# Let each worker handle its own TLS handshake. An idle WebKit preconnect
+# must not block the simulator's control requests in the accept loop.
+server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
 (temp / "port").write_text(str(server.server_port))
 server.serve_forever()

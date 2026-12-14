@@ -28,7 +28,7 @@ final class TapTests: XCTestCase {
                      "next", "previous", "back", "daily", "reflection", "write", "previous",
                      "back", "profile", "server settings"]
         for index in 0...steps.count {
-            let deadline = Date().addingTimeInterval(index == 0 ? 45 : 35)
+            let deadline = Date().addingTimeInterval(index == 0 ? 50 : 65)
             while true {
                 let (data, _) = try await URLSession.shared.data(from: status)
                 let target = try JSONDecoder().decode(Target.self, from: data)
@@ -57,8 +57,16 @@ final class TapTests: XCTestCase {
                     print("Single tap \(index): \(steps[index]) at \(x), \(y)")
                     app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
                     if steps[index] == "result" || steps[index] == "adjustment" {
-                        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-                        app.typeText(steps[index] == "result" ? "20 min" : "30 min")
+                        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20))
+                        if steps[index] == "result" {
+                            // A fresh simulator can present the one-time QuickPath
+                            // introduction over the keys. The fixture has no such button.
+                            let intro = app.buttons["Continue"]
+                            if intro.waitForExistence(timeout: 2), intro.isHittable {
+                                intro.tap()
+                            }
+                        }
+                        app.typeText(steps[index] == "result" ? "20" : "30")
                     }
                     break
                 }

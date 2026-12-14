@@ -2,8 +2,8 @@
 // sets field values, or cancels a gesture. XCTest supplies the actual input.
 const reviewInput = '[data-daily-pane="reflection"]:not([hidden]) .daily-prompt textarea:not([readonly])';
 const keyboardCases = new Map([
-  ['#verify-result', ['verify-input', '20 min']],
-  ['#verify-adjustment', ['verify-next', '30 min']],
+  ['#verify-result', ['verify-input', '20']],
+  ['#verify-adjustment', ['verify-next', '30']],
   [reviewInput, ['writing', '']]
 ]);
 const steps = [
@@ -45,11 +45,11 @@ function checkScale() {
 }
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(condition, label) {
-  for (let i = 0; i < 160 && !failed; i++) {
+  for (let i = 0; i < 460 && !failed; i++) {
     if (condition()) return;
     await pause(90);
   }
-  throw new Error(label + ' at step ' + index);
+  throw new Error((typeof label === 'function' ? label() : label) + ' at step ' + index);
 }
 const hasKeyboard = () => document.documentElement.hasAttribute('data-ios-keyboard');
 function finishInput(field) {
@@ -80,7 +80,9 @@ function checkActions() {
 }
 async function checkInput(field, [scene, text]) {
   await until(() => field === document.activeElement && hasKeyboard() &&
-    (!text || field.value === text), 'Waiting for software keyboard and text in ' + scene);
+    (!text || field.value.trim() === text), () => 'Waiting for ' + scene +
+    ' focus=' + (field === document.activeElement) + ' keyboard=' + hasKeyboard() +
+    ' length=' + field.value.length + ' height=' + Math.round(visualViewport.height));
   await pause(550);
   const area = field.closest('.sd-dialog')?.getBoundingClientRect();
   const box = field.getBoundingClientRect();

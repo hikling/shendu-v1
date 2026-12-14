@@ -107,13 +107,14 @@
       }
       const space = end - start;
       if (space <= 0) return;
-      // If both fit, keep the last verification field and its actions together.
-      // A short keyboard viewport always gives priority to what is being typed.
+      // Show the rest of a short verification form when there is room,
+      // giving the active field and its label priority on a smaller screen.
       let bottom = box.bottom;
-      if (modal && field.id === 'verify-adjustment') {
+      if (modal && (field.id === 'verify-result' || field.id === 'verify-adjustment')) {
         const row = modal.querySelector('#verify-form > .modal-actions');
         const edge = row?.getBoundingClientRect().bottom;
-        if (edge > bottom && edge - box.top <= space) bottom = edge;
+        const labelSpace = field.id === 'verify-result' ? 36 : 0;
+        if (edge > bottom && edge - box.top + labelSpace <= space) bottom = edge;
       }
       if (box.top >= start - 1 && bottom <= end + 1) return;
 
@@ -124,7 +125,11 @@
       if (Math.abs(delta) <= 1) return;
       // Never ask scrollIntoView to scroll an inert page behind a dialog.
       if (modal) modal.scrollTop += delta;
-      else window.scrollBy({top: delta, behavior: 'instant'});
+      else if (top > 0 && box.top + Math.max(0, window.scrollY) < top) {
+        // There is no document scroll left above the field. Ask WebKit to
+        // pan its visual viewport instead of requesting a negative offset.
+        field.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+      } else window.scrollBy({top: delta, behavior: 'instant'});
     }
     function requestReveal() {
       if (!revealFrame) revealFrame = requestAnimationFrame(reveal);
