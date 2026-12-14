@@ -94,19 +94,33 @@ async function checkInput(field, [scene, text]) {
   const area = field.closest('.sd-dialog')?.getBoundingClientRect();
   const box = field.getBoundingClientRect();
   const top = visualViewport.offsetTop;
-  const end = top + visualViewport.height;
+  const height = visualViewport.height;
+  // A fixed dialog can use visual coordinates, while layout coordinates
+  // include the viewport pan. Check the complete outer surface and then
+  // every child edge against that surface, in a single coordinate space.
+  const surface = area || box;
+  const fits = origin => surface.top >= origin - 1 && surface.bottom <= origin + height + 1;
+  const clipped = area && (box.top < area.top - 1 || box.bottom > area.bottom + 1);
   if (field !== document.activeElement || !hasKeyboard() || box.height < 42 ||
-      box.top < Math.max(top, area?.top ?? top) - 1 || box.bottom > Math.min(end, area?.bottom ?? end) + 1) {
+      clipped || (!fits(0) && !fits(top))) {
     throw new Error('Hidden field in ' + scene + ' ' +
-      [box.top, box.bottom, top, end, area?.top, area?.bottom].map(Math.round).join('/'));
+      [box.top, box.bottom, top, height, area?.top, area?.bottom].map(Math.round).join('/') + ' ' + metrics());
   }
   const footer = document.querySelector('#daily-editor .daily-flow-footer');
-  if (area) checkActions();
-  else if (!footer || footer.offsetHeight || footer.hasAttribute('data-ios-material')) {
+  if (area) {
+    checkActions();
+    const row = document.querySelector('#verify-form .modal-actions').getBoundingClientRect();
+    if (field.id === 'verify-adjustment' && row.bottom - box.top <= area.height - 28 &&
+        row.bottom > area.bottom + 1) throw new Error('Clipped final verification actions');
+  } else if (!footer || footer.offsetHeight || footer.hasAttribute('data-ios-material')) {
     throw new Error('Chapter bar still showing while writing');
   }
   checkScale();
-  await fetch('/capture-' + scene + '?' + metrics());
+  const position = metrics();
+  position.set('pan', Math.round(top));
+  position.set('field', [box.top, box.bottom].map(Math.round).join('-'));
+  if (area) position.set('dialog', [area.top, area.bottom].map(Math.round).join('-'));
+  await fetch('/capture-' + scene + '?' + position);
   finishInput(field);
   await dismissed();
   if (footer) await until(() => footer.offsetHeight && footer.hasAttribute('data-ios-material'),

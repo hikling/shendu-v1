@@ -343,3 +343,52 @@ test('a screen rotation while composing uses the matching full-screen dimension'
     assert.equal(style.getPropertyValue('--ios-covered'), expected + 'px');
   }
 });
+
+test('a fixed verification dialog compares its field and actions in the same coordinate space', t => {
+  const {window, frames, viewport, ready} = page(t, '');
+  const {document, DOMRect, Event} = window;
+  window.innerWidth = 402;
+  window.innerHeight = viewport.height = 874;
+  document.body.insertAdjacentHTML('beforeend', '<div id="modal-root"><section class="sd-dialog modal">' +
+    '<form id="verify-form"><textarea id="verify-adjustment"></textarea>' +
+    '<div class="modal-actions"></div></form></section></div>');
+  const dialog = document.querySelector('.modal');
+  const [field, actions] = document.querySelector('form').children;
+  window.scrollBy = () => assert.fail('the background must stay still');
+  ready();
+  field.focus();
+  window.innerHeight = 477;
+  viewport.height = 471;
+  viewport.offsetTop = 397;
+  for (const origin of [0, 397]) {
+    dialog.scrollTop = 0;
+    dialog.getBoundingClientRect = () => new DOMRect(20, origin + 62, 362, 399);
+    field.getBoundingClientRect = () => new DOMRect(38, origin + 409 - dialog.scrollTop, 326, 68);
+    actions.getBoundingClientRect = () => new DOMRect(38, origin + 493 - dialog.scrollTop, 326, 59);
+    viewport.dispatchEvent(new Event('resize'));
+    field.dispatchEvent(new Event('input', {bubbles: true}));
+    drain(frames);
+    const clip = dialog.getBoundingClientRect();
+    assert.ok(field.getBoundingClientRect().top >= clip.top + 14);
+    assert.ok(actions.getBoundingClientRect().bottom <= clip.bottom - 14);
+    assert.equal(document.activeElement, field);
+  }
+});
+
+test('a panned document with visual client rects never adds the keyboard displacement twice', t => {
+  const {window, viewport, frames, ready} = page(t, '');
+  const {document, DOMRect, Event} = window;
+  document.getElementById('app').innerHTML = '<div id="daily-editor"><textarea></textarea></div>';
+  const field = document.querySelector('textarea');
+  field.getBoundingClientRect = () => new DOMRect(24, 110, 331, 150);
+  document.documentElement.getBoundingClientRect = () => new DOMRect(0, -425, 390, 1580);
+  ready();
+  field.focus();
+  window.scrollBy = () => assert.fail('the writing area is already visible');
+  field.scrollIntoView = window.scrollBy;
+  viewport.pageTop = 425;
+  viewport.offsetTop = 390;
+  viewport.height = 454;
+  viewport.dispatchEvent(new Event('resize'));
+  drain(frames);
+});

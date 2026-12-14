@@ -91,15 +91,24 @@
       if (!box.width || !box.height) return;
       const modal = field.closest('#modal-root .sd-dialog.modal');
       if (!modal && field.closest('#modal-root')) return;
-      const top = Math.max(0, visual?.offsetTop || 0);
-      const height = visual?.height || window.innerHeight;
-      let start = top + 12, end = top + height - 14;
+      let start, end, top = 0;
       if (modal) {
+        // CSS already positions and sizes the dialog inside the keyboard
+        // viewport. Its rect and the field's rect have the same origin.
+        // Mixing offsetTop into this comparison can count the pan twice.
         const area = modal.getBoundingClientRect();
-        start = Math.max(start, area.top + 14);
-        end = Math.min(end, area.bottom - 14);
+        start = area.top + 14;
+        end = area.bottom - 14;
       } else {
+        // Map the visible page origin to the coordinate system used by
+        // client rects. WebKit can already include the keyboard's pan.
+        top = Math.max(0, visual?.offsetTop || 0);
+        if (top && Number.isFinite(visual.pageTop)) {
+          const origin = visual.pageTop + root.getBoundingClientRect().top;
+          top = Math.max(0, Math.min(top, origin));
+        }
         start = top + (parseFloat(getComputedStyle(root).scrollPaddingTop) || 16) + 6;
+        end = top + (visual?.height || window.innerHeight) - 14;
         const dock = document.getElementById('app').lastElementChild;
         if (dock?.classList.contains('mobile-ios-tabbar') && dock.offsetHeight) {
           end = Math.min(end, dock.getBoundingClientRect().top - 10);
