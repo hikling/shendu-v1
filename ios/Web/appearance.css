@@ -329,14 +329,16 @@
 }
 
 @media screen and (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce) {
-  html:root {
+  /* mobile-ui.css provides opaque defaults on both elements. Keep the
+     portal's body-level values in sync with the document color scheme. */
+  html:root, body.sd-surface {
     --m-glass-surface: #1c2a33;
     --m-glass-elevated: #253640;
     --m-glass-tray: #21303b;
     --m-glass-well: #101a21;
     --m-dock-surface: #19272f;
     --m-dialog-surface: #202d36;
-    --m-overlay-bg: #050a10de;
+    --m-overlay-bg: #090f16;
     --m-overlay-blur: none;
   }
   html #app::before { background: var(--night-paper); }

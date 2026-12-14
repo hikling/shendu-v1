@@ -16,7 +16,7 @@ function nightRules(t) {
   assert.ok(reduced.conditionText.includes('prefers-color-scheme: dark'));
   const rules = [...dark.cssRules];
   return {rules, root: rules.find(rule => rule.selectorText === 'html:root').style,
-    solid: [...reduced.cssRules].find(rule => rule.selectorText === 'html:root').style};
+    solid: [...reduced.cssRules].find(rule => rule.selectorText?.includes('html:root')).style};
 }
 
 function luminance(hex) {
@@ -42,6 +42,31 @@ test('the launch asset, native connection view and page follow the same system a
     assert.ok(luminance(solid.getPropertyValue(property)) < 0.1);
   }
   assert.equal(solid.getPropertyValue('--m-overlay-blur'), 'none');
+});
+
+test('reduced transparency keeps dialogs and cards dark below the body as well as on the root', t => {
+  const {window} = new JSDOM('<body class="sd-surface"><div id="modal-root"></div></body>');
+  t.after(() => window.close());
+  const {document} = window;
+  // jsdom does not activate media queries. Replay both sets of matching
+  // declarations in bundle order, including the body's opaque day defaults.
+  for (const path of ['Web/mobile-ui.css', 'Web/appearance.css']) {
+    const sheet = document.createElement('style');
+    sheet.textContent = read(path);
+    document.head.append(sheet);
+    const active = [...sheet.sheet.cssRules].filter(rule =>
+      rule.conditionText?.includes('prefers-reduced-transparency: reduce'));
+    assert.ok(active.length);
+    sheet.textContent = active.flatMap(rule => [...rule.cssRules]).map(rule => rule.cssText).join('\n');
+  }
+  const body = window.getComputedStyle(document.body);
+  const root = window.getComputedStyle(document.documentElement);
+  for (const name of ['--m-glass-surface', '--m-glass-elevated', '--m-glass-well', '--m-glass-tray',
+    '--m-dialog-surface', '--m-dock-surface', '--m-overlay-bg']) {
+    assert.equal(body.getPropertyValue(name), root.getPropertyValue(name), name);
+    assert.ok(luminance(body.getPropertyValue(name)) < 0.1, name);
+  }
+  assert.equal(body.getPropertyValue('--m-glass-blur-heavy'), 'none');
 });
 
 test('all night accents are bridge-safe and legible on glass and primary controls', t => {

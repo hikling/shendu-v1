@@ -92,15 +92,15 @@ for mode in smooth original; do
     # The same live document must adopt system colors, including while a
     # dialog is open. The fixture keeps each scene mounted until the shot.
     for scene in reminder recaps recaps-dark history-dark anniversaries-dark anniversaries \
-                 avatars avatars-dark review-dark review chapters; do
+                 avatars avatars-dark editor-dark editor review-dark review chapters; do
       marker="$tmp/capture-$scene"
       for i in {1..180}; do
         if [[ -f "$marker" || -f "$tmp/failed" ]]; then break; fi
         sleep 0.2
       done
       case "$scene" in
-        recaps-dark|avatars-dark) xcrun simctl ui "$device" appearance dark; sleep 1 ;;
-        anniversaries|review) xcrun simctl ui "$device" appearance light; sleep 1 ;;
+        recaps-dark|avatars-dark|review-dark) xcrun simctl ui "$device" appearance dark; sleep 1 ;;
+        anniversaries|editor|review) xcrun simctl ui "$device" appearance light; sleep 1 ;;
       esac
       xcrun simctl io "$device" screenshot "$out/$scene.png"
       test -f "$marker"

@@ -193,6 +193,39 @@ async function exercise() {
   dock.querySelector('[data-mobile-tab="overview"]').click();
   await waitFor(() => select('.phone-recap'), 'return to recaps');
   await settle();
+  if (active) {
+    // Exercise the editable layout at the top of the first chapter. After
+    // keyboard dismissal the same controls may be visible farther down.
+    select('[data-overview-type="daily"]').click();
+    await waitFor(() => select('.daily-flow-footer > #save-draft'), 'editable chapter');
+    await ready();
+    await material('.daily-flow-footer');
+    const save = select('#save-draft');
+    const picker = select('.phone-chapter-picker');
+    const exit = select('[data-daily-exit]');
+    const next = select('[data-daily-next]');
+    function checkEditableControls() {
+      for (const control of ['#save-draft', '.phone-chapter-picker', '[data-daily-next]', '[data-daily-exit]']) {
+        reachable(control);
+      }
+      check(exit.getBoundingClientRect().top < innerHeight / 3 &&
+            exit.getBoundingClientRect().left < innerWidth / 4 &&
+            save.getBoundingClientRect().right <= picker.getBoundingClientRect().left + 1 &&
+            picker.getBoundingClientRect().right <= next.getBoundingClientRect().left + 1,
+            'Incorrect editable action order');
+    }
+    await appearance(true);
+    checkEditableControls();
+    await fetch('/capture-editor-dark');
+    await fetch('/capture-editor');
+    await appearance(false);
+    await material('.daily-flow-footer');
+    check([save, picker, next, exit].every(node => node.isConnected), 'System replaced editable controls');
+    checkEditableControls();
+    exit.click();
+    await waitFor(() => select('.phone-recap'), 'exit editable chapter');
+    await settle();
+  }
   select('.phone-recap').click();
   await waitFor(() => select('.phone-review-meta'), 'chapter editor');
   await ready();
@@ -202,6 +235,7 @@ async function exercise() {
   check(!select('#save-draft') && select('[data-daily-back]').disabled, 'Incorrect read-only actions');
   if (active) {
     await fetch('/capture-review-dark');
+    await appearance(true);
     await fetch('/capture-review');
     await appearance(false);
     await material('.daily-flow-footer');

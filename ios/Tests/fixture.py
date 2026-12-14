@@ -125,6 +125,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path in ("/capture-reminder", "/capture-recaps", "/capture-recaps-dark",
                       "/capture-history-dark", "/capture-anniversaries", "/capture-anniversaries-dark",
                       "/capture-avatars", "/capture-avatars-dark", "/capture-review-dark",
+                      "/capture-editor-dark", "/capture-editor",
                       "/capture-review", "/capture-chapters", "/capture-verification",
                       "/capture-verify-input", "/capture-verify-next", "/capture-writing", "/capture-restored"):
             if (temp / "screenshots").exists():
