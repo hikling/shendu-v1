@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from './dom.mjs';
-import {syncPhoneArchives} from '../Web/phone-archive.js';
+import {syncPhoneArchives, restoreArchivePosition} from '../Web/phone-archive.js';
 
 const records = [
   {id: 'pending', type: 'daily', status: 'completed', period: '2026-12-13'},
@@ -112,4 +112,31 @@ test('phone filters keep search focus, native select values and record IDs acros
   assert.equal(find('#history-type'), type);
   assert.equal(type.value, 'decision');
   assert.equal(search.value, '散步');
+});
+
+test('return to a deferred archive adjusts only the focused record on the live page', async t => {
+  const item = '<button class="history-record" data-open-record="first"><span>查看</span></button>';
+  const {root, find, sync} = fixture(t, '<section class="history-page">' + item + '</section>');
+  const doc = root.ownerDocument;
+  const frames = [], moves = [];
+  doc.defaultView.requestAnimationFrame = callback => frames.push(callback);
+  doc.defaultView.scrollBy = options => moves.push(options);
+  const context = {route: 'history', recordId: 'first'};
+  for (const mode of ['restore', 'navigated', 'refocused']) {
+    sync();
+    const old = find('button');
+    old.getBoundingClientRect = () => ({top: 160});
+    old.firstElementChild.click();
+    root.innerHTML = '<section class="history-page">' + item + '</section>';
+    sync();
+    const link = find('button');
+    link.getBoundingClientRect = () => ({top: 410});
+    restoreArchivePosition(context, doc);
+    await Promise.resolve();
+    if (mode !== 'refocused') link.focus();
+    if (mode === 'navigated') root.innerHTML = '<section class="history-page">' + item + '</section>';
+    assert.equal(frames.length, 1);
+    frames.shift()();
+  }
+  assert.deepEqual(moves, [{top: 250, behavior: 'instant'}]);
 });

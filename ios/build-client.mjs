@@ -21,7 +21,10 @@ const app = await rolldown({
     name: 'shared-client-module-identity',
     resolveId(id, parent) {
       if (parent && id.startsWith('.') && id.includes('?v=')) {
-        return resolve(dirname(parent), id.split('?')[0]);
+        const file = resolve(dirname(parent), id.split('?')[0]);
+        if (file === join(site, 'browser-navigation.js')) return join(here, 'Web/client-navigation.js');
+        if (file === join(site, 'ui/shadcn.js')) return join(here, 'Web/client-ui.js');
+        return file;
       }
     }
   }]

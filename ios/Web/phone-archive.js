@@ -104,9 +104,19 @@ function actionDetails(card, record) {
   card.querySelector('.action-reading').before(button);
 }
 
+// With offscreen layout deferred, equal scroll offsets need not point to
+// the same card. Keep just the tapped control's position, never the old DOM.
+const anchors = new WeakMap();
+function rememberPosition(event) {
+  const link = event.target.closest('[data-open-record]');
+  if (!link || link.disabled || link.closest('[inert]')) return;
+  anchors.set(link.ownerDocument, {id: link.dataset.openRecord, top: link.getBoundingClientRect().top});
+}
+
 export function syncPhoneArchives({records, root = document}) {
   const page = root.querySelector('.history-page,.actions-page');
   if (!page) return;
+  page.addEventListener('click', rememberPosition, true);
   syncFilters(page);
   const byId = new Map(records.map(record => [record.id, record]));
   for (const link of page.querySelectorAll('[data-open-record]')) {
@@ -120,17 +130,32 @@ export function syncPhoneArchives({records, root = document}) {
   }
 }
 
-export function restoreArchivePosition({route, recordId}) {
+export function restoreArchivePosition({route, recordId}, doc = document) {
+  const anchor = anchors.get(doc);
+  anchors.delete(doc);
   if (!recordId) return;
   if (route === 'overview') {
-    document.querySelector('.overview-page')?.recaps?.focusRecord(recordId);
+    doc.querySelector('.overview-page')?.recaps?.focusRecord(recordId);
     return;
   }
-  if (route !== 'actions') return;
-  const page = document.querySelector('.actions-page');
-  const card = [...page.querySelectorAll('[data-open-record]')]
-    .find(button => button.dataset.openRecord === recordId)?.closest('.action-archive-card');
-  if (!card?.closest('.actions-section:not(.actions-section-pending)')) return;
-  page.dataset.mobileActionsView = 'verified';
-  card.expandResult?.();
+  if (route !== 'history' && route !== 'actions') return;
+  const page = doc.querySelector(route === 'history' ? '.history-page' : '.actions-page');
+  if (!page) return;
+  const link = Array.from(page.querySelectorAll('[data-open-record]'))
+    .find(button => button.dataset.openRecord === recordId);
+  if (!link) return;
+  const card = link.closest('.action-archive-card');
+  if (card?.closest('.actions-section:not(.actions-section-pending)')) {
+    page.dataset.mobileActionsView = 'verified';
+    card.expandResult?.();
+  }
+  if (anchor?.id !== recordId) return;
+  const view = doc.defaultView;
+  // The shared navigator focuses and scrolls on the coming frame. Queue
+  // the correction after it, before paint, only if this page still owns it.
+  queueMicrotask(() => view.requestAnimationFrame(() => {
+    if (!link.isConnected || doc.activeElement !== link) return;
+    const delta = link.getBoundingClientRect().top - anchor.top;
+    if (Math.abs(delta) > 1) view.scrollBy({top: delta, behavior: 'instant'});
+  }));
 }

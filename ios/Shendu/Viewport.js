@@ -36,15 +36,30 @@
       document.head.append(meta);
     }
     const passive = {capture: true, passive: true};
+    // A routine tap or scroll never needs a blocking touch listener.
+    // Keep the click guard through the synthetic click after the last lift.
+    let watchingPinch = false;
+    function endPinch(event) {
+      if (event.type === 'touchend' && multiple && event.cancelable) event.preventDefault();
+      if (!event.touches.length) stopWatchingPinch();
+    }
+    function stopWatchingPinch() {
+      if (!watchingPinch) return;
+      watchingPinch = false;
+      window.removeEventListener('touchend', endPinch, true);
+      window.removeEventListener('touchcancel', endPinch, true);
+    }
     window.addEventListener('pointerdown', event => {
       multiple = event.pointerType === 'touch' && !event.isPrimary;
     }, passive);
     window.addEventListener('touchstart', event => {
       multiple = event.touches.length > 1;
+      if (!multiple) return stopWatchingPinch();
+      if (watchingPinch) return;
+      watchingPinch = true;
+      window.addEventListener('touchend', endPinch, {capture: true, passive: false});
+      window.addEventListener('touchcancel', endPinch, passive);
     }, passive);
-    window.addEventListener('touchend', event => {
-      if (multiple && event.cancelable) event.preventDefault();
-    }, {capture: true, passive: false});
 
     const root = document.documentElement;
     const screen = window.visualViewport;

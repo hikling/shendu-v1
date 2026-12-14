@@ -1,0 +1,63 @@
+// The iPhone bundle imports this entry in place of the desktop UI entry.
+// Keep the shared controls for forms, dialogs, calendars, menus and charts.
+import * as ui from '../../shendu/public/ui/shadcn.js';
+export * from '../../shendu/public/ui/shadcn.js';
+
+function prepareShell(shell) {
+  const header = shell.querySelector('#site-header');
+  if (header) {
+    // The iPhone has its own account button. Retain the avatar and the
+    // pending count, without mounting the hidden desktop dropdown or links.
+    header.setAttribute('data-ui-native', '');
+    header.querySelector('#account-menu')?.remove();
+  }
+  // The editor skips the desktop intro, and has a native chapter footer.
+  for (const part of shell.querySelectorAll('.daily-flow :is(#daily-intro, .daily-flow-footer)')) {
+    part.setAttribute('data-ui-native', '');
+  }
+  // Archive buttons and status text already use authored iPhone markup.
+  // Do not mount a React root per badge/button or rescan the entire list
+  // for each one. The shared app binds navigation to the original nodes.
+  for (const grid of shell.querySelectorAll('.history-record-grid, .action-archive-grid')) {
+    if (grid.querySelector('[data-open-record]')) grid.setAttribute('data-ui-native', '');
+  }
+}
+
+export function renderMarkup(container, html) {
+  if (!container) return;
+  if (container.id === 'history-record-grid') {
+    ui.disposeUi(container);
+    container.innerHTML = html;
+    container.toggleAttribute('data-ui-native', !!container.querySelector('[data-open-record]'));
+    if (!container.hasAttribute('data-ui-native')) ui.enhanceUi(container);
+    return;
+  }
+  if (container.matches('[data-date-contents], [data-finance-entries]')) {
+    ui.disposeUi(container);
+    container.innerHTML = html;
+    // Leave creation, retry and form controls outside the read-only lists
+    // with their normal adapters. Row actions use the page's event handler.
+    for (const list of container.querySelectorAll('.date-mark-list, .finance-day-detail-list, .finance-day-group')) {
+      list.setAttribute('data-ui-native', '');
+    }
+    ui.enhanceUi(container);
+    return;
+  }
+  if (container.id !== 'app') return ui.renderMarkup(container, html);
+
+  // Keep the dock's hit targets connected when swapping sibling screens.
+  // A second touch can already be down while the first route is rendering.
+  const template = container.ownerDocument.createElement('template');
+  template.innerHTML = html;
+  const shell = template.content.firstElementChild;
+  const previous = container.querySelector(':scope > .app-shell');
+  const isShell = shell?.classList.contains('app-shell');
+  if (isShell) prepareShell(shell);
+  ui.disposeUi(container);
+  if (isShell && previous && !shell.querySelector('.daily-flow')) {
+    previous.replaceWith(template.content);
+  } else {
+    container.replaceChildren(template.content);
+  }
+  ui.enhanceUi(isShell ? shell : container);
+}

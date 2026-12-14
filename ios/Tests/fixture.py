@@ -1,4 +1,5 @@
 """Exercise the bundled iPhone client against a disposable first-party HTTPS site."""
+from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
@@ -18,8 +19,10 @@ page = (public / "index.html").read_text(encoding="utf8").replace(
 ).encode()
 user = {"id": 1, "displayName": "示例"}
 records = []
-for index, result in enumerate(["绕着公园散步半小时。", "睡前读完一章。", "整理了书桌。"]):
-    day = f"2026-12-{12-index:02d}"
+examples = ["绕着公园散步半小时。", "睡前读完一章。", "整理了书桌。"]
+for index in range(75):
+    result = examples[index % len(examples)]
+    day = (date(2026, 12, 12) - timedelta(days=index)).isoformat()
     records.append({
         "id": f"00000000-0000-4000-8000-{index+1:012d}", "type": "daily",
         "period": day, "status": "verified", "title": day, "version": 1,
@@ -32,6 +35,9 @@ api = {
     "/api/me": {"user": user, "stage": {"metrics": []}, "theme": {"reduceMotion": False, "glassOpacity": 42}},
     "/api/records": {"records": records},
     "/api/stats": {"week": 1, "pending": 0, "total": len(records)},
+    "/api/finance/storage": {"configured": False, "config": None},
+    "/api/finance": {"entries": [], "summary": {"count": 0}, "categories": [],
+                     "day": {"state": "empty"}, "expenseCategoryTotals": [], "nextCursor": None},
     "/api/date-marks": {"entries": [], "revision": 1},
 }
 

@@ -71,11 +71,40 @@ async function exercise() {
   const filter = blur(select('.phone-recap'));
   check(filter && active === (filter === 'none'), 'Wrong card background filter');
   check(active || persisted, 'Missing persistent session');
+  // A long scroll used to spend WebKit's History budget on offsets. The
+  // very next tab activation must still work without waiting for a cooldown.
+  const initialOffset = history.state.shendu.scrollY;
+  for (let tick = 1; tick <= 132; tick++) {
+    scrollTo({top: tick * 16, behavior: 'instant'});
+    await frame();
+  }
+  check(scrollY > 1000 && history.state.shendu.scrollY === initialOffset, 'Scroll wrote per-frame history');
   for (const top of [document.documentElement.scrollHeight, 0]) {
     scrollTo({top, behavior:'instant'});
     await settle();
     reachable('[data-mobile-tab="history"]');
   }
+  // A rapid series of tab activations must retain the physical buttons
+  // and never mount a separate component for every record in the archive.
+  const dock = select('.mobile-ios-tabbar');
+  const recap = select('.phone-recap');
+  const radius = parseFloat(getComputedStyle(recap).borderTopLeftRadius);
+  check(radius > 0 && radius < 30 && radius < recap.offsetHeight / 3, 'Capsule-shaped recap');
+  check(document.querySelectorAll('.phone-recap').length === 75, 'Missing verified days');
+  for (const route of ['history', 'actions', 'history', 'overview']) {
+    const button = dock.querySelector('[data-mobile-tab="' + route + '"]');
+    button.click();
+    await frame();
+    check(select('.' + route + '-page') && button.isConnected &&
+          button.getAttribute('aria-current') === 'page', 'Lost tab activation ' + route);
+    check(!select('.history-record-grid [data-ui-mount], .action-archive-grid [data-ui-mount]'),
+          'Each record still mounts its own components');
+    if (route === 'history') {
+      const style = getComputedStyle(select('.history-record'));
+      check(Math.abs(parseFloat(style.borderTopLeftRadius) - radius) < 1, 'History and recap corners differ');
+    }
+  }
+  await settle();
   select('.phone-recap').click();
   await waitFor(() => select('.phone-review-meta'), 'chapter editor');
   await ready();

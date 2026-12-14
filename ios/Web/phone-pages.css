@@ -122,6 +122,21 @@
     backdrop-filter: var(--m-glass-blur);
   }
 
+  /* Skip layout and paint outside the viewport. Keep the actual buttons in
+     the document for focus, filtering and the existing review return path. */
+  @supports (content-visibility: auto) and (contain-intrinsic-block-size: auto 1px) {
+    #app .overview-page .phone-recap,
+    #app .history-page .history-record,
+    #app .actions-page .action-archive-card,
+    #app .date-marks-page .date-mark-card {
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto 108px;
+    }
+    #app .overview-page .phone-recap { contain-intrinsic-block-size: auto 88px; }
+    #app .actions-page .action-archive-card { contain-intrinsic-block-size: auto 168px; }
+    #app .date-marks-page .date-mark-card { contain-intrinsic-block-size: auto 280px; }
+  }
+
   /* Archive controls. Month is available as soon as a year is selected. */
   #app .history-filters {
     display: grid;
@@ -425,9 +440,9 @@
     backdrop-filter: none;
   }
 
-  /* Project the original action and dates into the body, leaving all shadcn
-     roots and the original verification and review buttons in place. */
+  /* Keep the original verification and review buttons in place. */
   #app .actions-page .action-archive-card {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(54px, 17vw, 78px);
     column-gap: 9px;
@@ -545,6 +560,15 @@
     text-align: left;
     overflow-wrap: anywhere;
     cursor: pointer;
+  }
+  /* The collapsed card has one action. Extend its real button to the
+     title and art. As soon as it expands leave the text and links free. */
+  #app .actions-page .phone-action-result[aria-expanded="false"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
   }
   #app .actions-page .phone-action-result b {
     font: 590 13px/1.6 var(--mobile-sans);

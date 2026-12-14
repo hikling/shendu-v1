@@ -42,37 +42,44 @@ export function createPhoneRecaps({records, types, artwork, formatDate, summary,
   const root = document.createElement('div');
   root.className = 'phone-recaps mobile-only-chrome';
   const shortType = type => types[type].label.replace(/复盘$/, '').replace(/^重大决策$/, '决策');
-  const label = item => overviewDateParts(item.period) ? types[item.type].label : shortType(item.type) + ' · ' + formatDate(item.period);
-  const excerpt = item => overviewRecordExcerpt(item, summary(item)).replace(/\s+/g, ' ');
+  const label = (item, day) => day && item.period === day ? types[item.type].label : shortType(item.type) + ' · ' + formatDate(item.period);
+  const excerpt = item => {
+    // The fallback flattens all answers. Most verified records have their own excerpt.
+    const text = overviewRecordExcerpt(item) || summary(item);
+    return typeof text === 'string' ? text.trim().replace(/\s+/g, ' ') : '';
+  };
   const kind = (item, text) => `<span data-recap-kind="${esc(item.type)}">${esc(text)}</span>`;
   let lastMonth;
   root.innerHTML = groups.map(({day, items}, index) => {
     const first = items[0], date = overviewDateParts(day), month = day.slice(0, 7);
     const header = month === lastMonth ? '' : `<h3 class="phone-recap-month">${date ? day.slice(0, 4)+' 年 '+Number(day.slice(5, 7))+' 月' : '其他周期'}</h3>`;
     lastMonth = month;
-    const kinds = [...new Set(items.map(r => r.type))];
-    const tags = items.length === 1 ? kind(first, label(first)) :
-      kinds.slice(0, 2).map(type => kind({type}, shortType(type))).join(' · ') +
-      `<small>${kinds.length > 2 ? '等 ' : ''}${items.length} 篇</small>`;
-    const when = date ? `<time datetime="${day}" aria-label="${date.full}"><b>${day.slice(-2)}</b>${date.weekday.replace('星期', '周')}</time>` : '<span aria-hidden="true">回看</span>';
+    let tags;
+    if (items.length === 1) tags = kind(first, label(first, day));
+    else {
+      const kinds = [...new Set(items.map(item => item.type))];
+      tags = kinds.slice(0, 2).map(type => kind({type}, shortType(type))).join(' · ') +
+        `<small>${kinds.length > 2 ? '等 ' : ''}${items.length} 篇</small>`;
+    }
+    const when = date ? `<time datetime="${day}" aria-label="${date.full}">${Number(day.slice(5, 7))}月${Number(day.slice(8))}日 · ${date.weekday.replace('星期', '周')}</time>` : '';
     const pic = artwork.get(first.id);
     return header + `<button type="button" class="phone-recap" data-recap-index="${index}"${items.length > 1 ? ' aria-haspopup="dialog"' : ''}>
-      ${when}
-      <span class="phone-recap-copy"><span class="phone-recap-kinds">${tags}</span><strong>${esc(excerpt(first))}</strong></span>
-      ${pic ? `<img src="${esc(pic.src)}" alt="" width="56" height="56" loading="lazy" draggable="false">` : '<span></span>'}${chevron}
+      <span class="phone-recap-kinds"><span>${tags}</span>${when}</span>
+      ${pic ? `<img src="${esc(pic.src)}" alt="" width="56" height="56" loading="lazy" decoding="async" draggable="false">` : ''}
+      <strong class="phone-recap-copy">${esc(excerpt(first))}</strong>
     </button>`;
   }).join('');
 
   let sheet;
   root.addEventListener('click', event => {
     const button = event.target.closest('[data-recap-index]');
-    if (!button) return;
+    if (!button || !root.isConnected || root.closest('[inert]') || sheet?.isConnected) return;
     const {day, items} = groups[Number(button.dataset.recapIndex)];
     if (items.length === 1) return openRecord(items[0]);
     button.focus({preventScroll: true});
     const rows = items.map((item, index) =>
       `<button type="button" class="phone-recap-choice" data-recap-choice="${index}">
-        ${kind(item, label(item))}<strong>${esc(item.type === 'decision' && item.title || excerpt(item))}</strong>${chevron}
+        ${kind(item, label(item, day))}<strong>${esc(item.type === 'decision' && item.title || excerpt(item))}</strong>${chevron}
       </button>`
     ).join('');
     openModal(`<div class="modal-head"><h2>${overviewDateParts(day).full}</h2>

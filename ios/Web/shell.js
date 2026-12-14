@@ -31,12 +31,11 @@ function iconButton(parent, className, label, icon, action) {
   return node;
 }
 
-function mountDock(app, shell, route, navigate) {
+function createDock(app, navigate) {
   const doc = app.ownerDocument;
   const bar = doc.createElement('nav');
   bar.className = 'mobile-ios-tabbar mobile-only-chrome';
   bar.setAttribute('aria-label', '底部主导航');
-  bar.dataset.activeRoute = route === 'finance-annual' ? 'finance' : route;
   const track = doc.createElement('div');
   track.className = 'mobile-ios-tabbar-track';
   for (const [key, label, icon] of tabs) {
@@ -46,15 +45,22 @@ function mountDock(app, shell, route, navigate) {
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>
       ${key === 'actions' ? '<em class="mobile-ios-tab-badge" data-mobile-tab-badge hidden></em>' : ''}
       </span><span class="mobile-ios-tab-label">${label}</span>`;
-    if (key === bar.dataset.activeRoute) {
-      tab.classList.add('is-active');
-      tab.setAttribute('aria-current', 'page');
-    }
     track.append(tab);
   }
   bar.append(track);
   // Keep the bar inside the application's existing modal and teardown boundary.
   app.append(bar);
+  return bar;
+}
+
+function syncDock(bar, shell, route, navigate) {
+  bar.dataset.activeRoute = route === 'finance-annual' ? 'finance' : route;
+  for (const tab of bar.querySelectorAll('[data-mobile-tab]')) {
+    const active = tab.dataset.mobileTab === bar.dataset.activeRoute;
+    tab.classList.toggle('is-active', active);
+    if (active) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
   const header = shell.querySelector('#site-header');
   const host = header?.querySelector('.header-actions');
   if (host) {
@@ -67,7 +73,6 @@ function mountDock(app, shell, route, navigate) {
     }
     host.append(profile);
   }
-  return bar;
 }
 
 // Segments switch already mounted views. Only the owner of the selected
@@ -205,8 +210,12 @@ function mountDateMarks(page) {
 
 function observeBadge(shell, bar) {
   const count = shell.querySelector('[data-header-action-count]');
-  if (!count) return;
   const badge = bar.querySelector('[data-mobile-tab-badge]');
+  if (!count) {
+    badge.hidden = true;
+    badge.textContent = '';
+    return;
+  }
   function update() {
     const pending = count.textContent.trim();
     badge.hidden = !(Number(pending) > 0);
@@ -248,22 +257,25 @@ export function installShell({navigate, getRoute}, doc = document) {
     const shell = app.querySelector(':scope > .app-shell');
     if (shell === owner) return;
     owner = shell;
-    // shell() replaces #app. Disconnect while inserting our own sibling.
+    // Disconnect while inserting/removing the dock beside the page shell.
     root.disconnect();
     pageObserver?.disconnect();
     badgeObserver?.disconnect();
-    bar?.remove();
-    bar = pageObserver = badgeObserver = null;
+    pageObserver = badgeObserver = null;
     if (shell && !shell.classList.contains('daily-immersive') && !shell.querySelector('.daily-flow')) {
       const route = getRoute();
       // A different page starts at the top. The review navigator restores
       // the exact saved list position on its own next animation frame.
       if (previousRoute !== route) doc.scrollingElement?.scrollTo({top: 0, behavior: 'instant'});
       previousRoute = route;
-      bar = mountDock(app, shell, route, navigate);
+      if (bar?.parentNode !== app) bar = createDock(app, navigate);
+      syncDock(bar, shell, route, navigate);
       badgeObserver = observeBadge(shell, bar);
       pageObserver = observePage(shell, route, navigate);
-    } else previousRoute = undefined;
+    } else {
+      bar?.remove();
+      bar = previousRoute = undefined;
+    }
     root.observe(app, {childList: true});
   }
   mount();

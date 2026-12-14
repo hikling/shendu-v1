@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {JSDOM} from './dom.mjs';
 import {overviewVerifiedRecords} from '../../shendu/public/overview-reel.js';
@@ -41,7 +42,7 @@ test('missing or malformed dates never combine unrelated records or turn into to
   assert.deepEqual(groups.map(g => [g.day, g.items.length]), [['2026-01-01', 1], ['', 1], ['', 1]]);
 });
 
-test('a single capsule opens directly, a shared date offers every record and returns focus to its day', t => {
+test('a single card opens directly, a shared date offers every record and returns focus to its day', t => {
   const {window} = new JSDOM('<main></main><div id="modal-root"></div>');
   const {document} = window;
   globalThis.document = document;
@@ -67,6 +68,10 @@ test('a single capsule opens directly, a shared date offers every record and ret
   assert.match(days[0].textContent, /3 篇/);
   assert.equal(days[0].querySelector('time').dateTime, '2026-12-13');
   assert.equal(days[0].getAttribute('aria-haspopup'), 'dialog');
+  recaps.root.setAttribute('inert', '');
+  days[1].click();
+  assert.equal(opened.length, 0);
+  recaps.root.removeAttribute('inert');
   days[1].click();
   assert.strictEqual(opened[0], records[3]);
   assert.equal(modal.children.length, 0);
@@ -84,4 +89,51 @@ test('a single capsule opens directly, a shared date offers every record and ret
   days[0].click();
   recaps.dispose();
   assert.equal(modal.children.length, 0);
+  recaps.root.remove();
+  days[1].click();
+  assert.equal(opened.length, 2);
+});
+
+test('daily overview cards match history geometry and defer summary reads to missing verification copy', async t => {
+  const {window} = new JSDOM(`<div id="app"><div class="overview-page"></div>
+    <div class="history-page"><div class="history-record-grid"><button class="history-record"></button></div></div></div>`);
+  const {document} = window;
+  globalThis.document = document;
+  t.after(() => { delete globalThis.document; window.close(); });
+  // jsdom parses media conditions but needs screen rules explicitly enabled.
+  for (const file of ['mobile-ui.css', 'phone-pages.css']) {
+    const style = document.createElement('style');
+    style.textContent = await readFile(new URL('../Web/' + file, import.meta.url), 'utf8');
+    document.head.append(style);
+    style.textContent = [...style.sheet.cssRules].filter(rule => rule.conditionText === 'screen')
+      .flatMap(rule => [...rule.cssRules].map(child => child.cssText)).join('\n');
+  }
+  const records = [
+    make('first', 'daily', '2026-12-13', {verification: {result: '散步  半小时'}}),
+    make('second', 'daily', '2026-12-12', {verification: {result: ' ', adjustment: '明天早点出发'}}),
+    make('third', 'daily', '2026-12-11')
+  ];
+  const reads = [], opened = [];
+  const {root} = createPhoneRecaps({
+    records, types, artwork: new Map([['first', {src: '/assets/records/daily.webp'}]]),
+    formatDate: value => value, esc: String, openRecord: record => opened.push(record),
+    summary(record) { reads.push(record.id); return '保留原摘要'; }
+  });
+  document.querySelector('.overview-page').append(root);
+  const cards = [...root.querySelectorAll('button.phone-recap')];
+  assert.deepEqual(reads, ['third']);
+  assert.deepEqual(cards.map(card => card.querySelector('strong').textContent),
+    ['散步 半小时', '明天早点出发', '保留原摘要']);
+  const first = cards[0], image = first.querySelector('img');
+  assert.equal(image.getAttribute('src'), '/assets/records/daily.webp');
+  assert.equal(image.getAttribute('loading'), 'lazy');
+  assert.equal(first.querySelector('time').textContent, '12月13日 · 周日');
+  assert.equal(first.querySelector('time').getAttribute('aria-label'), '2026年12月13日星期日');
+  image.click();
+  assert.deepEqual(opened, [records[0]]);
+  const history = document.querySelector('.history-record');
+  const cardStyle = window.getComputedStyle(first);
+  assert.ok(cardStyle.borderRadius);
+  assert.equal(cardStyle.borderRadius, window.getComputedStyle(history).borderRadius);
+  assert.equal(window.getComputedStyle(root).gap, window.getComputedStyle(history.parentElement).gap);
 });

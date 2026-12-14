@@ -60,10 +60,17 @@ export function createReviewLayout(flow, options) {
 
   function show(promptId, list, focus) {
     prompts = list;
-    chapters = stages.filter(step => prompts.some(prompt => group(prompt) === step.id));
-    active = group(prompts.find(prompt => prompt.id === promptId) || prompts[0]);
+    const byId = new Map();
+    const firstByChapter = new Map();
+    for (const prompt of prompts) {
+      byId.set(prompt.id, prompt);
+      const chapter = group(prompt);
+      if (!firstByChapter.has(chapter)) firstByChapter.set(chapter, prompt);
+    }
+    chapters = stages.filter(step => firstByChapter.has(step.id));
+    active = group(byId.get(promptId) || prompts[0]);
     index = chapters.findIndex(chapter => chapter.id === active);
-    const first = prompts.find(prompt => group(prompt) === active);
+    const first = firstByChapter.get(active);
     const last = index === chapters.length - 1;
     flow.dataset.mobileChapters = 'true';
     flow.dataset.dailyCurrentPrompt = first.id;
@@ -84,7 +91,7 @@ export function createReviewLayout(flow, options) {
     const chrome = syncChapterActions(flow, chapters, index, prompts, options);
     for (const pane of flow.querySelectorAll('[data-daily-pane]')) pane.hidden = pane.dataset.dailyPane !== active;
     for (const question of flow.querySelectorAll('[data-daily-prompt]')) {
-      const prompt = prompts.find(item => item.id === question.dataset.dailyPrompt);
+      const prompt = byId.get(question.dataset.dailyPrompt);
       question.hidden = !prompt || group(prompt) !== active;
       if (question.hidden) continue;
       const copy = daily ? dailyPromptCopy(prompt) : extendedPromptCopy(prompt, template);
@@ -95,7 +102,7 @@ export function createReviewLayout(flow, options) {
     get('[data-review-afterword], [data-extended-afterword]')?.toggleAttribute('hidden', !last);
     get('#daily-step-status').textContent = chapters[index].label;
     get('#daily-step-hint').textContent = !locked && last ? '核对无误后，可保存草稿或完成锁定。' : '轻点底部章数，跳转到指定章节。';
-    if (prompts.some(prompt => group(prompt) === active && prompt.id === 'verifyDate')) {
+    if (byId.has('verifyDate') && group(byId.get('verifyDate')) === active) {
       renderDailyCalendar(get('#daily-verification-calendar').dataset.verifyMonthValue);
     }
     if (focus) chrome.querySelector('.mobile-chapter-title')?.focus({preventScroll: true});

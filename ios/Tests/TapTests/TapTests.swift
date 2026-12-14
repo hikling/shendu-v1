@@ -22,8 +22,9 @@ final class TapTests: XCTestCase {
         // WKWebView can group button labels differently across OS versions.
         // Wait for the fixture to measure the center of each visible, uncovered
         // button in the full-screen viewport. Never retry a missed tap.
-        let steps = ["close reminder", "history", "overview", "recap", "next", "previous", "back",
-                     "profile", "server settings"]
+        let steps = ["close reminder", "history", "actions", "verified", "expand result",
+                     "finance", "date marks", "calendar", "list", "overview", "recap",
+                     "next", "previous", "back", "profile", "server settings"]
         for index in 0...steps.count {
             let deadline = Date().addingTimeInterval(index == 0 ? 40 : 15)
             while true {

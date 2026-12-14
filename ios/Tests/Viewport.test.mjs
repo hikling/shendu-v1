@@ -94,3 +94,33 @@ test('pinch release cannot open a card and the very next tap works without a coo
   assert.ok(click());
   assert.deepEqual(activations, [0, 1, 1]);
 });
+
+test('only a pinch installs a blocking touch-end listener and cancellation removes it', t => {
+  const {window, ready} = page(t, '');
+  const handler = new Set();
+  const add = window.addEventListener.bind(window);
+  const remove = window.removeEventListener.bind(window);
+  window.addEventListener = (type, fn, opts) => {
+    if (type === 'touchend' && opts?.passive === false) handler.add(fn);
+    add(type, fn, opts);
+  };
+  window.removeEventListener = (type, fn, opts) => {
+    if (type === 'touchend') handler.delete(fn);
+    remove(type, fn, opts);
+  };
+  ready();
+  const send = (type, count) => window.dispatchEvent(Object.assign(
+    new window.Event(type, {cancelable: true}), {touches: Array(count)}
+  ));
+  assert.equal(handler.size, 0);
+  for (const end of ['touchcancel', 'touchend']) {
+    assert.ok(send('touchstart', 1));
+    assert.equal(handler.size, 0);
+    assert.ok(send('touchstart', 2));
+    assert.equal(handler.size, 1);
+    assert.equal(send(end, 0), end === 'touchcancel');
+    assert.equal(handler.size, 0);
+    assert.ok(send('touchstart', 1));
+    assert.ok(send('touchend', 0));
+  }
+});

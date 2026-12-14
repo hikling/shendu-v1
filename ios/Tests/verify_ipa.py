@@ -59,7 +59,7 @@ def verify(ipa, client_dir=None):
         source = Path(__file__).resolve().parents[1] / "Shendu" / "Fluid.js"
         require(bundle.read(prefix + "Fluid.js").replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"),
                 "Wrong performance script")
-        require((info["CFBundleShortVersionString"], str(info["CFBundleVersion"])) == ("1.1.0", "2"),
+        require((info["CFBundleShortVersionString"], str(info["CFBundleVersion"])) == ("1.1.1", "3"),
                 "Wrong iPhone client version")
         resources = {item[len(prefix + "Client/"):] for item in names if item.startswith(prefix + "Client/")}
         require(resources == {"Client.js", "Viewport.js", "Rules.json", "licenses.txt"},
