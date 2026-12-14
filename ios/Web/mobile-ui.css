@@ -371,7 +371,7 @@
   }
   #app > .app-shell:not(.daily-immersive) > .workspace {
     min-height: 0;
-    padding: 0 env(safe-area-inset-right) calc(var(--m-dock-space) + var(--ios-keyboard, 0px)) env(safe-area-inset-left);
+    padding: 0 env(safe-area-inset-right) calc(var(--m-dock-space) + var(--ios-covered, 0px)) env(safe-area-inset-left);
   }
   #app .app-shell:not(.daily-immersive) .main {
     width: min(100%, 580px);
@@ -391,6 +391,8 @@
     background: linear-gradient(transparent, color-mix(in srgb, var(--m-edge) 4%, #fff) 93%);
     pointer-events: none;
   }
+
+  :root[data-ios-keyboard="compact"] #app > .app-shell:not(.daily-immersive)::after { display: none; }
 
   #app .app-shell:not(.overview-shell) #site-header { display: none; }
   #app .overview-shell #site-header {
@@ -468,6 +470,9 @@
     -webkit-backdrop-filter: var(--m-dock-blur);
     backdrop-filter: var(--m-dock-blur);
   }
+  /* Preserve normal navigation on scroll. Only reclaim the tab strip
+     when the keyboard leaves too little room to see a multiline field. */
+  :root[data-ios-keyboard="compact"] #app > .mobile-ios-tabbar:not([hidden]) { display: none; }
   .mobile-ios-tabbar-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .mobile-ios-tab,
   .mobile-ios-seg-btn {

@@ -149,7 +149,11 @@
       set('--ios-top', top);
       set('--ios-keyboard', keyboard ? Math.max(0, covered - top) : 0);
       set('--ios-covered', keyboard ? covered : 0);
-      root.toggleAttribute('data-ios-keyboard', keyboard);
+      // A short viewport cannot accommodate a multiline field and the
+      // five tabs. Keep the normal dock on taller screens outside reviews.
+      const mode = height < 300 ? 'compact' : 'open';
+      if (!keyboard) root.removeAttribute('data-ios-keyboard');
+      else if (root.dataset.iosKeyboard !== mode) root.dataset.iosKeyboard = mode;
       if (checkFocus || resized) {
         const field = activeField();
         // Some keyboards dismiss before WebKit relinquishes focus.

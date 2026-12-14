@@ -242,3 +242,25 @@ test('composition and detached or inert fields never trigger a stray page jump',
   drain(frames);
   assert.equal(calls, 1);
 });
+
+test('only a short software keyboard viewport reclaims the primary dock', async t => {
+  const {window, viewport, frames, ready} = page(t, '');
+  const doc = window.document;
+  doc.getElementById('app').innerHTML = '<div class="app-shell"></div><nav class="mobile-ios-tabbar"></nav>';
+  const style = doc.createElement('style');
+  style.textContent = await readFile(new URL('../Web/mobile-ui.css', import.meta.url), 'utf8');
+  doc.head.append(style);
+  style.textContent = [...style.sheet.cssRules].filter(rule => rule.conditionText === 'screen')
+    .flatMap(rule => [...rule.cssRules].filter(child => child.selectorText?.includes('mobile-ios-tabbar:'))
+      .map(child => child.cssText)).join('\n');
+  const dock = doc.querySelector('nav');
+  ready();
+  for (const [layout, height, display] of [[844, 410, 'block'], [390, 142, 'none'],
+    [568, 217, 'none'], [390, 390, 'block'], [844, 844, 'block']]) {
+    window.innerHeight = layout;
+    viewport.height = height;
+    viewport.dispatchEvent(new window.Event('resize'));
+    drain(frames);
+    assert.equal(window.getComputedStyle(dock).display, display);
+  }
+});

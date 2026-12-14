@@ -52,9 +52,21 @@ async function until(condition, label) {
   throw new Error(label + ' at step ' + index);
 }
 const hasKeyboard = () => document.documentElement.hasAttribute('data-ios-keyboard');
+function finishInput(field) {
+  // Move focus inside a trapped dialog. Background focus is deliberately
+  // blocked and cannot be relied upon to dismiss the keyboard.
+  const close = field.closest('.sd-dialog')?.querySelector('.modal-close');
+  if (close) close.focus({preventScroll: true});
+  else field.blur();
+}
 async function dismissed() {
-  await until(() => !hasKeyboard() && innerHeight - visualViewport.height < 80, 'Keyboard still visible');
-  await pause(350);
+  let stable = 0;
+  await until(() => {
+    const closed = !hasKeyboard() && innerHeight - visualViewport.height < 80 &&
+      visualViewport.offsetTop < 2 && document.activeElement?.localName !== 'textarea';
+    stable = closed ? stable + 1 : 0;
+    return stable >= 8;
+  }, 'Keyboard still visible');
 }
 function checkActions() {
   const field = document.querySelector('#verify-adjustment').getBoundingClientRect();
@@ -86,7 +98,7 @@ async function checkInput(field, [scene, text]) {
   }
   checkScale();
   await fetch('/capture-' + scene);
-  field.blur();
+  finishInput(field);
   await dismissed();
   if (footer) await until(() => footer.offsetHeight && footer.hasAttribute('data-ios-material'),
     'Missing restored chapter controls');
@@ -100,15 +112,15 @@ async function advance(node, selector) {
     return;
   }
   if (steps[index][0] === '#verify-result') {
-    await until(() => document.querySelector('#verify-form'), 'Opening verification');
-    await pause(450);
+    // The shared dialog focuses its first field asynchronously. On a cold
+    // simulator the keyboard can arrive seconds after that focus. Settle
+    // focus before measuring the first tap, even if no resize has fired.
+    await until(() => document.activeElement?.id === 'verify-result', 'Opening verification');
+    finishInput(document.activeElement);
+    await dismissed();
     checkActions();
-    if (!hasKeyboard()) await fetch('/capture-verification');
-    else {
-      document.activeElement.blur();
-      await dismissed();
-      await fetch('/capture-verification');
-    }
+    await fetch('/capture-verification');
+    await dismissed();
   }
   reportTarget();
 }
@@ -155,10 +167,19 @@ for (const type of ['pointerdown', 'pointerup', 'pointercancel']) {
   window.addEventListener(type, event => {
     const hit = target?.contains(event.target) ? 'target' : 'other';
     void fetch('/tap-contact?index=' + index + '&event=' + type + '&hit=' + hit);
+    // A text field can begin editing without a synthesized click. Require
+    // both the real contact and the resulting focused software keyboard.
+    if (type === 'pointerdown' && event.isTrusted && hit === 'target' && keyboardCases.has(steps[index][0])) {
+      const field = target;
+      target = null;
+      advance(field, steps[index][0]).catch(error => fail(error.message));
+    }
   }, {capture: true, passive: true});
 }
 window.addEventListener('click', event => {
   checkScale();
+  if (event.isTrusted && !target && event.target.matches(steps[index]?.[0] || ':root') &&
+      keyboardCases.has(steps[index]?.[0])) return;
   if (!event.isTrusted || !target?.contains(event.target) || !document.querySelector(steps[index][1])) {
     return fail('Unexpected activation or page at step ' + index);
   }
