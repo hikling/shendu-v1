@@ -14,6 +14,25 @@
   }
   #app .seal.header-seal::before, #app .seal.header-seal::after { content: none; }
 
+  /* Let a scrolling title fade out before it meets the clock. The inset
+     collapses to zero in landscape, and this never takes a touch. */
+  #app::before {
+    --status-top: env(safe-area-inset-top, 0px);
+    --status-fade: linear-gradient(black calc(var(--status-top) * .78), transparent);
+    content: "";
+    position: fixed;
+    z-index: 59;
+    inset: 0 0 auto;
+    height: calc(var(--status-top) + min(12px, var(--status-top)));
+    pointer-events: none;
+    background: var(--m-status-surface, #ffffff70);
+    background-size: 100vw 100vh;
+    -webkit-backdrop-filter: var(--m-glass-blur);
+    backdrop-filter: var(--m-glass-blur);
+    -webkit-mask-image: var(--status-fade);
+    mask-image: var(--status-fade);
+  }
+
   /* After the native material has acknowledged matching geometry, only
      suppress the paint. The same real buttons keep focus, labels and taps. */
   #app > .mobile-ios-tabbar[data-ios-material],
@@ -34,5 +53,13 @@
     box-shadow: none !important;
     text-shadow: none !important;
     transition: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  #app::before {
+    background: #f9fbfc;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }

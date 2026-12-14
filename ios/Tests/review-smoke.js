@@ -78,6 +78,13 @@ async function exercise() {
   await settle();
   check(!window.webkit?.messageHandlers?.shenduGlass, 'Material handler is available in the page world');
   await material('.mobile-ios-tabbar');
+  const status = getComputedStyle(select('#app'), '::before');
+  const topInset = parseFloat(getComputedStyle(select('#app > .app-shell')).paddingTop);
+  check(topInset > 0 && parseFloat(status.height) >= topInset && status.position === 'fixed' &&
+        status.pointerEvents === 'none' && (status.maskImage || status.webkitMaskImage).includes('gradient'),
+        'Missing status bar fade above scrolling text');
+  check(active === ((status.backdropFilter || status.webkitBackdropFilter) === 'none'),
+        'Status bar ignores smooth mode');
   const filter = blur(select('.phone-recap'));
   check(filter && active === (filter === 'none'), 'Wrong card background filter');
   check(active || persisted, 'Missing persistent session');
