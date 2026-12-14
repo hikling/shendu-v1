@@ -7,7 +7,9 @@ enum PhoneMaterial {
         let panel = UIVisualEffectView()
         if #available(iOS 26.0, *) {
             panel.effect = UIGlassEffect()
-            if let radius { panel.cornerConfiguration = .fixed(radius) }
+            if let radius {
+                panel.cornerConfiguration = .uniformCorners(radius: .fixed(Double(radius)))
+            }
         } else {
             panel.effect = UIBlurEffect(style: .systemThinMaterialLight)
             panel.layer.cornerCurve = .continuous
