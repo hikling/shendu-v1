@@ -98,12 +98,14 @@ for mode in smooth original; do
         if [[ -f "$marker" || -f "$tmp/failed" ]]; then break; fi
         sleep 0.2
       done
-      case "$scene" in
-        recaps-dark|avatars-dark|review-dark) xcrun simctl ui "$device" appearance dark; sleep 1 ;;
-        anniversaries|editor|review) xcrun simctl ui "$device" appearance light; sleep 1 ;;
-      esac
       xcrun simctl io "$device" screenshot "$out/$scene.png"
       test -f "$marker"
+      # Change appearance after recording this state. The next capture
+      # request is sent only once WebKit has rendered the new palette.
+      case "$scene" in
+        recaps|avatars|editor) xcrun simctl ui "$device" appearance dark ;;
+        anniversaries-dark|editor-dark|review-dark) xcrun simctl ui "$device" appearance light ;;
+      esac
       touch "$marker.done"
     done
   fi

@@ -274,7 +274,49 @@
     background: #953b361f;
     border-color: #ffaba25e;
   }
-  #modal-root .finance-dialog .finance-amount-composer output:not(.is-error) { color: var(--m-sub); }
+  /* Whole-day totals and select menus also carry the desktop's income,
+     expense and selected-state colors. Preserve their meaning on dark glass. */
+  #app .finance-page .finance-day-card :is(.finance-day-card-amount > strong, .finance-day-card-share > em) {
+    color: var(--amount-ink, var(--m-main));
+  }
+  #app .finance-page .finance-day-card .finance-day-card-amount-label,
+  #modal-root .finance-dialog :is(.help, output):not(.is-error) { color: var(--m-sub) !important; }
+  #modal-root .finance-dialog :is(.is-error, [role="alert"]) { color: var(--night-alert); }
+  #modal-root .finance-dialog [data-slot="select-trigger"],
+  #modal-root .finance-dialog [data-slot="select-trigger"] > span { color: var(--m-ink) !important; }
+  body.sd-surface .sd-select-menu {
+    background: var(--m-dialog-surface);
+    border-color: var(--m-rim);
+    box-shadow: var(--m-shadow-floating);
+  }
+  body.sd-surface .sd-select-menu :is([data-highlighted], [data-state="checked"]) {
+    color: var(--m-main);
+    background: var(--m-glass-tray);
+  }
+
+  #app .workspace-stage .settings-section-title > span {
+    background: var(--m-glass-tray);
+    border-color: var(--m-line);
+    color: var(--m-main);
+  }
+  #app .workspace-stage :is(.template-summary-copy b, .template-optional-fields h4,
+      .template-panel-body > h4, .subsection h3, .template-required, .template-optional-fields label) {
+    color: var(--m-ink);
+  }
+  #app .workspace-stage :is(.template-restore > summary, .template-reset, .link-button) {
+    color: var(--m-main);
+  }
+  #app .workspace-stage [data-ui-choice-for="name"] [role="radio"] {
+    background: var(--m-glass-well);
+    border-color: var(--m-line);
+    color: var(--m-sub);
+    box-shadow: var(--m-shadow-well);
+  }
+  #app .workspace-stage [data-ui-choice-for="name"] [role="radio"][aria-checked="true"] {
+    background: var(--m-glass-tray);
+    border-color: var(--m-main);
+    color: var(--m-main);
+  }
 
   #modal-root:has(.opening-reminder) {
     --m-ink: #f6f1ed;

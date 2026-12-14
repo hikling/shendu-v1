@@ -85,3 +85,30 @@ test('all night accents are bridge-safe and legible on glass and primary control
   }
   assert.doesNotMatch(appearance, /\.date-mark-cover|--c-[ab]\s*:/);
 });
+
+test('night colors cover populated finance rows, refund choices and stage templates', t => {
+  const {rules} = nightRules(t);
+  const {window} = new JSDOM(`<main id="app">
+    <section class="finance-page"><article class="finance-day-card is-expense">
+      <span class="finance-day-card-amount"><strong></strong></span>
+      <span class="finance-day-card-share"><em></em></span>
+    </article></section>
+    <section class="workspace-stage"><summary class="template-summary-copy"><b>每日复盘</b></summary>
+      <div data-ui-choice-for="name"><button role="radio" aria-checked="true"></button></div>
+    </section>
+    </main><div id="modal-root"><div class="finance-dialog">
+    <button data-slot="select-trigger"><span>书籍</span></button><span class="help">自动分类</span>
+    </div></div>`);
+  t.after(() => window.close());
+  const {document} = window;
+  const sheet = document.createElement('style');
+  sheet.textContent = rules.map(rule => rule.cssText).join('\n');
+  document.head.append(sheet);
+  const style = selector => window.getComputedStyle(document.querySelector(selector));
+  assert.equal(style('.is-expense').getPropertyValue('--amount-ink'), 'var(--night-alert)');
+  for (const selector of ['strong', 'em']) assert.match(style(selector).color, /--amount-ink/);
+  assert.equal(style('[data-slot="select-trigger"] span').color, 'var(--m-ink)');
+  assert.equal(style('.help').color, 'var(--m-sub)');
+  assert.equal(style('.template-summary-copy b').color, 'var(--m-ink)');
+  assert.equal(style('[role="radio"]').color, 'var(--m-main)');
+});

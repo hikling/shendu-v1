@@ -126,9 +126,9 @@ async function exercise() {
     recap.scrollIntoView({block: 'center', behavior: 'instant'});
     await ready();
     await fetch('/capture-recaps');
-    await fetch('/capture-recaps-dark');
     await appearance(true);
     await material('.mobile-ios-tabbar');
+    await fetch('/capture-recaps-dark');
     check(recap.isConnected && dock.isConnected, 'Appearance replaced the overview');
     scrollTo({top: 0, behavior: 'instant'});
     await settle();
@@ -171,8 +171,9 @@ async function exercise() {
     card.scrollIntoView({block: 'center', behavior: 'instant'});
     await ready();
     await fetch('/capture-anniversaries-dark');
-    await fetch('/capture-anniversaries');
     await appearance(false);
+    await material('.mobile-ios-tabbar');
+    await fetch('/capture-anniversaries');
     check(card.isConnected && getComputedStyle(cover).backgroundImage === gradient, 'System recolored the cover');
     select('[data-date-action="create"][data-mark-kind="anniversary"]').click();
     await waitFor(() => select('.date-mark-avatar-option img'), 'illustration form');
@@ -180,8 +181,8 @@ async function exercise() {
     group.scrollIntoView({block: 'center', behavior: 'instant'});
     await ready();
     await fetch('/capture-avatars');
-    await fetch('/capture-avatars-dark');
     await appearance(true);
+    await fetch('/capture-avatars-dark');
     check(group.isConnected, 'Appearance reset the form');
     for (const node of group.querySelectorAll('.date-mark-avatar-option, img')) {
       const box = node.getBoundingClientRect();
@@ -217,11 +218,12 @@ async function exercise() {
     await appearance(true);
     checkEditableControls();
     await fetch('/capture-editor-dark');
-    await fetch('/capture-editor');
     await appearance(false);
     await material('.daily-flow-footer');
     check([save, picker, next, exit].every(node => node.isConnected), 'System replaced editable controls');
     checkEditableControls();
+    await fetch('/capture-editor');
+    await appearance(true);
     exit.click();
     await waitFor(() => select('.phone-recap'), 'exit editable chapter');
     await settle();
@@ -235,10 +237,9 @@ async function exercise() {
   check(!select('#save-draft') && select('[data-daily-back]').disabled, 'Incorrect read-only actions');
   if (active) {
     await fetch('/capture-review-dark');
-    await appearance(true);
-    await fetch('/capture-review');
     await appearance(false);
     await material('.daily-flow-footer');
+    await fetch('/capture-review');
   }
   select('.phone-chapter-picker').click();
   await waitFor(() => select('.phone-chapter-sheet'), 'chapter menu');
