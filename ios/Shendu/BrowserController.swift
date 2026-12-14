@@ -214,6 +214,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private func fail(_ text: String) {
         spinner.stopAnimating()
         chrome?.panel.isHidden = true
+        page?.endEditing(true)
         page?.isHidden = true
         message.text = text
         recovery.isHidden = false
@@ -228,14 +229,17 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        guard webView === page else { return }
         loadFailed(error)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        guard webView === page else { return }
         loadFailed(error)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard webView === page else { return }
         fail("页面已停止运行，请重新连接。")
     }
 

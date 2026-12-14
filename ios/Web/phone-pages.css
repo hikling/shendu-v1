@@ -634,6 +634,33 @@
   #modal-root .verification-original blockquote { margin-bottom: 12px; }
   #modal-root .verification-dialog .verification-category { font: var(--m-label); color: var(--m-sub); }
   #modal-root .verification-dialog .field label { font: 600 15px/1.5 var(--mobile-sans); color: var(--m-ink); }
+
+  /* Keep the actions inside the input column. The shared dialog footer
+     extends into the form padding, which offsets a full-width phone row. */
+  #modal-root #verify-form > .modal-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: stretch;
+    gap: 10px;
+    margin: 16px 0 0 !important;
+    padding: 12px 0 0 !important;
+    border-top: 1px solid var(--m-line) !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+  #modal-root #verify-form > .modal-actions .btn {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 46px;
+    padding: 8px;
+    font: 600 15px/1.4 var(--mobile-sans);
+    /* Older record templates can have longer labels. Keep the grid on
+       one row and let only the text wrap when it needs more space. */
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   #app .actions-page .action-archive-footer {
     grid-row: 7;
     display: flex;

@@ -42,7 +42,8 @@
   function measure(bar) {
     const screen = window.visualViewport;
     // The keyboard can pan the document independently of the native view.
-    // Keep the existing keyboard-safe WebKit toolbar in that case.
+    // The review footer is hidden while typing. Other screens retain
+    // their own WebKit controls when the keyboard displaces the viewport.
     if (screen && (screen.offsetTop > 1 || innerHeight - screen.height > 80 || screen.scale !== 1)) return;
     const box = bar.getBoundingClientRect();
     if (box.width < 200 || box.height < 44 || box.bottom > innerHeight + 1 || box.top < innerHeight / 2) return;
@@ -86,7 +87,9 @@
       modal = document.getElementById('modal-root');
       if (modal) modalObserver.observe(modal, {childList: true});
     }
-    return app.inert || app.getAttribute('aria-hidden') === 'true' ||
+    return root.hasAttribute('data-ios-keyboard') ||
+      document.getElementById('daily-editor')?.hasAttribute('data-ios-editing') ||
+      app.inert || app.getAttribute('aria-hidden') === 'true' ||
       document.body.style.pointerEvents === 'none' || document.hidden ||
       modal?.querySelector('.modal') || document.body.querySelector(':scope > [data-radix-popper-content-wrapper]');
   }
@@ -123,6 +126,7 @@
     if (!frame) frame = requestAnimationFrame(draw);
   }
   const observer = new MutationObserver(schedule);
+  observer.observe(root, {attributes: true, attributeFilter: ['data-ios-keyboard']});
   observer.observe(app, {childList: true, attributes: true, attributeFilter: ['inert', 'aria-hidden']});
   observer.observe(document.body, {childList: true, attributes: true, attributeFilter: ['style', 'class', 'data-scroll-locked']});
   window.addEventListener('resize', schedule, {passive: true});

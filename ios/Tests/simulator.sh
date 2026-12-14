@@ -35,6 +35,10 @@ if [[ -z "$model" ]]; then echo "An iOS 26 simulator is required to test Liquid 
 read -r dtype runtime <<< "$model"
 echo "Checking $dtype with $runtime"
 device=$(xcrun simctl create ShenduCI "$dtype" "$runtime")
+# CI runs on a fresh Mac. Leave developers' simulator preferences alone.
+if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == "github-hosted" ]]; then
+  defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+fi
 xcrun simctl boot "$device"
 xcodebuild -quiet -project Shendu.xcodeproj -target Shendu -configuration Debug \
   -sdk iphonesimulator ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \

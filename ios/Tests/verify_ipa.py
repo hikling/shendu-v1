@@ -60,7 +60,7 @@ def verify(ipa, client_dir=None):
         source = Path(__file__).resolve().parents[1] / "Shendu" / "Fluid.js"
         require(bundle.read(prefix + "Fluid.js").replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"),
                 "Wrong performance script")
-        require((info["CFBundleShortVersionString"], str(info["CFBundleVersion"])) == ("1.1.2", "4"),
+        require((info["CFBundleShortVersionString"], str(info["CFBundleVersion"])) == ("1.1.3", "5"),
                 "Wrong iPhone client version")
         resources = {item[len(prefix + "Client/"):] for item in names if item.startswith(prefix + "Client/")}
         require(resources == {"Client.js", "Viewport.js", "GlassChrome.js", "Rules.json", "licenses.txt"},
@@ -74,10 +74,10 @@ def verify(ipa, client_dir=None):
         require("data:image/png;base64," + base64.b64encode(mark).decode("ascii") in script,
                 "Missing bundled mountain artwork")
         for marker in ("data-ios-material", "mobile-ios-tabbar", "phone-chapter-picker", "phone-recaps", "--m-overlay-blur",
-                       "/.shendu/iphone-settings",
+                       "/.shendu/iphone-settings", "data-ios-editing", "data-ios-keyboard", "#verify-form",
                        "data:image/svg+xml;base64,", "shenduClient"):
             require(marker in script, "Missing iPhone behavior " + marker)
-        for marker in ("phone-nav-handle", "上滑打开导航", "test_session=local", "tap-probe.js", "review-smoke.js"):
+        for marker in ("phone-nav-handle", "上滑打开导航", "test_session=local", "tap-probe.js", "review-smoke.js", "/tap-ready", "/capture-verify"):
             require(marker not in script, "Stale navigation or test code in packaged client")
         rules = json.loads(bundle.read(prefix + "Client/Rules.json"))
         require(rules and all(rule["action"] == {"type": "block"} for rule in rules),

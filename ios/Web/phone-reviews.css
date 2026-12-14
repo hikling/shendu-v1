@@ -630,6 +630,17 @@
     box-shadow: var(--m-shadow-floating);
   }
 
+  /* Leave the system's keyboard controls alone. Neither normal scrolling
+     nor a read-only field affects the permanent chapter controls. */
+  #daily-editor[data-ios-editing] .daily-flow-footer,
+  :root[data-ios-keyboard] #daily-editor .daily-flow-footer {
+    display: none !important;
+  }
+  :root[data-ios-keyboard] #daily-editor:not([hidden]) {
+    --review-clearance: 22px;
+    padding-bottom: calc(var(--ios-covered) + var(--review-clearance));
+  }
+
   #daily-editor .daily-flow-footer:has(#delete-draft:not([hidden])) {
     grid-template-columns: minmax(0, 1fr) minmax(0, .85fr) minmax(0, 2.25fr);
   }

@@ -145,7 +145,7 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
             replyHandler(true, nil)
             return
         }
-        guard let object = message.body as? [String: Any],
+        guard let object = message.body as? [String: Any], !object.isEmpty,
               let data = try? JSONSerialization.data(withJSONObject: object),
               let layout = try? JSONDecoder().decode(Layout.self, from: data),
               layout.fits(browser.bounds) else {

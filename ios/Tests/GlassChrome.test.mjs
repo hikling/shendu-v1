@@ -191,6 +191,31 @@ test('startup is acknowledged once when the initial dialog keeps the dock hidden
   assert.deepEqual(posts, ['ready']);
 });
 
+test('an edit removes native chapters once before the keyboard pans and restores them on dismissal', async t => {
+  const {app, document, window, Event, posts, flush, layout} = fixture(t);
+  app.innerHTML = '<section id="daily-editor"><textarea></textarea><footer class="daily-flow-footer">' +
+    '<button data-daily-back>返回</button><button data-daily-next>下一章</button></footer></section>';
+  const editor = app.firstElementChild;
+  const footer = editor.querySelector('footer');
+  layout(footer);
+  await flush();
+  assert.equal(footer.dataset.iosMaterial, 'liquid');
+  editor.setAttribute('data-ios-editing', '');
+  editor.querySelector('textarea').focus();
+  assert.equal(footer.dataset.iosMaterial, undefined);
+  document.documentElement.setAttribute('data-ios-keyboard', '');
+  editor.removeAttribute('data-ios-editing');
+  await flush();
+  for (let i = 0; i < 20; i++) window.visualViewport.dispatchEvent(new Event('resize'));
+  await flush();
+  assert.equal(posts.length, 2);
+  assert.deepEqual(posts[1], {});
+  document.documentElement.removeAttribute('data-ios-keyboard');
+  await flush();
+  assert.equal(footer.dataset.iosMaterial, 'liquid');
+  assert.equal(posts.length, 3);
+});
+
 test('startup can precede the isolated observer on an already mounted login page', async t => {
   const {app, posts, flush} = fixture(t, undefined, undefined, true);
   app.innerHTML = '<form><input type="password"></form>';

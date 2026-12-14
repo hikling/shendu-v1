@@ -1142,6 +1142,31 @@
     animation: none;
     transition: none;
   }
+  /* Reclaim the home-indicator inset above the software keyboard. The
+     outer dialog remains the only scroller, with the status area clear. */
+  :root[data-ios-keyboard] #modal-root .sd-dialog.modal[data-slot="dialog-content"] {
+    --m-dialog-top: max(8px, env(safe-area-inset-top));
+    --m-dialog-bottom: 10px;
+    top: calc(var(--ios-top) + (var(--m-dialog-height) + var(--m-dialog-top) - var(--m-dialog-bottom)) / 2);
+    max-height: calc(var(--m-dialog-height) - var(--m-dialog-top) - var(--m-dialog-bottom));
+    scroll-padding-block: 12px;
+  }
+  :root[data-ios-keyboard] #modal-root .finance-detail-dialog.finance-dialog :is(.modal-actions, .finance-form-actions) {
+    position: static;
+  }
+  /* Keep the whole editable viewport in sight even on a short landscape
+     screen. WebKit retains ownership of scrolling to the insertion point. */
+  :root[data-ios-keyboard] :is(#app, #modal-root) textarea:focus:not([readonly]) {
+    min-height: 50px;
+    max-height: max(54px, calc((var(--ios-height) - env(safe-area-inset-top)) * .6));
+    overflow-y: auto;
+  }
+  :root[data-ios-keyboard] #app .auth-paper-shell {
+    padding-bottom: calc(var(--ios-covered) + 24px);
+  }
+  /* Negative edge margins from the shared form need an auto width. */
+  #modal-root .sd-dialog.modal form .modal-actions { width: auto; }
+
   #modal-root .sd-dialog.modal.legacy-dialog {
     --modal-btn-bg: var(--m-primary);
     --modal-accent: var(--m-main);

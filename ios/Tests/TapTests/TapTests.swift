@@ -22,11 +22,13 @@ final class TapTests: XCTestCase {
         // WKWebView can group button labels differently across OS versions.
         // Wait for the fixture to measure the center of each visible, uncovered
         // button in the full-screen viewport. Never retry a missed tap.
-        let steps = ["close reminder", "history", "actions", "verified", "expand result",
+        let steps = ["close reminder", "history", "actions", "open verification",
+                     "result", "adjustment", "cancel verification", "verified", "expand result",
                      "finance", "date marks", "calendar", "list", "overview", "recap",
-                     "next", "previous", "back", "profile", "server settings"]
+                     "next", "previous", "back", "daily", "reflection", "write", "previous",
+                     "back", "profile", "server settings"]
         for index in 0...steps.count {
-            let deadline = Date().addingTimeInterval(index == 0 ? 40 : 15)
+            let deadline = Date().addingTimeInterval(index == 0 ? 45 : 35)
             while true {
                 let (data, _) = try await URLSession.shared.data(from: status)
                 let target = try JSONDecoder().decode(Target.self, from: data)
@@ -54,6 +56,10 @@ final class TapTests: XCTestCase {
                     if index == 1 { app.pinch(withScale: 2, velocity: 2) }
                     print("Single tap \(index): \(steps[index]) at \(x), \(y)")
                     app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
+                    if steps[index] == "result" || steps[index] == "adjustment" {
+                        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+                        app.typeText(steps[index] == "result" ? "20 min" : "30 min")
+                    }
                     break
                 }
                 try await Task.sleep(nanoseconds: 200_000_000)

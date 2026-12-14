@@ -11,6 +11,24 @@ if [[ "$origin" != "https://127.0.0.1:$port/" || -e "$tmp/tap-passed" || -e "$tm
 fi
 touch "$tmp/tap-test"
 
+# Capture only after the page reports stable geometry. Do not scroll the
+# field into view from the test or cover up a broken keyboard transition.
+out=$4
+capture_inputs() {
+  for scene in verification verify-input verify-next writing; do
+    marker="$tmp/capture-$scene"
+    until [[ -f "$marker" ]]; do
+      if [[ -e "$tmp/failed" || -e "$tmp/tap-passed" ]]; then return 1; fi
+      sleep 0.2
+    done
+    xcrun simctl io "$device" screenshot "$out/$scene.png"
+    touch "$marker.done"
+  done
+}
+capture_inputs &
+capture_pid=$!
+trap 'kill "$capture_pid" 2>/dev/null || true' EXIT
+
 # Run on this exact simulator. Parallel clones would not share the fixture's trusted certificate.
 if ! TEST_RUNNER_SHENDU_TAP_PORT="$port" xcodebuild test \
   -project Shendu.xcodeproj -scheme TapTests -configuration Debug -sdk iphonesimulator \
@@ -33,4 +51,6 @@ if [[ -f "$tmp/failed" || ! -f "$tmp/tap-passed" ]]; then
   echo "WebKit did not confirm the tap sequence and fixed scale. Check the fixture log." >&2
   exit 1
 fi
-echo "Verified single taps, chapter navigation, server settings and fixed scale after a simulator pinch."
+wait "$capture_pid"
+trap - EXIT
+echo "Verified single taps, software keyboard, editing visibility, verification actions, chapter navigation, server settings and fixed scale."

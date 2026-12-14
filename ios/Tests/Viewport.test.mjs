@@ -7,7 +7,7 @@ const source = await readFile(new URL('../Shendu/Viewport.js', import.meta.url),
 
 function page(t, content) {
   const {window} = new JSDOM(`<head>${content}</head><body class="sd-surface"><div id="app"></div></body>`,
-    {runScripts: 'outside-only'});
+    {runScripts: 'outside-only', pretendToBeVisual: true});
   t.after(() => window.close());
   const viewport = Object.assign(new window.EventTarget(), {height: 844, offsetTop: 0});
   window.visualViewport = viewport;
@@ -123,4 +123,122 @@ test('only a pinch installs a blocking touch-end listener and cancellation remov
     assert.ok(send('touchstart', 1));
     assert.ok(send('touchend', 0));
   }
+});
+
+function drain(frames) {
+  for (let i = 0; frames.length && i < 6; i++) frames.splice(0).forEach(run => run());
+  assert.equal(frames.length, 0, 'no self-scheduling scroll loop');
+}
+
+test('a panned keyboard hides chapters for editing and restores them even if focus lingers', t => {
+  const {window, viewport, frames, ready, style} = page(t, '');
+  const {document, Event, DOMRect} = window;
+  const root = document.documentElement;
+  document.getElementById('app').innerHTML = '<div id="daily-editor"><textarea></textarea>' +
+    '<input type="number"><textarea readonly></textarea><button>choice</button></div>';
+  const editor = document.getElementById('daily-editor');
+  const [answer, number, locked, choice] = editor.children;
+  const editing = () => editor.hasAttribute('data-ios-editing');
+  let scroll = 0;
+  window.scrollBy = ({top}) => { scroll += top; };
+  answer.getBoundingClientRect = () => new DOMRect(10, 610 - scroll, 310, 132);
+  ready();
+  answer.focus();
+  assert.ok(editing());
+  viewport.height = 432;
+  viewport.dispatchEvent(new Event('resize'));
+  drain(frames);
+  assert.ok(scroll > 0 && answer.getBoundingClientRect().bottom < viewport.height);
+  const first = scroll;
+  viewport.offsetTop = 412;
+  viewport.dispatchEvent(new Event('scroll'));
+  drain(frames);
+  assert.equal(scroll, first, 'a manual pan does not pull the page back');
+  assert.equal(style.getPropertyValue('--ios-keyboard'), '0px');
+  assert.equal(style.getPropertyValue('--ios-covered'), '412px');
+  assert.ok(root.hasAttribute('data-ios-keyboard'));
+  number.focus();
+  drain(frames);
+  assert.ok(editing());
+  viewport.height = window.innerHeight;
+  viewport.offsetTop = 0;
+  viewport.dispatchEvent(new Event('resize'));
+  drain(frames);
+  assert.ok(!editing() && !root.hasAttribute('data-ios-keyboard'));
+  assert.equal(style.getPropertyValue('--ios-covered'), '0px');
+  number.dispatchEvent(new Event('input', {bubbles: true}));
+  assert.ok(editing(), 'hardware input while the field is still focused');
+  for (const other of [locked, choice]) {
+    answer.focus();
+    other.focus();
+    drain(frames);
+    assert.ok(!editing());
+  }
+});
+
+test('verification follows focus inside the dialog, preserving selection and a reachable final row', t => {
+  const {window, viewport, frames, ready} = page(t, '');
+  const {document, Event, DOMRect} = window;
+  document.body.insertAdjacentHTML('beforeend', '<div id="modal-root"><section class="sd-dialog modal">' +
+    '<form id="verify-form"><textarea></textarea><textarea id="verify-adjustment"></textarea>' +
+    '<div class="modal-actions"></div></form></section></div>');
+  const dialog = document.querySelector('.modal');
+  const [first, second, row] = dialog.querySelector('form').children;
+  let pageScrolls = 0;
+  window.scrollBy = () => pageScrolls++;
+  dialog.getBoundingClientRect = () => new DOMRect(20, 60, 350, viewport.height - 70);
+  for (const [el, y] of [[first, 470], [second, 588], [row, 684]]) {
+    el.getBoundingClientRect = () => new DOMRect(36, y - dialog.scrollTop, 318, el === row ? 46 : 68);
+  }
+  ready();
+  first.value = '已输入的内容';
+  first.focus();
+  first.setSelectionRange(2, 4);
+  drain(frames);
+  assert.equal(dialog.scrollTop, 0, 'opening focus leaves the heading alone');
+  viewport.height = 400;
+  viewport.dispatchEvent(new Event('resize'));
+  drain(frames);
+  assert.ok(first.getBoundingClientRect().top >= 74 && first.getBoundingClientRect().bottom <= 376);
+  assert.deepEqual([first.selectionStart, first.selectionEnd], [2, 4]);
+  viewport.height = 300;
+  second.focus();
+  viewport.dispatchEvent(new Event('resize'));
+  drain(frames);
+  assert.ok(second.getBoundingClientRect().top >= 74 && row.getBoundingClientRect().bottom <= 276);
+  const saved = dialog.scrollTop;
+  for (let i = 0; i < 50; i++) second.dispatchEvent(new Event('input', {bubbles: true}));
+  assert.equal(frames.length, 1);
+  drain(frames);
+  assert.equal(dialog.scrollTop, saved, 'avoid scrolling while visible');
+  viewport.height = 175;
+  viewport.dispatchEvent(new Event('resize'));
+  drain(frames);
+  assert.ok(second.getBoundingClientRect().top >= 74 && second.getBoundingClientRect().bottom <= 151);
+  assert.equal(pageScrolls, 0);
+});
+
+test('composition and detached or inert fields never trigger a stray page jump', t => {
+  const {window, frames, ready} = page(t, '');
+  const app = window.document.getElementById('app');
+  app.innerHTML = '<div id="daily-editor"><textarea></textarea></div>';
+  const field = app.querySelector('textarea');
+  let calls = 0;
+  window.scrollBy = () => calls++;
+  field.getBoundingClientRect = () => new window.DOMRect(20, 780, 300, 110);
+  ready();
+  field.focus();
+  field.dispatchEvent(new window.InputEvent('input', {bubbles: true, isComposing: true}));
+  assert.equal(frames.length, 0);
+  field.dispatchEvent(new window.Event('compositionend', {bubbles: true}));
+  drain(frames);
+  assert.equal(calls, 1);
+  field.dispatchEvent(new window.Event('input', {bubbles: true}));
+  app.setAttribute('inert', '');
+  drain(frames);
+  app.removeAttribute('inert');
+  field.dispatchEvent(new window.Event('input', {bubbles: true}));
+  app.replaceChildren();
+  drain(frames);
+  assert.equal(calls, 1);
 });

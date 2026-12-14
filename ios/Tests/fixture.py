@@ -30,6 +30,14 @@ for index in range(75):
         "verification": {"result": result, "adjustment": "继续保持。"},
         "updated_at": day + "T10:00:00Z", "verified_at": day + "T10:00:00Z",
     })
+# Keep the archive smoke test unchanged. Only the real-tap run needs
+# a pending verification. No fixture endpoint persists a submission.
+pending = {
+    "id": "00000000-0000-4000-8000-000000000101", "type": "daily",
+    "period": "2025-04-01", "title": "2025-04-01", "status": "completed", "version": 1,
+    "data": {"action": "晚饭后去公园散步二十分钟。", "verifyDate": "2025-04-02", "answers": {}},
+    "updated_at": "2025-04-01T10:00:00Z", "completed_at": "2025-04-01T10:00:00Z",
+}
 api = {
     "/api/auth/state": {"user": user},
     "/api/me": {"user": user, "stage": {"metrics": []}, "theme": {"reduceMotion": False, "glassOpacity": 42}},
@@ -63,6 +71,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = page.replace(b"/desktop.js", b"/app.js").replace(
                     b"width=1200", b"width=device-width,initial-scale=1,viewport-fit=cover"
                 ).replace(b"</head>", b'<link rel="stylesheet" href="/mobile-ui.css?v=old"></head>')
+        elif path == "/api/records" and (temp / "tap-test").exists():
+            body, mime = json.dumps({"records": [*records, pending]}).encode(), "application/json"
         elif path in api:
             body, mime = json.dumps(api[path]).encode(), "application/json"
         elif path == "/review-smoke.js":
@@ -80,7 +90,8 @@ class Handler(BaseHTTPRequestHandler):
             status = {"passed": (temp / "tap-passed").exists(), "failed": (temp / "failed").exists()}
             body, mime = json.dumps({**status, **self.server.tap_target}).encode(), "application/json"
         elif path in ("/capture-reminder", "/capture-recaps", "/capture-anniversaries",
-                      "/capture-review", "/capture-chapters"):
+                      "/capture-review", "/capture-chapters", "/capture-verification",
+                      "/capture-verify-input", "/capture-verify-next", "/capture-writing"):
             if (temp / "screenshots").exists():
                 stage = temp / path[1:]
                 stage.touch()

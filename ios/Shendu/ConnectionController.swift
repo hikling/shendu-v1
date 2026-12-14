@@ -47,6 +47,7 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
     private let smooth = UISwitch()
     private let warning = UILabel()
     private let scroll = UIScrollView()
+    private var lastReveal: (size: CGSize, target: CGRect)?
 
     override func loadView() { view = PaperView() }
 
@@ -192,11 +193,31 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
 
     func textFieldDidBeginEditing(_ textField: UITextField) {
         warning.isHidden = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { [weak self] in
-            guard let self, self.address.isFirstResponder else { return }
-            let rect = self.address.convert(self.address.bounds, to: self.scroll)
-            self.scroll.scrollRectToVisible(rect.insetBy(dx: 0, dy: -25), animated: false)
+        requestAddressReveal()
+    }
+
+    private func requestAddressReveal() {
+        lastReveal = nil
+        view.setNeedsLayout()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard address.isFirstResponder, !scroll.bounds.isEmpty else { return }
+        // Follow the keyboard layout guide and rotation, without undoing a
+        // manual scroll or a drag to dismiss the keyboard.
+        let size = scroll.bounds.size
+        let field = address.convert(address.bounds, to: scroll)
+        var target = field
+        if !warning.isHidden {
+            let both = field.union(warning.convert(warning.bounds, to: scroll))
+            if both.height <= size.height { target = both }
         }
+        guard lastReveal?.size != size || lastReveal?.target != target else { return }
+        lastReveal = (size, target)
+        guard !scroll.isDragging, !scroll.isDecelerating else { return }
+        let margin = min(25, max(0, (size.height - target.height) / 2))
+        scroll.scrollRectToVisible(target.insetBy(dx: 0, dy: -margin), animated: false)
     }
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
@@ -208,6 +229,7 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         guard let origin = SiteURL.parse(address.text ?? "") else {
             warning.text = "请填写可信的 HTTPS 域名，地址里不要带账号或密码。"
             warning.isHidden = false
+            requestAddressReveal()
             UIAccessibility.post(notification: .announcement, argument: warning.text)
             return
         }
@@ -222,7 +244,10 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         present(alert, animated: true)
     }
 
-    @objc private func cancelSettings() { onCancel?() }
+    @objc private func cancelSettings() {
+        view.endEditing(true)
+        onCancel?()
+    }
 
     private func column(_ views: [UIView], gap: CGFloat) -> UIStackView {
         let stack = UIStackView(arrangedSubviews: views)

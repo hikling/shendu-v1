@@ -1,9 +1,19 @@
 // Only the loopback fixture serves this observer. It never dispatches clicks,
-// modifies the controls, or cancels a gesture. XCTest supplies the actual input.
+// sets field values, or cancels a gesture. XCTest supplies the actual input.
+const reviewInput = '[data-daily-pane="reflection"]:not([hidden]) .daily-prompt textarea:not([readonly])';
+const keyboardCases = new Map([
+  ['#verify-result', ['verify-input', '20 min']],
+  ['#verify-adjustment', ['verify-next', '30 min']],
+  [reviewInput, ['writing', '']]
+]);
 const steps = [
   ['.opening-close', '.phone-recap'],
   ['[data-mobile-tab="history"]', '.phone-recap'],
   ['[data-mobile-tab="actions"]', '.history-page'],
+  ['[data-open-action]', '[data-mobile-actions-view="pending"]'],
+  ['#verify-result', '#verify-form'],
+  ['#verify-adjustment', '#verify-form'],
+  ['#verify-form [data-close]', '#verify-form'],
   ['[data-mobile-actions-tab="verified"]', '.actions-page'],
   ['.phone-action-result', '[data-mobile-actions-view="verified"]'],
   ['[data-mobile-tab="finance"]', '.phone-action-result[aria-expanded="true"]'],
@@ -13,6 +23,11 @@ const steps = [
   ['[data-mobile-tab="overview"]', '[data-mobile-marks-view="list"]'],
   ['.phone-recap', '.phone-recaps'],
   ['[data-daily-next]', '[data-daily-pane="evidence"]:not([hidden])'],
+  ['[data-daily-back]', '[data-daily-pane="reflection"]:not([hidden])'],
+  ['[data-daily-back]', '[data-daily-pane="evidence"]:not([hidden])'],
+  ['[data-overview-type="daily"]', '.overview-page'],
+  ['[data-daily-next]', '[data-daily-pane="evidence"]:not([hidden])'],
+  [reviewInput, '[data-daily-pane="reflection"]:not([hidden])'],
   ['[data-daily-back]', '[data-daily-pane="reflection"]:not([hidden])'],
   ['[data-daily-back]', '[data-daily-pane="evidence"]:not([hidden])'],
   ['.mobile-top-space-btn', '.phone-recap'],
@@ -28,15 +43,91 @@ function fail(reason) {
 function checkScale() {
   if (Math.abs(visualViewport.scale - 1) > 0.01) fail('Viewport zoomed at step ' + index);
 }
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function until(condition, label) {
+  for (let i = 0; i < 160 && !failed; i++) {
+    if (condition()) return;
+    await pause(90);
+  }
+  throw new Error(label + ' at step ' + index);
+}
+const hasKeyboard = () => document.documentElement.hasAttribute('data-ios-keyboard');
+async function dismissed() {
+  await until(() => !hasKeyboard() && innerHeight - visualViewport.height < 80, 'Keyboard still visible');
+  await pause(350);
+}
+function checkActions() {
+  const field = document.querySelector('#verify-adjustment').getBoundingClientRect();
+  const cancel = document.querySelector('#verify-form [data-close]').getBoundingClientRect();
+  const submit = document.querySelector('#verify-form [type=submit]').getBoundingClientRect();
+  if (Math.abs(field.left - cancel.left) > 1 || Math.abs(field.right - submit.right) > 1 ||
+      Math.abs(cancel.top - submit.top) > 1 || cancel.right >= submit.left ||
+      submit.width < cancel.width * 1.8 || Math.min(cancel.height, submit.height) < 44) {
+    throw new Error('Verification actions are offset, stacked or too small');
+  }
+}
+async function checkInput(field, [scene, text]) {
+  await until(() => field === document.activeElement && hasKeyboard() &&
+    (!text || field.value === text), 'Waiting for software keyboard and text in ' + scene);
+  await pause(550);
+  const area = field.closest('.sd-dialog')?.getBoundingClientRect();
+  const box = field.getBoundingClientRect();
+  const top = visualViewport.offsetTop;
+  const end = top + visualViewport.height;
+  if (field !== document.activeElement || !hasKeyboard() || box.height < 42 ||
+      box.top < Math.max(top, area?.top ?? top) - 1 || box.bottom > Math.min(end, area?.bottom ?? end) + 1) {
+    throw new Error('Hidden field in ' + scene + ' ' +
+      [box.top, box.bottom, top, end, area?.top, area?.bottom].map(Math.round).join('/'));
+  }
+  const footer = document.querySelector('#daily-editor .daily-flow-footer');
+  if (area) checkActions();
+  else if (!footer || footer.offsetHeight || footer.hasAttribute('data-ios-material')) {
+    throw new Error('Chapter bar still showing while writing');
+  }
+  checkScale();
+  await fetch('/capture-' + scene);
+  field.blur();
+  await dismissed();
+  if (footer) await until(() => footer.offsetHeight && footer.hasAttribute('data-ios-material'),
+    'Missing restored chapter controls');
+}
+
+async function advance(node, selector) {
+  const writing = keyboardCases.get(selector);
+  if (writing) await checkInput(node, writing);
+  if (++index === steps.length) {
+    await fetch('/tap-passed');
+    return;
+  }
+  if (steps[index][0] === '#verify-result') {
+    await until(() => document.querySelector('#verify-form'), 'Opening verification');
+    await pause(450);
+    checkActions();
+    if (!hasKeyboard()) await fetch('/capture-verification');
+    else {
+      document.activeElement.blur();
+      await dismissed();
+      await fetch('/capture-verification');
+    }
+  }
+  reportTarget();
+}
+
 function center() {
   const [selector, page] = steps[index];
   if (!document.querySelector(page)) return;
-  const node = document.querySelector(selector);
+  const node = Array.from(document.querySelectorAll(selector)).find(el => el.getClientRects().length);
   if (!node || node.disabled || node.closest('[inert]')) return;
   const rect = node.getBoundingClientRect();
   const x = rect.x + rect.width / 2;
   const y = rect.y + rect.height / 2;
-  if (!rect.width || !rect.height || !node.contains(document.elementFromPoint(x, y))) return;
+  if (!rect.width || !rect.height) return;
+  if (!node.contains(document.elementFromPoint(x, y))) {
+    if (!hasKeyboard() && [reviewInput, '[data-open-action]', '.phone-recap'].includes(selector)) {
+      node.scrollIntoView({block: 'center', behavior: 'instant'});
+    }
+    return;
+  }
   return {node, x: x / innerWidth, y: y / innerHeight};
 }
 function reportTarget() {
@@ -71,9 +162,9 @@ window.addEventListener('click', event => {
   if (!event.isTrusted || !target?.contains(event.target) || !document.querySelector(steps[index][1])) {
     return fail('Unexpected activation or page at step ' + index);
   }
+  const selected = target;
   target = null;
-  if (++index === steps.length) void fetch('/tap-passed');
-  else reportTarget();
+  advance(selected, steps[index][0]).catch(error => fail(error.message));
 }, true);
 window.addEventListener('load', () => {
   visualViewport.addEventListener('resize', checkScale);

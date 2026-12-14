@@ -63,23 +63,126 @@
 
     const root = document.documentElement;
     const screen = window.visualViewport;
-    let frame;
+    let frame, revealFrame, editor, checkFocus;
+    const writingTypes = new Set(['text', 'number', 'email', 'url', 'tel', 'password', 'search']);
+    function activeField() {
+      const field = document.activeElement;
+      if (!field || field.disabled || field.readOnly ||
+          !(field.localName === 'textarea' || (field.localName === 'input' && writingTypes.has(field.type)))) return;
+      if (!field.closest('#app, #modal-root') || field.closest('[inert], [hidden], [aria-hidden="true"]')) return;
+      return field;
+    }
+
+    // Mark the mounted editor rather than the document so a replaced page
+    // cannot leave the next review in typing mode.
+    function syncEditor(field) {
+      const next = field?.closest('#daily-editor');
+      if (editor === next) return;
+      editor?.removeAttribute('data-ios-editing');
+      editor = next;
+      editor?.setAttribute('data-ios-editing', '');
+    }
+
+    function reveal() {
+      revealFrame = 0;
+      const field = activeField();
+      if (!field || document.hidden) return;
+      const box = field.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      const modal = field.closest('#modal-root .sd-dialog.modal');
+      if (!modal && field.closest('#modal-root')) return;
+      const top = Math.max(0, screen?.offsetTop || 0);
+      const height = screen?.height || window.innerHeight;
+      let start = top + 12, end = top + height - 14;
+      if (modal) {
+        const area = modal.getBoundingClientRect();
+        start = Math.max(start, area.top + 14);
+        end = Math.min(end, area.bottom - 14);
+      } else {
+        start = top + (parseFloat(getComputedStyle(root).scrollPaddingTop) || 16) + 6;
+        const dock = document.getElementById('app').lastElementChild;
+        if (dock?.classList.contains('mobile-ios-tabbar') && dock.offsetHeight) {
+          end = Math.min(end, dock.getBoundingClientRect().top - 10);
+        }
+      }
+      const space = end - start;
+      if (space <= 0) return;
+      // If both fit, keep the last verification field and its actions together.
+      // A short keyboard viewport always gives priority to what is being typed.
+      let bottom = box.bottom;
+      if (modal && field.id === 'verify-adjustment') {
+        const row = modal.querySelector('#verify-form > .modal-actions');
+        const edge = row?.getBoundingClientRect().bottom;
+        if (edge > bottom && edge - box.top <= space) bottom = edge;
+      }
+      if (box.top >= start - 1 && bottom <= end + 1) return;
+
+      // Let WebKit scroll inside textareas and preserve its selection/IME.
+      // Keep the prompt for context and leave room after the last line.
+      const inset = Math.max(0, Math.min(60, (space - (bottom - box.top)) * 0.42));
+      const delta = Math.round(box.top - start - inset);
+      if (Math.abs(delta) <= 1) return;
+      // Never ask scrollIntoView to scroll an inert page behind a dialog.
+      if (modal) modal.scrollTop += delta;
+      else window.scrollBy({top: delta, behavior: 'instant'});
+    }
+    function requestReveal() {
+      if (!revealFrame) revealFrame = requestAnimationFrame(reveal);
+    }
+
+    let lastHeight, lastTop, lastCovered;
     function layout() {
       frame = 0;
       const height = Math.round(screen?.height || window.innerHeight);
       const top = Math.max(0, Math.round(screen?.offsetTop || 0));
-      const gap = window.innerHeight - height - top;
+      // A keyboard may pan the visual viewport as well as shrink it.
+      // The remaining gap below the viewport can be zero while typing.
+      const covered = Math.max(0, window.innerHeight - height);
+      const keyboard = covered > 80;
+      const resized = height !== lastHeight || covered !== lastCovered;
+      if (!checkFocus && !resized && top === lastTop) return;
       const set = (name, value) => {
         const px = value + 'px';
         if (root.style.getPropertyValue(name) !== px) root.style.setProperty(name, px);
       };
       set('--ios-height', height);
       set('--ios-top', top);
-      set('--ios-keyboard', gap > 80 ? gap : 0);
+      set('--ios-keyboard', keyboard ? Math.max(0, covered - top) : 0);
+      set('--ios-covered', keyboard ? covered : 0);
+      root.toggleAttribute('data-ios-keyboard', keyboard);
+      if (checkFocus || resized) {
+        const field = activeField();
+        // Some keyboards dismiss before WebKit relinquishes focus.
+        syncEditor(!keyboard && lastCovered > 80 ? null : field);
+        if (field && keyboard && resized) requestReveal();
+        checkFocus = false;
+      }
+      lastHeight = height;
+      lastTop = top;
+      lastCovered = covered;
     }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(layout);
     }
+    document.addEventListener('focusin', () => {
+      const field = activeField();
+      syncEditor(field);
+      // Programmatic dialog focus can precede a real keyboard. Keep the
+      // heading in view until typing begins or the visible height changes.
+      if (field && root.hasAttribute('data-ios-keyboard')) requestReveal();
+    });
+    document.addEventListener('focusout', () => {
+      checkFocus = true;
+      schedule();
+    });
+    document.addEventListener('input', event => {
+      if (event.isComposing || event.target !== document.activeElement) return;
+      const field = activeField();
+      if (!field) return;
+      syncEditor(field);
+      requestReveal();
+    });
+    document.addEventListener('compositionend', requestReveal);
     screen?.addEventListener('resize', schedule, {passive: true});
     screen?.addEventListener('scroll', schedule, {passive: true});
     window.addEventListener('resize', schedule, {passive: true});
