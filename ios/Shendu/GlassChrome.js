@@ -5,6 +5,19 @@
   const app = document.querySelector('body.sd-surface > #app');
   if (!bridge || !app || window !== window.top || location.protocol !== 'https:') return;
 
+  // The isolated script and the page script may run in either order.
+  // Notify the shell once the bundled client has actually started, including
+  // on login and dialog pages that do not have a visible bar.
+  const root = document.documentElement;
+  const startObserver = new MutationObserver(announce);
+  function announce() {
+    if (root.getAttribute('data-shendu-client') !== 'iphone') return;
+    startObserver.disconnect();
+    bridge.postMessage('ready').catch(() => {});
+  }
+  startObserver.observe(root, {attributes: true, attributeFilter: ['data-shendu-client']});
+  announce();
+
   const tabs = ['overview', 'finance', 'actions', 'history', 'date-marks'];
   const marker = 'data-ios-material';
   let owner, signature, frame, revision = 0;

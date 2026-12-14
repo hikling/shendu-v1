@@ -114,7 +114,9 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
             return
         }
         applyMode(choice.smooth, to: config.userContentController)
-        let material = GlassChrome(origin: choice.origin)
+        let material = GlassChrome(origin: choice.origin) { [weak self] webView in
+            self?.clientReady(webView)
+        }
         config.userContentController.addScriptMessageHandler(material, contentWorld: .defaultClient,
                                                              name: GlassChrome.name)
         let browser = WKWebView(frame: view.bounds, configuration: config)
@@ -241,23 +243,34 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if webView === page { chrome?.panel.isHidden = true }
     }
 
+    private func clientReady(_ browser: WKWebView) {
+        guard browser === page, spinner.isAnimating else { return }
+        lockScale(browser)
+        spinner.stopAnimating()
+        recovery.isHidden = true
+        browser.isHidden = false
+        connection?.remember()
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let origin = connection?.origin, let url = webView.url,
               SiteURL.allows(url, origin: origin) else { return }
         guard webView === page else { return }
         lockScale(webView)
         guard spinner.isAnimating else { return }
-        webView.evaluateJavaScript("document.documentElement.dataset.shenduClient === 'iphone'") {
-            [weak self, weak webView] result, _ in
-            guard let self, let webView, self.page === webView, !webView.isLoading else { return }
-            guard result as? Bool == true else {
-                self.fail("未能加载慎独界面。\n请核对服务器地址和版本后重试。")
-                return
+        // A same-document navigation during startup can interrupt a one-off
+        // evaluateJavaScript. The isolated script signals readiness directly.
+        // Only probe a quiet, still-pending document as a compatibility fallback.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self, weak webView] in
+            guard let self, let webView, self.page === webView, self.spinner.isAnimating,
+                  !webView.isLoading else { return }
+            webView.evaluateJavaScript("document.documentElement.dataset.shenduClient === 'iphone'") {
+                [weak self, weak webView] result, _ in
+                guard let self, let webView, self.page === webView, self.spinner.isAnimating,
+                      !webView.isLoading else { return }
+                if result as? Bool == true { self.clientReady(webView) }
+                else { self.fail("未能加载慎独界面。\n请核对服务器地址和版本后重试。") }
             }
-            self.spinner.stopAnimating()
-            self.recovery.isHidden = true
-            webView.isHidden = false
-            self.connection?.remember()
         }
     }
 

@@ -9,6 +9,8 @@ enum PhoneMaterial {
             panel.effect = UIGlassEffect()
             if let radius {
                 panel.cornerConfiguration = .uniformCorners(radius: .fixed(Double(radius)))
+            } else {
+                panel.cornerConfiguration = .capsule()
             }
         } else {
             panel.effect = UIBlurEffect(style: .systemThinMaterialLight)
@@ -30,11 +32,13 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
     let panel = PhoneMaterial.panel()
     weak var browser: WKWebView?
     private let origin: URL
+    private let onReady: (WKWebView) -> Void
     private let selection = UIView()
     private var labels = [UIView]()
 
-    init(origin: URL) {
+    init(origin: URL, onReady: @escaping (WKWebView) -> Void) {
         self.origin = origin
+        self.onReady = onReady
         super.init()
         panel.isUserInteractionEnabled = false
         panel.accessibilityElementsHidden = true
@@ -129,6 +133,16 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
               let url = message.frameInfo.request.url, url.scheme == "https",
               SiteURL.allows(url, origin: origin) else {
             replyHandler(false, nil)
+            return
+        }
+        guard !browser.isHidden else {
+            panel.isHidden = true
+            replyHandler(false, nil)
+            return
+        }
+        if message.body as? String == "ready" {
+            onReady(browser)
+            replyHandler(true, nil)
             return
         }
         guard let object = message.body as? [String: Any],

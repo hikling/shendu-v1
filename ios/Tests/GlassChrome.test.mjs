@@ -6,7 +6,7 @@ import {JSDOM} from './dom.mjs';
 const source = readFileSync(new URL('../Shendu/GlassChrome.js', import.meta.url), 'utf8');
 const tabs = ['overview', 'finance', 'actions', 'history', 'date-marks'];
 
-function fixture(t, handler = async () => 'liquid', url = 'https://example.test/') {
+function fixture(t, handler = async () => 'liquid', url = 'https://example.test/', started = false) {
   const {window} = new JSDOM(`<body class="sd-surface"><main id="app"><nav class="mobile-ios-tabbar">
     ${tabs.map((key, i) => `<button data-mobile-tab="${key}" ${i ? '' : 'aria-current="page"'}>
        ${key === 'actions' ? '<em data-mobile-tab-badge>4</em>' : 'private text'}
@@ -39,6 +39,7 @@ function fixture(t, handler = async () => 'liquid', url = 'https://example.test/
     await Promise.resolve();
   }
   layout(bar);
+  if (started) document.documentElement.dataset.shenduClient = 'iphone';
   window.eval(source);
   return {window, document, Event, app, bar, posts, flush, layout};
 }
@@ -176,4 +177,23 @@ test('the native tab animation respects the saved reduced motion preference', as
   document.body.classList.remove('reduce-motion');
   await flush();
   assert.equal(posts.at(-1).reduceMotion, false);
+});
+
+test('startup is acknowledged once when the initial dialog keeps the dock hidden', async t => {
+  const {document, app, posts, flush} = fixture(t);
+  app.setAttribute('aria-hidden', 'true');
+  await flush();
+  assert.deepEqual(posts, []);
+  document.documentElement.dataset.shenduClient = 'iphone';
+  await flush();
+  document.documentElement.dataset.shenduClient = 'iphone';
+  await flush();
+  assert.deepEqual(posts, ['ready']);
+});
+
+test('startup can precede the isolated observer on an already mounted login page', async t => {
+  const {app, posts, flush} = fixture(t, undefined, undefined, true);
+  app.innerHTML = '<form><input type="password"></form>';
+  await flush();
+  assert.deepEqual(posts, ['ready']);
 });
