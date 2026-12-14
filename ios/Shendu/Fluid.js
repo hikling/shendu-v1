@@ -8,8 +8,8 @@
     window.removeEventListener(restore, cancelInstall);
     if (!document.querySelector('body.sd-surface > #app') || document.getElementById('shendu-fluid')) return;
 
-    // Disable repeated blur on cards and controls. The single modal backdrop
-    // keeps its independent blur and reduced-transparency fallback in mobile-ui.css.
+    // Disable repeated blur on cards and controls. Both modes use the same
+    // translucent fills, independent modal backdrop and accessibility fallbacks.
     const style = document.createElement('style');
     style.id = 'shendu-fluid';
     style.media = 'screen';
@@ -22,7 +22,6 @@
         --m-glass-blur: none;
         --m-glass-blur-well: none;
         --m-glass-blur-heavy: none;
-        --m-glass-elevated: linear-gradient(#ffffffcc, #ffffffaa), var(--m-sheen), var(--glass-bg-strong);
       }
       body.sd-surface::before {
         filter: none;

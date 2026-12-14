@@ -1,0 +1,123 @@
+// Runs only in the isolated WKContentWorld.defaultClient. UIKit receives
+// geometry and a closed set of control IDs, never page text or a command.
+(() => {
+  const bridge = window.webkit?.messageHandlers?.shenduGlass;
+  const app = document.querySelector('body.sd-surface > #app');
+  if (!bridge || !app || window !== window.top || location.protocol !== 'https:') return;
+
+  const tabs = ['overview', 'finance', 'actions', 'history', 'date-marks'];
+  const marker = 'data-ios-material';
+  let owner, signature, frame, revision = 0;
+  const barObserver = new MutationObserver(schedule);
+  const resizeObserver = new ResizeObserver(schedule);
+  const modalObserver = new MutationObserver(schedule);
+  let modal;
+
+  function identify(button) {
+    if (button.hasAttribute('data-daily-back')) {
+      const title = button.textContent.trim();
+      return title === '返回' ? 'back' : title === '上一章' ? 'previous' : null;
+    }
+    if (button.hasAttribute('data-daily-next')) return 'next';
+    if (button.classList.contains('phone-chapter-picker')) return 'chapters';
+    if (button.id === 'complete-record') return 'complete';
+    if (button.id === 'delete-draft') return 'delete';
+    if (button.id === 'daily-finish') return 'finish';
+    return tabs.includes(button.dataset.mobileTab) ? button.dataset.mobileTab : null;
+  }
+
+  function measure(bar) {
+    const screen = window.visualViewport;
+    // The keyboard can pan the document independently of the native view.
+    // Keep the existing keyboard-safe WebKit toolbar in that case.
+    if (screen && (screen.offsetTop > 1 || innerHeight - screen.height > 80 || screen.scale !== 1)) return;
+    const box = bar.getBoundingClientRect();
+    if (box.width < 200 || box.height < 44 || box.bottom > innerHeight + 1 || box.top < innerHeight / 2) return;
+    const items = [];
+    for (const button of bar.querySelectorAll('button:not([hidden])')) {
+      const rect = button.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
+      const key = identify(button);
+      if (!key || (button === document.activeElement && button.matches(':focus-visible'))) return;
+      const item = {key, x: rect.left - box.left, y: rect.top - box.top, w: rect.width,
+        h: rect.height, disabled: button.disabled, selected: button.getAttribute('aria-current') === 'page'};
+      if (key === 'actions') {
+        const badge = button.querySelector('[data-mobile-tab-badge]:not([hidden])');
+        item.count = Math.min(100, Math.max(0, parseInt(badge?.textContent, 10) || 0));
+      }
+      if (key === 'chapters') {
+        const pair = button.textContent.trim().match(/^(\d{1,2})\s*\/\s*(\d{1,2})$/);
+        if (!pair) return;
+        item.index = Number(pair[1]);
+        item.count = Number(pair[2]);
+      }
+      items.push(item);
+    }
+    const tint = getComputedStyle(document.documentElement).getPropertyValue('--m-main').trim();
+    return {w: innerWidth, h: innerHeight, x: box.left, y: box.top, width: box.width, height: box.height,
+      reduceMotion: document.body.classList.contains('reduce-motion'),
+      tint: /^#[0-9a-f]{6}$/i.test(tint) ? parseInt(tint.slice(1), 16) : 0x12615c, items};
+  }
+
+  function hide() {
+    if (!signature) return;
+    signature = undefined;
+    revision++;
+    owner?.removeAttribute(marker);
+    bridge.postMessage({}).catch(() => {});
+  }
+  function blocked() {
+    // prepareDialogContainer replaces the empty root on each new visit.
+    if (!modal?.isConnected) {
+      modalObserver.disconnect();
+      modal = document.getElementById('modal-root');
+      if (modal) modalObserver.observe(modal, {childList: true});
+    }
+    return app.inert || app.getAttribute('aria-hidden') === 'true' ||
+      document.body.style.pointerEvents === 'none' || document.hidden ||
+      modal?.querySelector('.modal') || document.body.querySelector(':scope > [data-radix-popper-content-wrapper]');
+  }
+  function draw() {
+    frame = 0;
+    if (blocked()) return hide();
+    const last = app.lastElementChild;
+    const bar = last?.classList.contains('mobile-ios-tabbar') ? last :
+      document.getElementById('daily-editor')?.querySelector('.daily-flow-footer');
+    const changed = owner !== bar;
+    if (changed) {
+      barObserver.disconnect();
+      resizeObserver.disconnect();
+      owner?.removeAttribute(marker);
+      owner = bar;
+      if (bar) barObserver.observe(bar, {subtree: true, childList: true, characterData: true,
+        attributes: true, attributeFilter: ['hidden', 'disabled', 'aria-current', 'data-active-route']});
+      if (bar) resizeObserver.observe(bar);
+    }
+    const info = bar && measure(bar);
+    if (!info) return hide();
+    const next = JSON.stringify(info);
+    if (!changed && next === signature) return;
+    signature = next;
+    const token = ++revision;
+    bridge.postMessage(info).then(material => {
+      if (revision !== token || !bar.isConnected) return;
+      if (material === 'liquid' || material === 'blur') bar.setAttribute(marker, material);
+      else hide();
+    }).catch(() => { if (revision === token) hide(); });
+  }
+  function schedule() {
+    if (blocked()) hide();
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+  const observer = new MutationObserver(schedule);
+  observer.observe(app, {childList: true, attributes: true, attributeFilter: ['inert', 'aria-hidden']});
+  observer.observe(document.body, {childList: true, attributes: true, attributeFilter: ['style', 'class', 'data-scroll-locked']});
+  window.addEventListener('resize', schedule, {passive: true});
+  window.visualViewport?.addEventListener('resize', schedule, {passive: true});
+  document.addEventListener('visibilitychange', schedule);
+  document.addEventListener('focusin', schedule);
+  document.addEventListener('focusout', schedule);
+  window.addEventListener('pagehide', hide);
+  window.addEventListener('pageshow', schedule);
+  schedule();
+})();

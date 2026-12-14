@@ -22,6 +22,13 @@ function blur(node) {
   const style = getComputedStyle(node);
   return style.backdropFilter || style.webkitBackdropFilter;
 }
+async function material(selector) {
+  const bar = select(selector);
+  check(bar, 'Missing bar ' + selector);
+  await waitFor(() => bar.dataset.iosMaterial === 'liquid', 'UIKit glass on ' + selector);
+  check(blur(bar) === 'none', 'Two simultaneous glass effects on ' + selector);
+  await settle();
+}
 async function dialog() {
   await document.fonts.ready;
   await settle();
@@ -33,6 +40,7 @@ async function dialog() {
   check(rect.top >= -1 && rect.bottom <= viewport.height + 1, 'Dialog extends out of view');
   check(/blur\(/.test(blur(select('#modal-root .modal-backdrop'))), 'Backdrop missing blur');
   check(select('#app').inert, 'Dialog backdrop allows clicks');
+  check(!select('#app [data-ios-material]'), 'Native glass covers the dialog');
   reachable('#modal-root .modal-close');
 }
 async function ready() {
@@ -68,6 +76,8 @@ async function exercise() {
   select('.opening-close').click();
   await waitFor(() => !select('#app[inert]') && !select('#modal-root .modal'), 'interactive overview');
   await settle();
+  check(!window.webkit?.messageHandlers?.shenduGlass, 'Material handler is available in the page world');
+  await material('.mobile-ios-tabbar');
   const filter = blur(select('.phone-recap'));
   check(filter && active === (filter === 'none'), 'Wrong card background filter');
   check(active || persisted, 'Missing persistent session');
@@ -91,6 +101,13 @@ async function exercise() {
   const radius = parseFloat(getComputedStyle(recap).borderTopLeftRadius);
   check(radius > 0 && radius < 30 && radius < recap.offsetHeight / 3, 'Capsule-shaped recap');
   check(document.querySelectorAll('.phone-recap').length === 75, 'Missing verified days');
+  if (active) {
+    recap.scrollIntoView({block: 'center', behavior: 'instant'});
+    await ready();
+    await fetch('/capture-recaps');
+    scrollTo({top: 0, behavior: 'instant'});
+    await settle();
+  }
   for (const route of ['history', 'actions', 'history', 'overview']) {
     const button = dock.querySelector('[data-mobile-tab="' + route + '"]');
     button.click();
@@ -105,9 +122,28 @@ async function exercise() {
     }
   }
   await settle();
+  dock.querySelector('[data-mobile-tab="date-marks"]').click();
+  await waitFor(() => select('.date-mark-card .date-mark-cover h3'), 'anniversary cover');
+  await ready();
+  await material('.mobile-ios-tabbar');
+  const card = select('.date-mark-card');
+  const cover = card.querySelector('.date-mark-cover');
+  check(getComputedStyle(card).boxShadow === 'none' && getComputedStyle(cover).boxShadow === 'none' &&
+        getComputedStyle(cover.querySelector('h3')).textShadow === 'none', 'Anniversary shadow');
+  check(getComputedStyle(cover).backgroundImage.startsWith('linear-gradient(') &&
+        getComputedStyle(cover, '::after').content === 'none', 'Anniversary gradient missing or covered');
+  if (active) {
+    card.scrollIntoView({block: 'center', behavior: 'instant'});
+    await ready();
+    await fetch('/capture-anniversaries');
+  }
+  dock.querySelector('[data-mobile-tab="overview"]').click();
+  await waitFor(() => select('.phone-recap'), 'return to recaps');
+  await settle();
   select('.phone-recap').click();
   await waitFor(() => select('.phone-review-meta'), 'chapter editor');
   await ready();
+  await material('.daily-flow-footer');
   reachable('.phone-chapter-picker');
   reachable('[data-daily-next]');
   if (active) await fetch('/capture-review');
@@ -136,6 +172,7 @@ async function exercise() {
   await ready();
   scrollTo({top: 0, behavior: 'instant'});
   await settle();
+  await material('.mobile-ios-tabbar');
   reachable('[data-mobile-tab="history"]');
   await fetch('/' + (active ? 'smooth' : 'original') + '?turns=' + times.join(','));
 }

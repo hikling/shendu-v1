@@ -1,4 +1,5 @@
 """Verify a real unsigned iPhone archive on the build host and the receiving computer."""
+import base64
 import hashlib
 import json
 import plistlib
@@ -59,16 +60,20 @@ def verify(ipa, client_dir=None):
         source = Path(__file__).resolve().parents[1] / "Shendu" / "Fluid.js"
         require(bundle.read(prefix + "Fluid.js").replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"),
                 "Wrong performance script")
-        require((info["CFBundleShortVersionString"], str(info["CFBundleVersion"])) == ("1.1.1", "3"),
+        require((info["CFBundleShortVersionString"], str(info["CFBundleVersion"])) == ("1.1.2", "4"),
                 "Wrong iPhone client version")
         resources = {item[len(prefix + "Client/"):] for item in names if item.startswith(prefix + "Client/")}
-        require(resources == {"Client.js", "Viewport.js", "Rules.json", "licenses.txt"},
+        require(resources == {"Client.js", "Viewport.js", "GlassChrome.js", "Rules.json", "licenses.txt"},
                 "Missing client resources or unexpected files in the app")
-        source = Path(__file__).resolve().parents[1] / "Shendu" / "Viewport.js"
-        require(bundle.read(prefix + "Client/Viewport.js").replace(b"\r\n", b"\n") ==
-                source.read_bytes().replace(b"\r\n", b"\n"), "Wrong viewport script")
+        source = Path(__file__).resolve().parents[1] / "Shendu"
+        for name in ("Viewport.js", "GlassChrome.js"):
+            require(bundle.read(prefix + "Client/" + name).replace(b"\r\n", b"\n") ==
+                    (source / name).read_bytes().replace(b"\r\n", b"\n"), "Wrong packaged " + name)
         script = bundle.read(prefix + "Client/Client.js").decode("utf8")
-        for marker in ("mobile-ios-tabbar", "phone-chapter-picker", "phone-recaps", "--m-overlay-blur",
+        mark = (source / "Assets.xcassets" / "Seal.imageset" / "Seal.png").read_bytes()
+        require("data:image/png;base64," + base64.b64encode(mark).decode("ascii") in script,
+                "Missing bundled mountain artwork")
+        for marker in ("data-ios-material", "mobile-ios-tabbar", "phone-chapter-picker", "phone-recaps", "--m-overlay-blur",
                        "/.shendu/iphone-settings",
                        "data:image/svg+xml;base64,", "shenduClient"):
             require(marker in script, "Missing iPhone behavior " + marker)

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="paper" x2=".36" y2="1">
+      <stop stop-color="#fffef9"/>
+      <stop offset="1" stop-color="#eaf4ef"/>
+    </linearGradient>
+    <linearGradient id="ink" x1=".21" y1=".03" x2=".62" y2="1">
+      <stop stop-color="#167571"/>
+      <stop offset="1" stop-color="#064b4d"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#paper)" d="M0 0h1024v1024H0z"/>
+  <g fill="url(#ink)">
+    <path d="M140 690C268 582 333 374 444 240Q472 209 493 244L602 408Q607 414 602 421C568 469 541 501 514 530Q509 535 505 528L455 457C364 604 241 713 148 724C119 727 117 710 140 690Z"/>
+    <path d="M346 734C518 623 598 449 662 378Q684 353 703 385C757 489 821 622 895 706Q918 736 879 737C805 737 726 670 675 590C571 714 460 761 352 758Q313 756 346 734Z"/>
+
+  </g>
+</svg>

@@ -9,6 +9,7 @@
 		A00000000000000000000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000001 /* AppDelegate.swift */; };
 		A00000000000000000000002 /* ConnectionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002 /* ConnectionController.swift */; };
 		A00000000000000000000003 /* BrowserController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000003 /* BrowserController.swift */; };
+		A00000000000000000000024 /* GlassChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000024 /* GlassChrome.swift */; };
 		A00000000000000000000004 /* SiteURL.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000004 /* SiteURL.swift */; };
 		A00000000000000000000005 /* DownloadPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000005 /* DownloadPresenter.swift */; };
 		A00000000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000006 /* Assets.xcassets */; };
@@ -31,6 +32,7 @@
 		B00000000000000000000001 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		B00000000000000000000002 /* ConnectionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionController.swift; sourceTree = "<group>"; };
 		B00000000000000000000003 /* BrowserController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserController.swift; sourceTree = "<group>"; };
+		B00000000000000000000024 /* GlassChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassChrome.swift; sourceTree = "<group>"; };
 		B00000000000000000000004 /* SiteURL.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteURL.swift; sourceTree = "<group>"; };
 		B00000000000000000000005 /* DownloadPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadPresenter.swift; sourceTree = "<group>"; };
 		B00000000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -58,6 +60,7 @@
 				B00000000000000000000001 /* AppDelegate.swift */,
 				B00000000000000000000002 /* ConnectionController.swift */,
 				B00000000000000000000003 /* BrowserController.swift */,
+				B00000000000000000000024 /* GlassChrome.swift */,
 				B00000000000000000000004 /* SiteURL.swift */,
 				B00000000000000000000005 /* DownloadPresenter.swift */,
 				B00000000000000000000006 /* Assets.xcassets */,
@@ -140,6 +143,7 @@
 				A00000000000000000000001 /* AppDelegate.swift in Sources */,
 				A00000000000000000000002 /* ConnectionController.swift in Sources */,
 				A00000000000000000000003 /* BrowserController.swift in Sources */,
+				A00000000000000000000024 /* GlassChrome.swift in Sources */,
 				A00000000000000000000004 /* SiteURL.swift in Sources */,
 				A00000000000000000000005 /* DownloadPresenter.swift in Sources */,
 			);
@@ -225,11 +229,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Shendu/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.shendu.personal;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -244,11 +248,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Shendu/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.shendu.personal;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

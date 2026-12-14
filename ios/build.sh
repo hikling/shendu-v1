@@ -14,6 +14,7 @@ xcrun swiftc Shendu/SiteURL.swift Tests/main.swift -o "$tmp/site-tests"
 "$tmp/site-tests"
 node build-client.mjs
 node --check build/Client/Client.js
+node --check build/Client/GlassChrome.js
 node --test Tests/*.test.mjs
 
 # Keep Xcode build products, simulator apps and the exported Payload disjoint.

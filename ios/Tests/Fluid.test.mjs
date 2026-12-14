@@ -55,7 +55,7 @@ test('smooth mode reduces card blur without overriding the dialog backdrop or pa
     assert.ok(css.includes(token + ': none;'));
   }
   assert.doesNotMatch(css, /--m-overlay-|modal-backdrop|dialog-overlay|#modal-root/);
-  assert.doesNotMatch(css, /--(?:m-field|m-fold|m-ink|glass-bg):/);
+  assert.doesNotMatch(css, /--(?:m-field|m-fold|m-ink|m-sheen|m-glass-(?:surface|elevated|tray|well)|glass-bg):/);
 });
 
 test('restoring during load or after repeated switches clears styles and listeners', () => {

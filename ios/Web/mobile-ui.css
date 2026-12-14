@@ -274,30 +274,31 @@
     --m-pad: clamp(16px, 4.8vw, 21px);
     --m-radius: 22px;
     --m-radius-sm: 14px;
-    --m-rim: rgb(255 255 255 / .72);
+    --m-rim: rgb(255 255 255 / .82);
     --m-line: color-mix(in srgb, var(--m-ink) 11%, transparent);
     --m-primary: linear-gradient(132deg, var(--m-edge), var(--m-deep));
-    --m-glass-blur: blur(22px) saturate(126%);
-    --m-glass-blur-heavy: blur(30px) saturate(132%);
-    --m-glass-blur-well: blur(12px) saturate(110%);
+    --m-glass-blur: blur(18px) saturate(150%);
+    --m-glass-blur-heavy: blur(26px) saturate(152%);
+    --m-glass-blur-well: blur(10px) saturate(126%);
     --m-overlay-blur: blur(12px) saturate(118%);
     /* Keep just the one small floating control surface frosted while scrolling. */
     --m-dock-blur: blur(14px) saturate(132%);
     --m-dock-surface: linear-gradient(119deg, #ffffffe0, #ffffffb8 55%, #fcfeffd4);
-    --m-dialog-surface: linear-gradient(146deg, #ffffffef, #f8fcffd4);
+    --m-dialog-surface: var(--m-sheen), linear-gradient(146deg, #ffffffe0, #f8fcffbf);
     --m-overlay-bg: rgb(27 50 66 / .17);
-    --m-sheen: radial-gradient(87% 80% at 1% 0%, #ffffff6b, transparent 69%),
-      linear-gradient(127deg, #ffffff24 7%, transparent 44%, #ffffff0a 74%, #ffffff41);
+    /* Keep the center clear so the saved glass opacity and the page colors
+       show through even with repeated backdrop filters off in smooth mode. */
+    --m-reflection: #3777880f;
+    --m-sheen: radial-gradient(ellipse 74% 110% at 2% -14%, #ffffffb3, transparent 66%),
+      linear-gradient(132deg, #ffffff14, transparent 47%, var(--m-reflection) 85%, #ffffff75);
     --m-glass-surface: var(--glass-noise), var(--m-sheen), var(--glass-bg);
     --m-glass-elevated: var(--glass-noise), var(--m-sheen), var(--glass-bg-strong);
     --m-glass-tray: var(--m-sheen), var(--glass-bg-subtle);
-    --m-glass-well: linear-gradient(149deg, #ffffff91, #ffffff57);
-    --m-shadow-glass: inset 0 1px .5px #ffffffbd, inset 1px 0 .5px #ffffff63,
-      inset 0 -1px 1px #ffffff66,
-      0 1px 3px color-mix(in srgb, var(--m-deep) 4%, transparent),
-      0 9px 28px -12px color-mix(in srgb, var(--m-deep) 17%, transparent);
-    --m-shadow-floating: inset 0 1px .5px #fff, inset 0 -1px 1px #ffffff94,
-      0 1px 3px #1230420d, 0 9px 30px -10px color-mix(in srgb, var(--m-deep) 21%, transparent);
+    --m-glass-well: linear-gradient(145deg, #ffffffb8, #ffffff55 66%, #ffffff85);
+    --m-shadow-glass: inset .5px 1px .5px #ffffffdc, inset -.5px -1px 1px #ffffff80,
+      0 2px 4px -3px #12304224, 0 10px 24px -14px #1230422b;
+    --m-shadow-floating: inset .5px 1px .5px #fff, inset -.5px -1px 1px #ffffff94,
+      0 2px 4px -2px #12304214, 0 12px 28px -12px #12304238;
     --m-shadow-well: inset 0 1px 2px #17314208, 0 1px 0 #fff9;
     --m-shadow-button: inset 0 1px 1px #ffffff4f, inset 0 -1px 1px #0001,
       0 5px 12px -5px color-mix(in srgb, var(--m-deep) 38%, transparent);
@@ -317,6 +318,10 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
+  }
+
+  @supports (color: color-mix(in srgb, black, white)) {
+    :root { --m-reflection: color-mix(in srgb, var(--m-edge) 6%, transparent); }
   }
 
   :root::before {
@@ -349,7 +354,7 @@
   }
 
   body.sd-surface::after {
-    background: var(--glass-noise), radial-gradient(ellipse 76% 52% at 47% 40%, #fff6, transparent);
+    background: var(--glass-noise), radial-gradient(ellipse 76% 52% at 47% 40%, #ffffff20, transparent);
   }
 
   body.sd-surface :is(#app, #modal-root) :is(h1, h2, h3) {
@@ -404,17 +409,6 @@
     color: var(--m-ink);
     font: 650 22px/1.3 var(--display-songti);
     letter-spacing: .08em;
-  }
-  #site-header .header-seal, #app .auth-art .header-seal {
-    width: 26px;
-    height: 28px;
-    font: 680 17px/1 var(--display-songti);
-    color: #fffaf4;
-    border: 1px solid #b64a3b;
-    border-radius: 6px 5px 6px 4px;
-    background: linear-gradient(135deg, #cb5542, #ac392f);
-    box-shadow: inset 0 0 0 1.5px #fff8, 0 3px 6px -4px #96392977;
-    text-shadow: none;
   }
   #site-header .header-actions { gap: 4px; }
   #site-header :is(.header-nav, .header-account-menu) { display: none; }

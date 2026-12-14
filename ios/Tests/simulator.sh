@@ -27,10 +27,11 @@ runtimes = sorted(devices, key=lambda k: k.endswith(sdk), reverse=True)
 for key in runtimes:
     phones = devices[key]
     found = [p for p in phones if p["name"].startswith("iPhone ") and p.get("deviceTypeIdentifier")]
-    if found and ".iOS-" in key:
+    if found and ".iOS-26-" in key:
         phone = next((p for p in found if "Pro" in p["name"] and "Max" not in p["name"]), found[0])
         print(phone["deviceTypeIdentifier"], key)
         break')
+if [[ -z "$model" ]]; then echo "An iOS 26 simulator is required to test Liquid Glass." >&2; exit 1; fi
 read -r dtype runtime <<< "$model"
 echo "Checking $dtype with $runtime"
 device=$(xcrun simctl create ShenduCI "$dtype" "$runtime")
@@ -76,7 +77,7 @@ for mode in smooth original; do
   if [[ "$mode" == original ]]; then flag=YES; fi
   xcrun simctl launch "$device" "$bundle" -ShenduOrigin "$origin" -ShenduFullEffects "$flag"
   if [[ "$mode" == smooth ]]; then
-    for scene in reminder review chapters; do
+    for scene in reminder recaps anniversaries review chapters; do
       marker="$tmp/capture-$scene"
       for i in {1..180}; do
         if [[ -f "$marker" || -f "$tmp/failed" ]]; then break; fi
@@ -97,5 +98,5 @@ for mode in smooth original; do
   test ! -e "$tmp/failed"
   xcrun simctl terminate "$device" "$bundle"
 done
-echo "Verified startup, HTTPS, cookies, centered dialogs, dock, review navigation and both appearance modes."
+echo "Verified startup, HTTPS, cookies, centered dialogs, native glass bars, anniversary gradients, review navigation and both appearance modes."
 bash Tests/tap-test.sh "$device" "$origin" "$tmp" "$out"

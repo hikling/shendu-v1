@@ -4,6 +4,7 @@ import WebKit
 final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private var connection: Connection?
     private var page: WKWebView?
+    private var chrome: GlassChrome?
     private var downloads: DownloadPresenter?
     private var setup: ConnectionController?
     private let fluidSource = Bundle.main.url(forResource: "Fluid", withExtension: "js").flatMap {
@@ -16,6 +17,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     private lazy var clientSource = BrowserController.resource("Client")
     private lazy var viewportSource = BrowserController.resource("Viewport")
+    private lazy var chromeSource = BrowserController.resource("GlassChrome")
     private lazy var rulesSource = BrowserController.resource("Rules", "json")
     private var clientRules: WKContentRuleList?
 
@@ -71,6 +73,10 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
                                               forMainFrameOnly: true))
         controller.addUserScript(WKUserScript(source: clientSource, injectionTime: .atDocumentEnd,
                                               forMainFrameOnly: true))
+        if let chromeSource {
+            controller.addUserScript(WKUserScript(source: chromeSource, injectionTime: .atDocumentEnd,
+                                                  forMainFrameOnly: true, in: .defaultClient))
+        }
         if enabled, let fluidSource {
             controller.addUserScript(WKUserScript(source: fluidSource, injectionTime: .atDocumentStart,
                                                   forMainFrameOnly: true))
@@ -91,6 +97,11 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         page?.navigationDelegate = nil
         page?.uiDelegate = nil
         page?.stopLoading()
+        page?.configuration.userContentController.removeScriptMessageHandler(
+            forName: GlassChrome.name, contentWorld: .defaultClient
+        )
+        chrome?.panel.removeFromSuperview()
+        chrome = nil
         page?.removeFromSuperview()
         page = nil
         downloads?.cancelAll()
@@ -103,8 +114,13 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
             return
         }
         applyMode(choice.smooth, to: config.userContentController)
+        let material = GlassChrome(origin: choice.origin)
+        config.userContentController.addScriptMessageHandler(material, contentWorld: .defaultClient,
+                                                             name: GlassChrome.name)
         let browser = WKWebView(frame: view.bounds, configuration: config)
         page = browser
+        material.browser = browser
+        chrome = material
         downloads = DownloadPresenter(presenter: self, origin: choice.origin)
         browser.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         browser.backgroundColor = Palette.paper
@@ -122,6 +138,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         browser.allowsBackForwardNavigationGestures = false
         browser.allowsLinkPreview = false
         view.insertSubview(browser, at: 0)
+        view.insertSubview(material.panel, aboveSubview: browser)
         recovery.isHidden = true
         spinner.startAnimating()
         if let clientRules {
@@ -194,6 +211,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     private func fail(_ text: String) {
         spinner.stopAnimating()
+        chrome?.panel.isHidden = true
         page?.isHidden = true
         message.text = text
         recovery.isHidden = false
@@ -217,6 +235,10 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         fail("页面已停止运行，请重新连接。")
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        if webView === page { chrome?.panel.isHidden = true }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

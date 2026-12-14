@@ -38,7 +38,14 @@ api = {
     "/api/finance/storage": {"configured": False, "config": None},
     "/api/finance": {"entries": [], "summary": {"count": 0}, "categories": [],
                      "day": {"state": "empty"}, "expenseCategoryTotals": [], "nextCursor": None},
-    "/api/date-marks": {"entries": [], "revision": 1},
+    "/api/date-marks": {"entries": [
+        {"id": records[i]["id"], "kind": "anniversary", "title": title, "date": day,
+         "calendar": "solar", "repeat": "yearly", "avatar": "daily"}
+        for i, (title, day) in enumerate([
+            ("第一次登山", "2020-03-21"), ("搬进新家", "2022-06-18"),
+            ("毕业纪念日", "2019-07-05"), ("开始写日记", "2024-10-12"),
+        ])
+    ], "revision": 1},
 }
 
 
@@ -72,7 +79,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/tap-target" and (temp / "tap-test").exists():
             status = {"passed": (temp / "tap-passed").exists(), "failed": (temp / "failed").exists()}
             body, mime = json.dumps({**status, **self.server.tap_target}).encode(), "application/json"
-        elif path in ("/capture-reminder", "/capture-review", "/capture-chapters"):
+        elif path in ("/capture-reminder", "/capture-recaps", "/capture-anniversaries",
+                      "/capture-review", "/capture-chapters"):
             if (temp / "screenshots").exists():
                 stage = temp / path[1:]
                 stage.touch()

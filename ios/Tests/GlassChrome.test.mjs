@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import {JSDOM} from './dom.mjs';
+
+const source = readFileSync(new URL('../Shendu/GlassChrome.js', import.meta.url), 'utf8');
+const tabs = ['overview', 'finance', 'actions', 'history', 'date-marks'];
+
+function fixture(t, handler = async () => 'liquid', url = 'https://example.test/') {
+  const {window} = new JSDOM(`<body class="sd-surface"><main id="app"><nav class="mobile-ios-tabbar">
+    ${tabs.map((key, i) => `<button data-mobile-tab="${key}" ${i ? '' : 'aria-current="page"'}>
+       ${key === 'actions' ? '<em data-mobile-tab-badge>4</em>' : 'private text'}
+    </button>`).join('')}</nav></main><div id="modal-root"></div></body>`,
+    {url, runScripts: 'outside-only', pretendToBeVisual: true});
+  t.after(() => window.close());
+  const {document, Event, DOMRect} = window;
+  const app = document.getElementById('app');
+  const bar = app.lastElementChild;
+  const posts = [];
+  const queue = [];
+  window.webkit = {messageHandlers: {shenduGlass: {postMessage(info) {
+    posts.push(JSON.parse(JSON.stringify(info)));
+    return handler(info);
+  }}}};
+  window.requestAnimationFrame = callback => queue.push(callback);
+  window.ResizeObserver = class {observe() {} disconnect() {}};
+  window.visualViewport = Object.assign(new window.EventTarget(), {height: window.innerHeight, scale: 1, offsetTop: 0});
+  document.documentElement.style.setProperty('--m-main', '#123abc');
+  function layout(node) {
+    node.getBoundingClientRect = () => new DOMRect(20, 670, 350, 68);
+    node.querySelectorAll('button').forEach((button, i) => {
+      button.getBoundingClientRect = () => new DOMRect(25 + i * 68, 677, 68, 54);
+    });
+  }
+  async function flush() {
+    await Promise.resolve();
+    queue.splice(0).forEach(run => run());
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+  layout(bar);
+  window.eval(source);
+  return {window, document, Event, app, bar, posts, flush, layout};
+}
+
+test('a single native surface keeps the original hit targets and sends no text or scroll events', async t => {
+  const {window, Event, bar, posts, flush} = fixture(t);
+  const button = bar.querySelector('button');
+  let taps = 0;
+  button.addEventListener('click', () => taps++);
+  await flush();
+  assert.equal(bar.dataset.iosMaterial, 'liquid');
+  assert.deepEqual(posts[0].items.map(item => item.key), tabs);
+  assert.equal(posts[0].items[0].selected, true);
+  assert.equal(posts[0].items[2].count, 4);
+  assert.equal(posts[0].tint, 0x123abc);
+  assert.ok(!JSON.stringify(posts[0]).includes('private'));
+  button.click();
+  assert.equal(taps, 1);
+  for (let i = 0; i < 150; i++) window.dispatchEvent(new Event('scroll'));
+  window.dispatchEvent(new Event('resize'));
+  await flush();
+  assert.equal(posts.length, 1);
+  button.removeAttribute('aria-current');
+  button.nextElementSibling.setAttribute('aria-current', 'page');
+  bar.querySelector('em').textContent = '7';
+  await flush();
+  assert.equal(posts.length, 2);
+  assert.equal(posts[1].items[1].selected, true);
+  assert.equal(posts[1].items[2].count, 7);
+});
+
+test('modal, keyboard and popover suppression keeps the underlying controls available afterwards', async t => {
+  const {window, document, Event, app, bar, posts, flush} = fixture(t, async () => 'blur');
+  await flush();
+  assert.equal(bar.dataset.iosMaterial, 'blur');
+  app.setAttribute('aria-hidden', 'true');
+  await flush();
+  assert.equal(bar.dataset.iosMaterial, undefined);
+  assert.deepEqual(posts.at(-1), {});
+  app.removeAttribute('aria-hidden');
+  await flush();
+  assert.equal(bar.dataset.iosMaterial, 'blur');
+  window.visualViewport.height = 400;
+  window.visualViewport.dispatchEvent(new Event('resize'));
+  await flush();
+  assert.equal(bar.dataset.iosMaterial, undefined);
+  window.visualViewport.height = window.innerHeight;
+  window.visualViewport.dispatchEvent(new Event('resize'));
+  await flush();
+  assert.equal(bar.dataset.iosMaterial, 'blur');
+  const popover = document.createElement('aside');
+  popover.setAttribute('data-radix-popper-content-wrapper', '');
+  document.body.append(popover);
+  await flush();
+  assert.equal(bar.dataset.iosMaterial, undefined);
+  popover.remove();
+  await flush();
+  assert.equal(bar.dataset.iosMaterial, 'blur');
+});
+
+test('swapping pages hides stale glass and recognizes chapter counts without exporting form contents', async t => {
+  const {app, bar, posts, flush, layout} = fixture(t);
+  await flush();
+  app.innerHTML = `<div id="daily-editor"><textarea>secret note</textarea><footer class="daily-flow-footer">
+    <button data-daily-back>返回</button><button class="phone-chapter-picker">1 / 4</button>
+    <button data-daily-next>下一章</button><button id="complete-record" hidden>完成并锁定</button>
+    <button id="unknown">unexpected</button></footer></div>`;
+  const footer = app.querySelector('footer');
+  layout(footer);
+  await flush();
+  assert.equal(bar.dataset.iosMaterial, undefined);
+  assert.deepEqual(posts.at(-1), {});
+  footer.querySelector('#unknown').remove();
+  await flush();
+  assert.equal(footer.dataset.iosMaterial, 'liquid');
+  assert.deepEqual(posts.at(-1).items.map(item => item.key), ['back', 'chapters', 'next']);
+  assert.equal(posts.at(-1).items[1].index, 1);
+  assert.equal(posts.at(-1).items[1].count, 4);
+  assert.ok(!JSON.stringify(posts).includes('secret'));
+  footer.querySelector('[data-daily-back]').textContent = '上一章';
+  footer.querySelector('.phone-chapter-picker').textContent = '4 / 4';
+  footer.querySelector('[data-daily-next]').hidden = true;
+  footer.querySelector('#complete-record').hidden = false;
+  await flush();
+  assert.deepEqual(posts.at(-1).items.map(item => item.key), ['previous', 'chapters', 'complete']);
+  assert.equal(posts.at(-1).items[1].index, 4);
+});
+
+test('a delayed reply cannot reshow the native surface above an open dialog', async t => {
+  let resolve;
+  const {document, bar, posts, flush} = fixture(t, info => info.items ?
+    new Promise(done => { resolve = done; }) : Promise.resolve(false));
+  await flush();
+  assert.equal(bar.dataset.iosMaterial, undefined);
+  document.getElementById('modal-root').innerHTML = '<div class="modal"></div>';
+  await flush();
+  resolve('liquid');
+  await flush();
+  assert.deepEqual(posts.at(-1), {});
+  assert.equal(bar.dataset.iosMaterial, undefined);
+});
+
+test('a rejected layout leaves WebKit in charge and HTTP never registers a surface', async t => {
+  const rejected = fixture(t, async () => false);
+  await rejected.flush();
+  assert.equal(rejected.bar.dataset.iosMaterial, undefined);
+  assert.deepEqual(rejected.posts.at(-1), {});
+  const untrusted = fixture(t, undefined, 'http://example.test/');
+  await untrusted.flush();
+  assert.equal(untrusted.posts.length, 0);
+});
+
+test('the material follows the live dialog root after each Radix remount', async t => {
+  const {document, bar, flush} = fixture(t);
+  await flush();
+  const root = document.getElementById('modal-root');
+  const fresh = root.cloneNode(false);
+  root.replaceWith(fresh);
+  await flush();
+  fresh.innerHTML = '<div class="modal"></div>';
+  await flush();
+  assert.equal(bar.dataset.iosMaterial, undefined);
+  fresh.replaceChildren();
+  await flush();
+  assert.equal(bar.dataset.iosMaterial, 'liquid');
+});
+
+test('the native tab animation respects the saved reduced motion preference', async t => {
+  const {document, posts, flush} = fixture(t);
+  await flush();
+  assert.equal(posts.at(-1).reduceMotion, false);
+  document.body.classList.add('reduce-motion');
+  await flush();
+  assert.equal(posts.at(-1).reduceMotion, true);
+  document.body.classList.remove('reduce-motion');
+  await flush();
+  assert.equal(posts.at(-1).reduceMotion, false);
+});

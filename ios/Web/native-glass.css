@@ -1,0 +1,38 @@
+@media screen {
+  /* Use the same original mountain in the iPhone app and connection screens. */
+  body.sd-surface #app .seal.header-seal {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    font-size: 0;
+    color: transparent;
+    text-shadow: none;
+    border: 0;
+    border-radius: 23%;
+    background: url("/iphone/mountain.png") center / cover no-repeat;
+    box-shadow: 0 1px 4px #153c4412;
+  }
+  #app .seal.header-seal::before, #app .seal.header-seal::after { content: none; }
+
+  /* After the native material has acknowledged matching geometry, only
+     suppress the paint. The same real buttons keep focus, labels and taps. */
+  #app > .mobile-ios-tabbar[data-ios-material],
+  #app #daily-editor .daily-flow-footer[data-ios-material] {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  #app > .mobile-ios-tabbar[data-ios-material] :is(button, span, em),
+  #app #daily-editor .daily-flow-footer[data-ios-material] :is(button, span, #daily-finish),
+  #app #daily-editor .daily-flow-footer[data-ios-material] button::before {
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    transition: none !important;
+  }
+}

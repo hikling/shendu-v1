@@ -7,7 +7,7 @@ enum Palette {
     static let teal = UIColor(red: 0.03, green: 0.39, blue: 0.36, alpha: 1)
 }
 
-/// Static translucent layers, including when the keyboard moves. No live blur on setup.
+/// The background gradients are static, even as the keyboard moves.
 private final class PaperView: UIView {
     override class var layerClass: AnyClass { CAGradientLayer.self }
     private let morning = CAGradientLayer()
@@ -114,8 +114,10 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         let compactRow = row.heightAnchor.constraint(equalTo: smooth.heightAnchor)
         compactRow.priority = UILayoutPriority(749)
         compactRow.isActive = true
-        let detail = caption("保留浅色渐变，减少实时模糊和切页动画。", style: .footnote)
-        var config = UIButton.Configuration.filled()
+        let detail = caption("保留玻璃导航，减少列表模糊和切页动画。", style: .footnote)
+        var config: UIButton.Configuration
+        if #available(iOS 26.0, *) { config = .prominentGlass() }
+        else { config = .filled() }
         config.baseBackgroundColor = Palette.teal
         config.baseForegroundColor = .white
         config.cornerStyle = .capsule
@@ -125,6 +127,7 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         config.imagePadding = 8
         config.contentInsets = NSDirectionalEdgeInsets(top: 15, leading: 18, bottom: 15, trailing: 18)
         let connect = UIButton(configuration: config)
+        connect.tintColor = Palette.teal
         connect.accessibilityIdentifier = "connect"
         connect.addTarget(self, action: #selector(submit), for: .touchUpInside)
 
@@ -134,22 +137,26 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         controls.setCustomSpacing(24, after: detail)
         controls.isLayoutMarginsRelativeArrangement = true
         controls.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 23, leading: 20, bottom: 21, trailing: 20)
-        controls.backgroundColor = .white.withAlphaComponent(UIAccessibility.isReduceTransparencyEnabled ? 1 : 0.69)
-        controls.layer.borderWidth = 1
-        controls.layer.borderColor = UIColor.white.cgColor
-        controls.layer.cornerRadius = 28
-        controls.layer.cornerCurve = .continuous
-        controls.layer.shadowColor = Palette.ink.cgColor
-        controls.layer.shadowOffset = CGSize(width: 0, height: 10)
-        controls.layer.shadowRadius = 25
-        controls.layer.shadowOpacity = 0.065
+        let form = PhoneMaterial.panel(radius: 28)
+        form.isUserInteractionEnabled = false
+        form.translatesAutoresizingMaskIntoConstraints = false
+        controls.insertSubview(form, at: 0)
+        NSLayoutConstraint.activate([
+            form.leadingAnchor.constraint(equalTo: controls.leadingAnchor),
+            form.trailingAnchor.constraint(equalTo: controls.trailingAnchor),
+            form.topAnchor.constraint(equalTo: controls.topAnchor),
+            form.bottomAnchor.constraint(equalTo: controls.bottomAnchor)
+        ])
 
         let footer = caption("下次自动连接。轻点头像可更改设置。", style: .footnote)
         footer.textAlignment = .center
         let body = column([heading, controls, footer], gap: 19)
         body.setCustomSpacing(32, after: heading)
         if onCancel != nil {
-            let cancel = UIButton(type: .system)
+            let cancel: UIButton
+            if #available(iOS 26.0, *) { cancel = UIButton(configuration: .glass()) }
+            else { cancel = UIButton(type: .system) }
+            cancel.tintColor = Palette.teal
             cancel.setTitle("返回", for: .normal)
             cancel.accessibilityIdentifier = "connection.cancel"
             cancel.titleLabel?.font = .preferredFont(forTextStyle: .body)
