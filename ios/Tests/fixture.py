@@ -101,7 +101,7 @@ class Handler(BaseHTTPRequestHandler):
             body, mime = json.dumps({**status, **self.server.tap_target}).encode(), "application/json"
         elif path in ("/capture-reminder", "/capture-recaps", "/capture-anniversaries",
                       "/capture-review", "/capture-chapters", "/capture-verification",
-                      "/capture-verify-input", "/capture-verify-next", "/capture-writing"):
+                      "/capture-verify-input", "/capture-verify-next", "/capture-writing", "/capture-restored"):
             if (temp / "screenshots").exists():
                 stage = temp / path[1:]
                 stage.touch()

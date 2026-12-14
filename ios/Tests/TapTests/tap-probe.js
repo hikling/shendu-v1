@@ -82,6 +82,8 @@ function checkActions() {
   }
 }
 async function checkInput(field, [scene, text]) {
+  const footer = document.querySelector('#daily-editor .daily-flow-footer');
+  const before = footer?.dataset.iosMaterial;
   const metrics = () => new URLSearchParams({
     focused: field === document.activeElement, keyboard: hasKeyboard(), length: field.value.length,
     width: innerWidth, layout: innerHeight, resting: restingHeight, visual: Math.round(visualViewport.height),
@@ -106,7 +108,6 @@ async function checkInput(field, [scene, text]) {
     throw new Error('Hidden field in ' + scene + ' ' +
       [box.top, box.bottom, top, height, area?.top, area?.bottom].map(Math.round).join('/') + ' ' + metrics());
   }
-  const footer = document.querySelector('#daily-editor .daily-flow-footer');
   if (area) {
     checkActions();
     const row = document.querySelector('#verify-form .modal-actions').getBoundingClientRect();
@@ -115,6 +116,8 @@ async function checkInput(field, [scene, text]) {
   } else if (!footer || footer.offsetHeight || footer.hasAttribute('data-ios-material')) {
     throw new Error('Chapter bar still showing while writing');
   }
+  const fade = parseFloat(getComputedStyle(document.getElementById('app'), '::before').top);
+  if (!area && Math.abs(fade - top) > 1) throw new Error('Status fade did not follow keyboard pan');
   checkScale();
   const position = metrics();
   position.set('pan', Math.round(top));
@@ -123,8 +126,21 @@ async function checkInput(field, [scene, text]) {
   await fetch('/capture-' + scene + '?' + position);
   finishInput(field);
   await dismissed();
-  if (footer) await until(() => footer.offsetHeight && footer.hasAttribute('data-ios-material'),
-    'Missing restored chapter controls');
+  if (!footer) return;
+  const restored = () => document.querySelector('#daily-editor .daily-flow-footer');
+  const barState = () => {
+    const bar = restored();
+    const info = metrics();
+    info.set('pan', visualViewport.offsetTop);
+    info.set('scale', visualViewport.scale);
+    info.set('before', before || 'web');
+    info.set('after', bar?.dataset.iosMaterial || 'web');
+    info.set('bar', bar?.getBoundingClientRect().top + '/' + bar?.offsetHeight);
+    return info;
+  };
+  await until(() => restored()?.offsetHeight && restored().hasAttribute('data-ios-material'),
+    () => 'Missing restored chapter controls ' + barState());
+  await fetch('/capture-restored?' + barState());
 }
 
 async function advance(node, selector) {

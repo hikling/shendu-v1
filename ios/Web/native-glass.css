@@ -33,6 +33,9 @@
     mask-image: var(--status-fade);
   }
 
+  /* Keep the fade behind the clock as the keyboard pans a fixed layer. */
+  :root[data-ios-keyboard] #app::before { top: var(--ios-top, 0px); }
+
   /* After the native material has acknowledged matching geometry, only
      suppress the paint. The same real buttons keep focus, labels and taps. */
   #app > .mobile-ios-tabbar[data-ios-material],

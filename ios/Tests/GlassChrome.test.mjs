@@ -147,6 +147,11 @@ test('a rejected layout leaves WebKit in charge and HTTP never registers a surfa
   await rejected.flush();
   assert.equal(rejected.bar.dataset.iosMaterial, undefined);
   assert.deepEqual(rejected.posts.at(-1), {});
+  for (let i = 0; i < 20; i++) {
+    rejected.window.visualViewport.dispatchEvent(new rejected.Event('scroll'));
+    await rejected.flush();
+  }
+  assert.equal(rejected.posts.length, 2);
   const untrusted = fixture(t, undefined, 'http://example.test/');
   await untrusted.flush();
   assert.equal(untrusted.posts.length, 0);
@@ -213,6 +218,39 @@ test('an edit removes native chapters once before the keyboard pans and restores
   document.documentElement.removeAttribute('data-ios-keyboard');
   await flush();
   assert.equal(footer.dataset.iosMaterial, 'liquid');
+  assert.equal(posts.length, 3);
+});
+
+test('restore chapters when WebKit ends its keyboard pan after the final resize', async t => {
+  const {app, document, window, Event, posts, flush, layout} = fixture(t);
+  app.innerHTML = '<section id="daily-editor"><textarea></textarea><footer class="daily-flow-footer">' +
+    '<button data-daily-back>上一章</button><button class="phone-chapter-picker">2 / 4</button>' +
+    '<button data-daily-next>下一章</button></footer></section>';
+  const footer = app.querySelector('footer');
+  layout(footer);
+  const viewport = window.visualViewport;
+  await flush();
+  assert.equal(footer.dataset.iosMaterial, 'liquid');
+  document.documentElement.dataset.iosKeyboard = 'open';
+  viewport.offsetTop = 167;
+  viewport.height -= 340;
+  viewport.dispatchEvent(new Event('resize'));
+  await flush();
+  assert.equal(footer.dataset.iosMaterial, undefined);
+  document.documentElement.removeAttribute('data-ios-keyboard');
+  viewport.height = window.innerHeight;
+  viewport.dispatchEvent(new Event('resize'));
+  await flush();
+  assert.equal(footer.dataset.iosMaterial, undefined);
+  window.innerHeight -= 167;
+  viewport.offsetTop = 0;
+  viewport.dispatchEvent(new Event('scroll'));
+  await flush();
+  assert.equal(footer.dataset.iosMaterial, 'liquid');
+  assert.equal(posts.at(-1).h, viewport.height);
+  window.innerHeight = viewport.height;
+  for (let i = 0; i < 50; i++) viewport.dispatchEvent(new Event('scroll'));
+  await flush();
   assert.equal(posts.length, 3);
 });
 

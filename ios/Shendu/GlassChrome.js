@@ -24,7 +24,7 @@
   const barObserver = new MutationObserver(schedule);
   const resizeObserver = new ResizeObserver(schedule);
   const modalObserver = new MutationObserver(schedule);
-  let modal;
+  let modal, waitingForPan = false;
 
   function identify(button) {
     if (button.hasAttribute('data-daily-back')) {
@@ -44,9 +44,13 @@
     // The keyboard can pan the document independently of the native view.
     // The review footer is hidden while typing. Other screens retain
     // their own WebKit controls when the keyboard displaces the viewport.
-    if (screen && (screen.offsetTop > 1 || innerHeight - screen.height > 80 || screen.scale !== 1)) return;
+    waitingForPan = screen?.offsetTop > 1;
+    if (screen && (waitingForPan || innerHeight - screen.height > 80 || screen.scale !== 1)) return;
+    // innerHeight can still reflect a partially covered layout on the
+    // frame where the visual viewport has already returned to full size.
+    const height = screen?.height || innerHeight;
     const box = bar.getBoundingClientRect();
-    if (box.width < 200 || box.height < 44 || box.bottom > innerHeight + 1 || box.top < innerHeight / 2) return;
+    if (box.width < 200 || box.height < 44 || box.bottom > height + 1 || box.top < height / 2) return;
     const items = [];
     for (const button of bar.querySelectorAll('button:not([hidden])')) {
       const rect = button.getBoundingClientRect();
@@ -68,7 +72,7 @@
       items.push(item);
     }
     const tint = getComputedStyle(document.documentElement).getPropertyValue('--m-main').trim();
-    return {w: innerWidth, h: innerHeight, x: box.left, y: box.top, width: box.width, height: box.height,
+    return {w: innerWidth, h: height, x: box.left, y: box.top, width: box.width, height: box.height,
       reduceMotion: document.body.classList.contains('reduce-motion'),
       tint: /^#[0-9a-f]{6}$/i.test(tint) ? parseInt(tint.slice(1), 16) : 0x12615c, items};
   }
@@ -131,6 +135,13 @@
   observer.observe(document.body, {childList: true, attributes: true, attributeFilter: ['style', 'class', 'data-scroll-locked']});
   window.addEventListener('resize', schedule, {passive: true});
   window.visualViewport?.addEventListener('resize', schedule, {passive: true});
+  // The final keyboard pan can finish after the last resize. Ignore
+  // ordinary scrolling with a visible bar and all pans while typing.
+  window.visualViewport?.addEventListener('scroll', () => {
+    if (!waitingForPan || window.visualViewport.offsetTop > 1 || root.hasAttribute('data-ios-keyboard')) return;
+    waitingForPan = false;
+    schedule();
+  }, {passive: true});
   document.addEventListener('visibilitychange', schedule);
   document.addEventListener('focusin', schedule);
   document.addEventListener('focusout', schedule);
