@@ -176,21 +176,27 @@ async function checkInput(field, [scene, text]) {
   await fetch('/capture-restored?' + barState());
 }
 
-// Both real return taps must work after scrolling. Wait for the chapter
-// change to finish so its own initial scroll cannot undo the test scroll.
+// A chapter change scrolls to its heading. WebKit can report the new scrollY
+// before it has painted the fixed layer. Compare two rendered states, just
+// like the screenshot probe, without waiting for a particular button position.
+const painted = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 async function scrollBeforeExit(page) {
   await until(() => document.querySelector(page) && !document.querySelector('.daily-flow[data-review-transition]') &&
     !document.querySelector('#app[inert]') && document.querySelector(reviewExit)?.dataset.iosMaterial,
     'Waiting for native review exit');
+  await painted();
   const exit = document.querySelector(reviewExit);
   const start = exit.getBoundingClientRect();
   const pageHeight = document.documentElement.scrollHeight;
   const threshold = Math.min(start.bottom, pageHeight - visualViewport.height);
   scrollTo({top: pageHeight, behavior: 'instant'});
   await until(() => scrollY > 0 && scrollY >= threshold - 1, 'Review did not scroll');
+  await painted();
   const end = exit.getBoundingClientRect();
-  if (Math.abs(start.left - end.left) > 1 || Math.abs(start.top - end.top) > 1) {
-    throw new Error('Review exit moved after scroll at step ' + index);
+  if (scrollY <= 0 || scrollY < threshold - 1 || !exit.isConnected || !exit.dataset.iosMaterial ||
+      end.width < 44 || end.height < 44 || Math.abs(start.left - end.left) > 1 || Math.abs(start.top - end.top) > 1) {
+    throw new Error('Review exit after scroll at step ' + index + ': ' +
+      [start.left, start.top, end.left, end.top, scrollY, threshold, exit.dataset.iosMaterial].join('/'));
   }
 }
 
