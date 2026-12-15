@@ -3,6 +3,7 @@ import https from 'node:https';
 import { readFileSync, existsSync, mkdirSync, statSync, createReadStream, chmodSync } from 'node:fs';
 import { join, extname, resolve, dirname, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { isDeepStrictEqual } from 'node:util';
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash, createHmac, createCipheriv, createDecipheriv, pbkdf2Sync } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { lookup } from 'node:dns/promises';
@@ -742,6 +743,8 @@ function createBackupBuffer(userId, password) {
   ];
   const serialized=Buffer.from(JSON.stringify({format:'shendu-account-data',version:4,owner:payload.profile,exportedAt:payload.exportedAt,entries}));
   if(serialized.length>MAX_BACKUP_REQUEST_BYTES)throw Object.assign(new Error('个人备份解压后超过网页恢复上限，请使用服务器整站快照备份'),{status:413,code:'backup_limit_exceeded'});
+  // Match the importer's structural checks before marking any export successful.
+  prepareBackup({owner:payload.profile,entries});
   const salt=randomBytes(16),iv=randomBytes(12),key=pbkdf2Sync(password,salt,600000,32,'sha256');
   const header={format:'shendu-v4',version:4,kind:'account',kdf:{name:'PBKDF2-HMAC-SHA-256',iterations:600000,salt:salt.toString('base64')},cipher:{name:'AES-256-GCM',iv:iv.toString('base64')},compression:'gzip'};
   const clear=gzipSync(serialized,{level:9});
@@ -1020,6 +1023,11 @@ function getBackupPassword(userId) {
   return decryptSecret(wrapped, dataScope('backup-secret', userId)).password;
 }
 
+// Use the stored ciphertext, never a digest of a user's password.
+function backupPasswordRevision(userId) {
+  const row=db.prepare("SELECT value FROM user_settings WHERE user_id=? AND key='backup_secret'").get(userId);
+  return createHash('sha256').update(row?.value||'unset').digest('hex');
+}
 function getBackupStatus(userId) {
   const wrapped = setting(userId, 'backup_secret');
   if (!wrapped) return { configured: false, available: Boolean(masterKey), error: masterKeyError };
@@ -1048,10 +1056,55 @@ function normalizeImportedRecord(value) {
   };
 }
 
-function applyBackup(userId, parsed, mode) {
+// Bind a preview to its exact encrypted file, actor and destination. Stream rows
+// so a large site never needs a second in-memory copy of all stored content.
+function restoreRevision(scope, actorId, file) {
+  const site=scope==='site';
+  const mac=createHmac('sha256',requireMasterKey());
+  mac.update(JSON.stringify(['restore-preview-v1',scope,actorId,file.length])).update(file);
+  const rows=(sql,...args)=>{
+    mac.update(sql);
+    for(const row of db.prepare(sql).iterate(...args))mac.update(JSON.stringify(row)).update('\n');
+  };
+  if(site){
+    rows('SELECT * FROM users ORDER BY id');
+    rows("SELECT value FROM schema_meta WHERE key='public_registration'");
+    rows('SELECT * FROM backup_targets ORDER BY id');
+    rows('SELECT * FROM backup_runs ORDER BY id');
+    rows('SELECT * FROM activity_events ORDER BY id');
+  }else rows('SELECT id,username,display_name FROM users WHERE id=?',actorId);
+  // Session churn must not invalidate an otherwise unchanged preview.
+  for(const [table,key] of [['user_settings','key'],['records','id'],['finance_entries','id'],['finance_categories','id'],['finance_days','date'],['finance_receipts','id']]){
+    if(site)rows('SELECT * FROM '+table+' ORDER BY user_id,'+key);
+    else rows('SELECT * FROM '+table+' WHERE user_id=? ORDER BY '+key,actorId);
+  }
+  return mac.digest('hex');
+}
+function inspectRestore(scope,actorId,file,preview) {
+  db.exec('BEGIN');
+  try{
+    const result={...preview(),restoreRevision:restoreRevision(scope,actorId,file)};
+    db.exec('COMMIT');
+    return result;
+  }catch(error){try{db.exec('ROLLBACK')}catch{}throw error}
+}
+function checkRestoreRevision(scope,actorId,file,expected) {
+  // Clients predating preview revisions can still restore older files.
+  if(expected===undefined)return;
+  if(typeof expected!=='string'||expected.length!==64||expected!==restoreRevision(scope,actorId,file)){
+    throw Object.assign(new Error('预览后资料或备份文件已变化，未执行恢复。请重新选择文件并核对预览。'),{status:409,code:'backup_preview_stale'});
+  }
+}
+function scrubAfterRestore() {
+  // The transaction has committed. A busy database during housekeeping must
+  // never tell the client that it should perform the destructive restore again.
+  try{scrubDatabaseFreePages()}catch{console.warn('恢复已完成，数据库空间清理未完成，请在维护时重试清理。')}
+}
+function applyBackup(userId, parsed, mode, file, expected) {
   const {records,profile,finance,dateMarks}=prepareBackup(parsed);
   db.exec('BEGIN IMMEDIATE');
   try {
+    checkRestoreRevision('account',userId,file,expected);
     let restored=0;
     let previousVersions;
     if (mode === 'replace') {
@@ -1089,7 +1142,7 @@ function applyBackup(userId, parsed, mode) {
     if(accountRecordBytes(userId)>MAX_ACCOUNT_CONTENT_BYTES)throw new Error('恢复后的复盘内容超过账户存储上限');
     appendActivity(userId,'data_imported');
     db.exec('COMMIT');
-    if (mode === 'replace') scrubDatabaseFreePages();
+    if (mode === 'replace') scrubAfterRestore();
     return restored;
   } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
@@ -1242,10 +1295,11 @@ function validateSiteBackupPayload(payload) {
 function siteBackupPreview(payload) {
   return {createdAt:payload.createdAt||'',schemaVersion:Number(payload.schemaVersion||0),users:payload.users.length,records:payload.records.length,settings:payload.settings.length,targets:payload.targets.length,runs:payload.runs.length,dateMarks:(payload.dateMarks||[]).reduce((sum,item)=>sum+item.entries.length,0),legacyDateMarksPreserved:payload.dateMarks===undefined,financeEntries:(payload.finance||[]).reduce((sum,item)=>sum+item.value.entries.length,0),financeReceipts:(payload.finance||[]).reduce((sum,item)=>sum+item.value.receipts.receipts.length,0),financeImagesExternal:true,legacyFinancePreserved:payload.finance===undefined};
 }
-function applySiteBackup(payload) {
+function applySiteBackup(payload, actorId, file, expected) {
   requireMasterKey();
   db.exec('BEGIN IMMEDIATE');
   try{
+    checkRestoreRevision('site',actorId,file,expected);
     const financeToRestore=payload.finance===undefined?payload.users.flatMap(user=>{const existing=db.prepare('SELECT username FROM users WHERE id=?').get(user.id);return existing?.username===user.username?[{user_id:user.id,value:financeEnvelope(user.id)}]:[]}):payload.finance;
     const dateMarksToRestore=payload.dateMarks??payload.users.flatMap(user=>{
       const existing=db.prepare('SELECT username FROM users WHERE id=?').get(user.id);
@@ -1291,7 +1345,7 @@ function applySiteBackup(payload) {
     const restoredOwner=payload.users.find(user=>user.role==='superadmin');appendActivity(restoredOwner.id,'site_imported');
     db.prepare(`INSERT INTO schema_meta(key,value) VALUES('public_registration',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`).run(payload.publicRegistration===true?'true':'false');
     db.exec('COMMIT');
-    scrubDatabaseFreePages();
+    scrubAfterRestore();
     return siteBackupPreview(payload);
   }catch(error){try{db.exec('ROLLBACK')}catch{}throw error}
 }
@@ -1411,7 +1465,7 @@ async function assertPublicHttps(raw) {
   if (!addresses.length || addresses.some(a => isPrivateIp(a.address))) throw new Error('目标解析到了内网或保留地址');
   return {url:u,addresses};
 }
-function pinnedHttpsRequest(validated,target,{method='GET',headers={},body=Buffer.alloc(0),maxResponseBytes=1024*1024}={}) {
+function pinnedHttpsRequest(validated,target,{method='GET',headers={},body=Buffer.alloc(0),maxResponseBytes=1024*1024,expectedBody}={}) {
   return new Promise((resolveRequest,rejectRequest)=>{
     const targetUrl=target instanceof URL?target:new URL(target);
     const allowedHost=targetUrl.hostname===validated.url.hostname||targetUrl.hostname.endsWith(`.${validated.url.hostname}`);
@@ -1429,15 +1483,28 @@ function pinnedHttpsRequest(validated,target,{method='GET',headers={},body=Buffe
       const failResponse=error=>{rejectRequest(error);request.destroy(error)};
       response.once('error',failResponse);
       response.once('aborted',()=>failResponse(new Error('外部备份服务响应中断')));
-      response.on('data',chunk=>{size+=chunk.length;if(size>maxResponseBytes){failResponse(new Error('外部备份服务返回内容过大'));return}chunks.push(chunk)});
-      response.on('end',()=>resolveRequest({ok:response.statusCode>=200&&response.statusCode<300,status:response.statusCode||0,headers:response.headers,body:Buffer.concat(chunks)}));
+      // A real backup may be much larger than the normal response cap. Compare
+      // each segment with the retained ciphertext without buffering a second copy.
+      response.on('data',chunk=>{
+        if(expectedBody){
+          if(!chunk.equals(expectedBody.subarray(size,size+chunk.length)))return failResponse(new Error('外部备份读回内容不一致，无法确认备份成功'));
+        }else{
+          if(size+chunk.length>maxResponseBytes)return failResponse(new Error('外部备份服务返回内容过大'));
+          chunks.push(chunk);
+        }
+        size+=chunk.length;
+      });
+      response.on('end',()=>{
+        if(expectedBody&&(response.statusCode!==200||size!==expectedBody.length))return failResponse(new Error('外部备份读回不完整，请检查读取权限和文件内容'));
+        resolveRequest({ok:response.statusCode>=200&&response.statusCode<300,status:response.statusCode||0,headers:response.headers,body:Buffer.concat(chunks)});
+      });
     });
     const deadline=setTimeout(()=>request.destroy(new Error('外部备份服务响应超时')),30000);
     request.once('close',()=>clearTimeout(deadline));request.once('error',rejectRequest);request.end(body);
   });
 }
 const awsDate = d => d.toISOString().replace(/[:-]|\.\d{3}/g, '');
-async function s3Request(config, key, method, body = Buffer.alloc(0), {maxResponseBytes=1024*1024}={}) {
+async function s3Request(config, key, method, body = Buffer.alloc(0), {maxResponseBytes=1024*1024,expectedBody}={}) {
   if(!Number.isSafeInteger(maxResponseBytes)||maxResponseBytes<1||maxResponseBytes>2*1024*1024)throw new Error('S3 响应读取上限无效');
   const endpoint=typeof endpointUrl==='function'?endpointUrl(config.endpoint,'存储服务地址'):new URL(config.endpoint),region=config.region||'auto';
   const objectPath = `${String(config.directory || 'shendu').replace(/^\/+|\/+$/g,'')}/${key}`;
@@ -1460,7 +1527,7 @@ async function s3Request(config, key, method, body = Buffer.alloc(0), {maxRespon
   const signingKey = hmac(hmac(hmac(hmac(`AWS4${config.secretKey}`, date), region), 's3'), 'aws4_request');
   const signature = createHmac('sha256', signingKey).update(stringToSign).digest('hex');
   const authorization = `AWS4-HMAC-SHA256 Credential=${config.accessKey}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
-  const response=await pinnedHttpsRequest(validated,target,{method,headers:{...headers,Authorization:authorization},body:['GET','HEAD'].includes(method)?Buffer.alloc(0):body,maxResponseBytes});
+  const response=await pinnedHttpsRequest(validated,target,{method,headers:{...headers,Authorization:authorization},body:['GET','HEAD'].includes(method)?Buffer.alloc(0):body,maxResponseBytes,expectedBody});
   if (!response.ok) throw new Error(`S3 返回 ${response.status}`);
   return response;
 }
@@ -1470,6 +1537,10 @@ async function uploadWebdav(config, key, body, test = false) {
   const auth = 'Basic ' + Buffer.from(`${config.username}:${config.password}`).toString('base64');
   const response=await pinnedHttpsRequest(validated,target,{method:'PUT',headers:{Authorization:auth,'Content-Type':'application/octet-stream'},body});
   if (!response.ok) throw new Error(`WebDAV 返回 ${response.status}`);
+  if(!test){
+    await pinnedHttpsRequest(validated,target,{method:'GET',headers:{Authorization:auth},expectedBody:body});
+    return;
+  }
   if (test) {
     let validationError=null;
     try{const check=await pinnedHttpsRequest(validated,target,{headers:{Authorization:auth}});if(!check.ok||!check.body.equals(body))throw new Error('WebDAV 读回校验失败')}catch(error){validationError=error}
@@ -1490,6 +1561,7 @@ async function runExternalBackup(target, test = false) {
     if (target.kind === 'webdav') await uploadWebdav(config, key, body, test);
     else {
       await s3Request(config, key, 'PUT', body);
+      if(!test)await s3Request(config,key,'GET',undefined,{expectedBody:body});
       if (test) {
         let validationError=null;
         try{const check=await s3Request(config,key,'GET');if(!check.body.equals(body))throw new Error('S3 读回校验失败')}catch(error){validationError=error}
@@ -1508,10 +1580,15 @@ function backupRunMetadata(run,target){
 function pruneBackupRuns(stamp=new Date()){
   return db.prepare(`DELETE FROM backup_runs WHERE created_at<? OR operation!='backup' OR status NOT IN ('success','error')`).run(backupHistoryCutoff(stamp)).changes;
 }
+function backupTargetRevision(target){
+  // A completed run updates runtime fields without changing the destination.
+  const {id,user_id,name,kind,encrypted_config,schedule,schedule_time,schedule_weekday,enabled,updated_at}=target;
+  return createHash('sha256').update(JSON.stringify([id,user_id,name,kind,encrypted_config,schedule,schedule_time,schedule_weekday,enabled,updated_at])).digest('hex');
+}
 function safeBackupTarget(target){
   const name=maybeDecryptText(target.name,dataScope('backup-target-name',target.user_id,target.id),'');
   const lastError=target.last_error?maybeDecryptText(target.last_error,dataScope('backup-target-error',target.user_id,target.id),''):null;
-  const result={id:target.id,name,kind:target.kind,...normalizeBackupSchedule(target),enabled:target.enabled,last_run_at:target.last_run_at,last_success_at:target.last_success_at,last_error:lastError,created_at:target.created_at};
+  const result={id:target.id,revision:backupTargetRevision(target),name,kind:target.kind,...normalizeBackupSchedule(target),enabled:target.enabled,last_run_at:target.last_run_at,last_success_at:target.last_success_at,last_error:lastError,created_at:target.created_at};
   try{
     const config=decryptSecret(target.encrypted_config,dataScope('backup-target',target.user_id,target.id));
     result.config=target.kind==='s3'?{endpoint:config.endpoint,region:config.region,bucket:config.bucket,directory:config.directory,pathStyle:config.pathStyle===true}:{url:config.url,username:config.username,directory:config.directory};
@@ -1624,11 +1701,17 @@ async function api(req, res, url) {
     if (!user || !passwordMatches) return error(res,401,'用户名或密码不正确');
     if (user.status !== 'active') return error(res,403,'该账户已停用'); createSession(res,user); return json(res,200,{user:cleanUser(user),...(setting(user.id,'finance_receipt_storage',null)?.config?{reloadForStorage:true}:{})});
   }
+  const expectedAccount=req.headers['x-shendu-account-id'];
   if (path === '/api/auth/logout' && method === 'POST') {
-    const actor=sessionUser(req),token=parseCookies(req).shendu_session;if(token){const remove=()=>db.prepare(`DELETE FROM sessions WHERE token_hash=?`).run(createHash('sha256').update(token).digest('hex'));if(actor)withActivity(actor.id,'logout',{},remove);else remove()}
+    const actor=sessionUser(req),token=parseCookies(req).shendu_session;
+    if(actor&&expectedAccount!==undefined&&expectedAccount!==actor.id)return error(res,401,'登录账户已切换，请重新登录原账户','account_changed');
+    if(token){const remove=()=>db.prepare(`DELETE FROM sessions WHERE token_hash=?`).run(createHash('sha256').update(token).digest('hex'));if(actor)withActivity(actor.id,'logout',{},remove);else remove()}
     setSessionCookie(res,'',0); return json(res,200,{ok:true});
   }
-  const user = requireUser(req,res); if (!user) return;req.authUser=user;
+  const user = requireUser(req,res); if (!user) return;
+  // The session cookie may have been replaced in another tab since the UI loaded.
+  if(expectedAccount!==undefined&&expectedAccount!==user.id)return error(res,401,'登录账户已切换，请重新登录原账户','account_changed');
+  req.authUser=user;
   if(path==='/api/date-marks'&&method==='GET')return json(res,200,readDateMarks(user.id));
   if(path==='/api/date-marks'&&method==='PUT'){
     const body=await readJson(req,256*1024),entries=normalizeDateMarkEntries(body.entries);
@@ -1651,7 +1734,11 @@ async function api(req, res, url) {
     if(await financeLedger.handle(req,res,url,user))return;
     return error(res,404,'财务接口不存在','not_found');
   }
-  if (path === '/api/me' && method === 'GET') return json(res,200,{ user:cleanUser(user), stage:normalizeStage(setting(user.id,'stage',defaultStage())), theme:normalizeTheme(setting(user.id,'theme',defaultTheme())) });
+  if (path === '/api/me' && method === 'GET') {
+    const profile={user:cleanUser(user),stage:normalizeStage(setting(user.id,'stage',defaultStage())),theme:normalizeTheme(setting(user.id,'theme',defaultTheme()))};
+    if(url.searchParams.get('sync')==='1')profile.reviewIndex=db.prepare('SELECT id,version,updated_at FROM records WHERE user_id=? ORDER BY period DESC,updated_at DESC').all(user.id);
+    return json(res,200,profile);
+  }
   if (path === '/api/me/password' && method === 'POST') {
     if (limitedUser(user.id,'password',6,3600000)) return error(res,429,'尝试次数过多');
     const body=await readJson(req); if (!verifyPassword(body.currentPassword || '',user.password_hash)) return error(res,400,'当前密码不正确');
@@ -1666,6 +1753,12 @@ async function api(req, res, url) {
     if(hasTheme)response.theme=normalizeTheme(body.theme);
     db.exec('SAVEPOINT settings_activity');
     try{
+      const staleStage=hasStage&&Object.hasOwn(body,'expectedStage')&&!isDeepStrictEqual(body.expectedStage,normalizeStage(setting(user.id,'stage',defaultStage())));
+      const staleTheme=hasTheme&&Object.hasOwn(body,'expectedTheme')&&!isDeepStrictEqual(body.expectedTheme,normalizeTheme(setting(user.id,'theme',defaultTheme())));
+      if(staleStage||staleTheme){
+        db.exec('RELEASE settings_activity');
+        return error(res,409,'设置已在其他设备更新，请保留你的修改，刷新核对后再保存。','version_conflict');
+      }
       if(hasStage){putSetting(user.id,'stage',response.stage);appendActivity(user.id,'stage_updated')}
       if(hasTheme){putSetting(user.id,'theme',response.theme);appendActivity(user.id,'preferences_updated')}
       db.exec('RELEASE settings_activity');
@@ -1778,24 +1871,31 @@ async function api(req, res, url) {
   }
   if (/^\/api\/records\/[^/]+\/verify$/.test(path) && method === 'POST') {
     const id=path.split('/')[3],body=await readJson(req),row=db.prepare(`SELECT * FROM records WHERE id=? AND user_id=?`).get(id,user.id);if(!row)return error(res,404,'记录不存在');if(row.status!=='completed')return error(res,409,'只有待验证记录可以提交结果');
+    if(Object.hasOwn(body,'version')&&body.version!==row.version)return error(res,409,'这条行动已在其他设备更新，请重新打开核对后再验证','version_conflict');
     assertRecordVersionCanAdvance(row.version);
     const earliest=verificationMinimum(row.type,todayDate(new Date(row.completed_at||row.created_at)));
     if(todayDate()<earliest)return error(res,400,`最早可在 ${earliest} 提交验证结果`,'verification_too_early');
     if(!safeText(body.result).trim()||!safeText(body.adjustment).trim()||(row.type==='decision'&&(!['好','差'].includes(body.outcome)||!['好','差'].includes(body.process))))return error(res,400,'请完整填写验证结果');
     const stamp=now(),decoded=recordOut(row),verification=encryptData({result:safeText(body.result),adjustment:safeText(body.adjustment),outcome:row.type==='decision'?body.outcome:null,process:row.type==='decision'?body.process:null,expectedDate:decoded.data.verifyDate||null,actualAt:stamp},dataScope('record',user.id,id,'verification'));
     if(accountRecordBytes(user.id)-Buffer.byteLength(row.verification||'')+Buffer.byteLength(verification)>MAX_ACCOUNT_CONTENT_BYTES)return error(res,413,'账户复盘内容已达到存储上限','account_storage_limit');
-    const updated=withActivity(user.id,'action_verified',{recordType:row.type,period:row.period},()=>db.prepare(`UPDATE records SET status='verified',verification=?,verified_at=?,updated_at=?,version=version+1 WHERE id=? AND user_id=? AND status='completed'`).run(verification,stamp,stamp,id,user.id));
+    const updated=withActivity(user.id,'action_verified',{recordType:row.type,period:row.period},()=>db.prepare(`UPDATE records SET status='verified',verification=?,verified_at=?,updated_at=?,version=version+1 WHERE id=? AND user_id=? AND status='completed' AND version=?`).run(verification,stamp,stamp,id,user.id,row.version));
     if(updated.changes!==1)return error(res,409,'这条行动已经被其他请求验证，请刷新后查看','already_verified');
     return json(res,200,{record:recordOut(db.prepare(`SELECT * FROM records WHERE id=?`).get(id))});
   }
   if (path === '/api/backup/password' && method === 'POST') {
     if (limitedUser(user.id,'backup-password',20,3600000)) return error(res,429,'设置备份密码过于频繁，请稍后再试');
-    const body=await readJson(req); if(!checkPasswordShape(body.password))return error(res,400,'备份密码需为 15–128 个字符'); withActivity(user.id,'backup_password_updated',{},()=>putSetting(user.id,'backup_secret',encryptSecret({password:body.password,createdAt:now()},dataScope('backup-secret',user.id)))); return json(res,200,{ok:true});
+    const body=await readJson(req);
+    if(body.passwordRevision!==undefined&&body.passwordRevision!==backupPasswordRevision(user.id))return error(res,409,'备份密码已在其他设备更新，请刷新备份页核对。','backup_password_changed');
+    if(activeExternalBackupUsers.has(user.id))return error(res,409,'外部备份正在进行，请完成后再修改密码。','backup_busy');
+    if(!checkPasswordShape(body.password))return error(res,400,'备份密码需为 15–128 个字符');
+    withActivity(user.id,'backup_password_updated',{},()=>putSetting(user.id,'backup_secret',encryptSecret({password:body.password,createdAt:now()},dataScope('backup-secret',user.id))));
+    return json(res,200,{ok:true});
   }
-  if (path === '/api/backup/status' && method === 'GET') return json(res,200,getBackupStatus(user.id));
+  if (path === '/api/backup/status' && method === 'GET') return json(res,200,{...getBackupStatus(user.id),passwordRevision:backupPasswordRevision(user.id)});
   if (path === '/api/backup/export' && method === 'POST') {
     if(limitedUser(user.id,'backup-export',12,3600000))return error(res,429,'备份导出次数过多，请稍后再试');
-    await readJson(req);
+    const {passwordRevision}=await readJson(req);
+    if(passwordRevision!==undefined&&passwordRevision!==backupPasswordRevision(user.id))return error(res,409,'备份密码已变更，请刷新备份页并确认新密码后再导出。','backup_password_changed');
     const password=getBackupPassword(user.id); if(!password)return error(res,400,'请先设置备份密码'); const body=createBackupBuffer(user.id,password);
     appendActivity(user.id,'data_exported');
     const filename=accountBackupFilename();
@@ -1805,8 +1905,9 @@ async function api(req, res, url) {
     if (limitedUser(user.id,'backup-inspect',20,3600000)) return error(res,429,'备份校验次数过多，请稍后再试');
     const body=await readJson(req,MAX_BACKUP_REQUEST_BYTES);
     try {
-      const parsed=parseBackupBuffer(backupTextFrom(body.encryptedBackup),backupPasswordFrom(body.password));
-      const preview=backupPreview(parsed,user);
+      const file=backupTextFrom(body.encryptedBackup);
+      const parsed=parseBackupBuffer(file,backupPasswordFrom(body.password));
+      const preview=inspectRestore('account',user.id,file,()=>backupPreview(parsed,user));
       if(!checkUsername(preview.ownerUsername))return error(res,400,'这份备份没有可验证的所属用户名，无法恢复。请先在原账户恢复后重新导出新版备份。','backup_owner_missing');
       return json(res,200,preview);
     } catch(e) { if(e instanceof TypeError||e instanceof SyntaxError||e?.errcode)return error(res,400,'无法校验这份备份','backup_inspect_failed'); return error(res,e.status||400,e.message||'无法校验这份备份',backupErrorCode(e,'backup_inspect_failed')); }
@@ -1817,10 +1918,11 @@ async function api(req, res, url) {
     if (!['merge','replace'].includes(body.mode)) return error(res,400,'请选择安全合并或完整恢复','backup_mode_required');
     if (body.mode==='replace'&&body.confirmation!=='RESTORE') return error(res,400,'完整恢复需要再次确认','backup_replace_confirmation_required');
     try {
-      const parsed=parseBackupBuffer(backupTextFrom(body.encryptedBackup),backupPasswordFrom(body.password));
+      const file=backupTextFrom(body.encryptedBackup);
+      const parsed=parseBackupBuffer(file,backupPasswordFrom(body.password));
       assertBackupOwner(user,parsed,body.sourceUsername);
       const preview=backupPreview(parsed,user);
-      const restored=applyBackup(user.id,parsed,body.mode);
+      const restored=applyBackup(user.id,parsed,body.mode,file,body.restoreRevision);
       return json(res,200,{ok:true,mode:body.mode,...preview,restored});
     } catch(e) { if(e instanceof TypeError||e instanceof SyntaxError||e?.errcode)return error(res,400,'无法恢复这份备份','backup_import_failed'); return error(res,e.status||400,e.message||'无法恢复这份备份',backupErrorCode(e,'backup_import_failed')); }
   }
@@ -1842,7 +1944,11 @@ async function api(req, res, url) {
     if(user.role!=='superadmin')return error(res,403,'只有超级管理员可以校验整站备份','forbidden');
     if(limitedUser(user.id,'site-backup-inspect',10,3600000))return error(res,429,'整站备份校验次数过多，请稍后再试');
     const body=await readJson(req,MAX_SITE_BACKUP_REQUEST_BYTES);
-    try{return json(res,200,siteBackupPreview(parseSiteBackupBuffer(siteBackupTextFrom(body.encryptedBackup),body.backupPassword)))}
+    try{
+      const file=siteBackupTextFrom(body.encryptedBackup);
+      const payload=parseSiteBackupBuffer(file,body.backupPassword);
+      return json(res,200,inspectRestore('site',user.id,file,()=>siteBackupPreview(payload)));
+    }
     catch(e){return error(res,e.status||400,e.message||'无法校验整站备份',e.code||'site_backup_inspect_failed')}
   }
   if (path === '/api/admin/site-backup/restore' && method === 'POST') {
@@ -1852,7 +1958,8 @@ async function api(req, res, url) {
     if(!verifyPassword(body.currentPassword||'',user.password_hash))return error(res,400,'当前超级管理员登录密码不正确','current_password_invalid');
     if(body.confirmation!=='RESTORE_SITE')return error(res,400,'请确认将完整替换本站全部资料','site_restore_confirmation_required');
     try{
-      const payload=parseSiteBackupBuffer(siteBackupTextFrom(body.encryptedBackup),body.backupPassword),restored=applySiteBackup(payload);
+      const file=siteBackupTextFrom(body.encryptedBackup);
+      const payload=parseSiteBackupBuffer(file,body.backupPassword),restored=applySiteBackup(payload,user.id,file,body.restoreRevision);
       setSessionCookie(res,'',0);return json(res,200,{ok:true,restored,relogin:true});
     }catch(e){return error(res,e.status||400,e.message||'无法恢复整站备份',e.code||'site_backup_restore_failed')}
   }
@@ -1875,6 +1982,7 @@ async function api(req, res, url) {
   }
   if (/^\/api\/backup\/targets\/[^/]+$/.test(path) && method === 'PATCH') {
     const id=path.split('/')[4], body=await readJson(req), target=db.prepare(`SELECT * FROM backup_targets WHERE id=? AND user_id=?`).get(id,user.id); if(!target)return error(res,404,'备份目标不存在');
+    if(body.revision!==undefined&&body.revision!==backupTargetRevision(target))return error(res,409,'备份目标已变更，请刷新备份页核对。','backup_target_changed');
     const kind=['webdav','s3'].includes(body.kind)?body.kind:target.kind;
     let plan;try{plan=normalizeBackupSchedule(body,target)}catch(validationError){return error(res,400,validationError.message,'backup_schedule_invalid')}
     const existingName=maybeDecryptText(target.name,dataScope('backup-target-name',user.id,id),'');
@@ -1890,9 +1998,21 @@ async function api(req, res, url) {
     const outcomeFields=changedConfig?',last_run_at=NULL,last_success_at=NULL,last_error=NULL':'';
     withActivity(user.id,'backup_target_updated',{targetKind:kind},()=>db.prepare(`UPDATE backup_targets SET name=?,kind=?,encrypted_config=?,schedule=?,schedule_time=?,schedule_weekday=?,schedule_anchor_at=?,enabled=?,updated_at=?${leaseFields}${outcomeFields} WHERE id=? AND user_id=?`).run(encryptData(name,dataScope('backup-target-name',user.id,id)),kind,encryptedConfig,plan.schedule,plan.scheduleTime,plan.scheduleWeekday,changed?stamp:target.schedule_anchor_at,enabled,stamp,id,user.id));return json(res,200,{ok:true});
   }
-  if (/^\/api\/backup\/targets\/[^/]+$/.test(path) && method === 'DELETE') { const id=path.split('/')[4];const target=db.prepare(`SELECT kind FROM backup_targets WHERE id=? AND user_id=?`).get(id,user.id);if(target){withActivity(user.id,'backup_target_deleted',{targetKind:target.kind},()=>db.prepare(`DELETE FROM backup_targets WHERE id=? AND user_id=?`).run(id,user.id));scrubDatabaseFreePages();}return json(res,200,{ok:true}); }
+  if (/^\/api\/backup\/targets\/[^/]+$/.test(path) && method === 'DELETE') {
+    const id=path.split('/')[4];const target=db.prepare(`SELECT * FROM backup_targets WHERE id=? AND user_id=?`).get(id,user.id);
+    if(target){
+      const expected=req.headers['x-shendu-target-revision'];
+      if(expected!==undefined&&expected!==backupTargetRevision(target))return error(res,409,'备份目标已变更，请刷新备份页核对。','backup_target_changed');
+      withActivity(user.id,'backup_target_deleted',{targetKind:target.kind},()=>db.prepare(`DELETE FROM backup_targets WHERE id=? AND user_id=?`).run(id,user.id));
+      scrubDatabaseFreePages();
+    }
+    return json(res,200,{ok:true});
+  }
   if (/^\/api\/backup\/targets\/[^/]+\/(test|run)$/.test(path) && method === 'POST') {
     const [,,, ,id,action]=path.split('/'); const target=db.prepare(`SELECT * FROM backup_targets WHERE id=? AND user_id=?`).get(id,user.id); if(!target)return error(res,404,'备份目标不存在');
+    const expectedTarget=req.headers?.['x-shendu-target-revision'],expectedPassword=req.headers?.['x-shendu-backup-revision'];
+    if(expectedTarget!==undefined&&expectedTarget!==backupTargetRevision(target))return error(res,409,'备份目标已变更，请刷新备份页核对。','backup_target_changed');
+    if(expectedPassword!==undefined&&expectedPassword!==backupPasswordRevision(user.id))return error(res,409,'备份密码已变更，请刷新备份页核对。','backup_password_changed');
     if(typeof limitedUser==='function'?limitedUser(user.id,'backup-run',12,3600000):limited(req,'backup-run',12,3600000))return error(res,429,'外部备份操作过多，请稍后再试','backup_rate_limited');
     try{await runExternalBackup(target,action==='test')}
     catch(e){if(action==='run'&&e.code!=='backup_busy')saveBackupOutcome(target,'error',e.message,'manual');return error(res,e.status||400,e.message,e.code||'request_error')}

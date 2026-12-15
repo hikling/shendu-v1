@@ -53,6 +53,20 @@ test('reauthentication is single-flight, handles network failure and cannot dism
   f.renderAuth();assert.equal(f.state.reauthOpen,false);assert.equal(f.state.user,null);
 });
 
+test('reauthentication preserves dirty reviews and refuses a different account with the same name',async()=>{
+  const account={id:'owner',username:'owner'};
+  let user={...account,id:'replacement'};
+  const f=fixture(undefined,async()=>({ok:true,json:async()=>({user,reloadForStorage:true})}));
+  f.state.user=account;f.state.route='daily';f.state.dirty=true;
+  f.sessionExpired();
+  $('#reauth-password').value='personal-password';submit('#reauth-form');await settle();
+  assert.equal(f.state.user,account);assert.ok($('#reauth-form'));assert.equal(f.state.reauthOpen,true);
+  assert.equal(f.state.reloadStorageOnLeave,undefined);
+  user={...account};submit('#reauth-form');await settle();
+  assert.equal(f.state.user,user);assert.equal(f.state.reauthOpen,false);
+  assert.equal(f.state.dirty,true);assert.equal(f.state.reloadStorageOnLeave,true);
+});
+
 test('date-page reauthentication keeps the form owner and defers receipt-policy reload',async()=>{
   const user={id:'same-account',username:'owner'};
   const f=fixture(undefined,async()=>({ok:true,json:async()=>({user,reloadForStorage:true})}));

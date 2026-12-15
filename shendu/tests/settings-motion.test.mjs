@@ -62,7 +62,7 @@ test('settings saves both interaction preferences through the existing API and p
   checkbox.checked=true;submit();submit();
   assert.equal(calls.length,1);
   assert.equal(calls[0].path,'/api/settings');assert.equal(calls[0].method,'PUT');
-  assert.deepEqual(calls[0].body,{theme:{...original,reduceMotion:true,reviewWheelNavigation:true,glassOpacity:42}});
+  assert.deepEqual(calls[0].body,{theme:{...original,reduceMotion:true,reviewWheelNavigation:true,glassOpacity:42},expectedTheme:original});
   assert.equal(original.reduceMotion,false);
   assert.equal(form.getAttribute('aria-busy'),'true');
   assert.equal($('fieldset',form).disabled,true);

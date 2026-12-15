@@ -10,7 +10,7 @@ trap 'rm -rf "$tmp"' EXIT
 xcodebuild -version
 plutil -lint Shendu/Info.plist
 plutil -lint Shendu.xcodeproj/project.pbxproj
-xcrun swiftc Shendu/SiteURL.swift Tests/main.swift -o "$tmp/site-tests"
+xcrun swiftc Shendu/SiteURL.swift Shendu/ExportFile.swift Tests/main.swift -o "$tmp/site-tests"
 "$tmp/site-tests"
 node build-client.mjs
 node --check build/Client/Client.js

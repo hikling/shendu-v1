@@ -16,8 +16,8 @@ const appDir=fileURLToPath(new URL('../',import.meta.url)),root=mkdtempSync(join
 const password='schedule-test-'+randomBytes(16).toString('hex');
 const source=readFileSync(join(appDir,'server.mjs'),'utf8');
 let child,base,ownerCookie,cookie,userId,db,index=0;
-async function api(path,{method='GET',body,auth=cookie}={}){
-  const response=await fetch(base+path,{method,headers:{...(auth?{Cookie:auth}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});
+async function api(path,{method='GET',body,auth=cookie,headers={}}={}){
+  const response=await fetch(base+path,{method,headers:{...(auth?{Cookie:auth}:{}),...(body===undefined?{}:{'Content-Type':'application/json'}),...headers},body:body===undefined?undefined:JSON.stringify(body)});
   const text=await response.text();let value;try{value=JSON.parse(text)}catch{value=text}
   return{status:response.status,value,text,cookie:response.headers.get('set-cookie')?.split(';')[0]};
 }
@@ -54,6 +54,39 @@ beforeEach(async()=>{
   const login=await api('/api/auth/login',{method:'POST',auth:'',body:{username,password}});assert.equal(login.status,200);cookie=login.cookie;userId=login.value.user.id;
 });
 after(async()=>{db?.close();if(child&&child.exitCode===null){const stopped=once(child,'exit');child.kill('SIGTERM');await stopped;}rmSync(root,{recursive:true,force:true});});
+
+test('a stale target cannot be edited, deleted, tested or used to send a backup',async()=>{
+  const id=await target(),path='/api/backup/targets/'+id;
+  const read=async()=>(await api('/api/backup/targets')).value.targets[0];
+  const {revision}=await read();
+  assert.match(revision,/^[a-f0-9]{64}$/);
+  assert.equal((await api(path,{method:'PATCH',body:{revision,name:'手机更新'}})).status,200);
+  const fresh=await read();
+  assert.notEqual(fresh.revision,revision);
+  const headers={'X-Shendu-Target-Revision':revision};
+  for(const [suffix,options] of [['',{method:'PATCH',body:{revision,name:'旧页面'}}],['',{method:'DELETE',headers}],['/test',{method:'POST',headers}],['/run',{method:'POST',headers}]]){
+    const result=await api(path+suffix,options);
+    assert.equal(result.status,409);assert.equal(result.value.error,'backup_target_changed');
+  }
+  assert.deepEqual(await read(),fresh);
+  assert.equal((await api('/api/backup/targets')).value.runs.length,0);
+  assert.equal((await api(path,{method:'DELETE',headers:{'X-Shendu-Target-Revision':fresh.revision}})).status,200);
+});
+
+test('changing the personal password invalidates older password forms, exports and manual backup requests',async()=>{
+  const read=async()=>(await api('/api/backup/status')).value.passwordRevision;
+  const id=await target(),passwordRevision=await read();
+  assert.match(passwordRevision,/^[a-f0-9]{64}$/);
+  assert.equal((await api('/api/backup/password',{method:'POST',body:{passwordRevision,password}})).status,200);
+  const fresh=await read();
+  assert.notEqual(fresh,passwordRevision);
+  for(const path of ['/api/backup/password','/api/backup/export','/api/backup/targets/'+id+'/run']){
+    const result=await api(path,{method:'POST',body:{passwordRevision,password:randomUUID()},headers:{'X-Shendu-Backup-Revision':passwordRevision}});
+    assert.equal(result.status,409);assert.equal(result.value.error,'backup_password_changed');
+  }
+  assert.equal(await read(),fresh);
+  assert.equal((await api('/api/backup/export',{method:'POST',body:{passwordRevision:fresh}})).status,200);
+});
 
 test('target API persists explicit schedules, safe edit fields and encrypted credentials',async()=>{
   const id=await target({schedule:'weekly',scheduleTime:'23:41',scheduleWeekday:7});

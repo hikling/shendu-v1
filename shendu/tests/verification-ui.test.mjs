@@ -21,7 +21,7 @@ const owner=name=>{
 };
 function fixture(impl,realRequest=false){
   ui.dismissDialog($('#modal-root'));ui.renderMarkup($('#app'),'<main id="actions-page"><button id="open-verification">填写行动验证</button></main>');
-  const original={id:'record-one',type:'daily',period:'2026-09-01',status:'completed',data:{action:'original action',verifyDate:'2026-09-02'}};
+  const original={id:'record-one',type:'daily',period:'2026-09-01',status:'completed',version:7,data:{action:'original action',verifyDate:'2026-09-02'}};
   const state={user:{id:'owner',username:'owner'},records:[original],stats:{pending:1},saving:false},calls=[],notices=[],renders=[];
   const request=(path,options)=>{calls.push({path,...options});return impl(path,options)};
   const names=['sessionExpired','syncOverlayBackground','openModal','closeModal','dialogWriteTask','openVerification','attemptNavigate'];
@@ -36,7 +36,7 @@ const verified=original=>({...original,status:'verified',verification:{result:'a
 test('verification submits once and blocks cancellation/navigation while the exact form is pending',async()=>{
   let finish;const f=fixture(path=>path==='/api/stats'?Promise.resolve({pending:0,total:1}):new Promise(resolve=>{finish=resolve}));
   $('#open-verification').click();await settle();fill();submit();submit();assert.equal(f.calls.length,1);assert.equal(f.state.saving,true);
-  assert.deepEqual(f.calls[0],{path:'/api/records/record-one/verify',method:'POST',body:{result:'actual result',adjustment:'next adjustment'}});
+  assert.deepEqual(f.calls[0],{path:'/api/records/record-one/verify',method:'POST',body:{result:'actual result',adjustment:'next adjustment',version:7}});
   assert.equal($('#verify-form [type="submit"]').disabled,true);assert.equal($('.modal-close').disabled,true);
   const form=$('#verify-form');f.closeModal();$('#verify-form [data-close]').click();let navigated=false;f.attemptNavigate(()=>{navigated=true});assert.equal($('#verify-form'),form);assert.equal(navigated,false);
   finish({record:verified(f.original)});await settle();assert.equal($('#verify-form'),null);assert.equal(f.state.records[0].status,'verified');assert.equal(f.state.stats.pending,0);assert.equal(f.state.saving,false);assert.deepEqual(f.renders,['actions']);

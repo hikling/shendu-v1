@@ -4,11 +4,11 @@ import WebKit
 @MainActor
 final class DownloadPresenter: NSObject, WKDownloadDelegate {
     private final class Export {
-        var file: URL?
+        var file: ExportFile?
 
         func discard() {
             guard let file else { return }
-            try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+            try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent())
             self.file = nil
         }
 
@@ -69,37 +69,24 @@ final class DownloadPresenter: NSObject, WKDownloadDelegate {
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
                   suggestedFilename: String, completionHandler: @escaping @MainActor @Sendable (URL?) -> Void) {
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+        let folder = Self.directory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         guard let export = active[download], export.file == nil,
               let url = response.url, SiteURL.allows(url, origin: origin),
-              url.scheme == "blob" || (200..<300).contains(status) else {
+              let file = ExportFile(directory: folder, response: response, suggestedFilename: suggestedFilename) else {
             completionHandler(nil)
             finish(download, failed: true)
             return
         }
         do {
-            let folder = Self.directory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false,
                                                     attributes: [.protectionKey: FileProtectionType.complete])
-            let file = folder.appendingPathComponent(Self.filename(suggestedFilename))
             export.file = file
-            completionHandler(file)
+            completionHandler(file.url)
         } catch {
             completionHandler(nil)
             finish(download, failed: true)
         }
-    }
-
-    private static func filename(_ suggested: String) -> String {
-        // Keep the site's backup names and strip any extra .bin added for octet-stream.
-        let pattern = #"\Ashendu-[a-z0-9-]{1,64}\.shendu(?:-site)?(?=(?:\.bin)?\z)"#
-        if let range = suggested.range(of: pattern, options: .regularExpression) {
-            return String(suggested[range])
-        }
-        let ext = (suggested as NSString).pathExtension.lowercased()
-        let allowed = ["shendu", "shendu-site", "png", "jpg", "jpeg", "webp", "pdf"]
-        return "shendu-\(UUID().uuidString.prefix(8)).\(allowed.contains(ext) ? ext : "bin")"
     }
 
     func downloadDidFinish(_ download: WKDownload) {
@@ -127,8 +114,8 @@ final class DownloadPresenter: NSObject, WKDownloadDelegate {
             return
         }
         let controller: UIViewController
-        if let file = export.file {
-            let share = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        if let file = export.file, file.readyToShare {
+            let share = UIActivityViewController(activityItems: [file.url], applicationActivities: nil)
             share.popoverPresentationController?.sourceView = presenter.view
             share.popoverPresentationController?.sourceRect = presenter.view.bounds
             share.completionWithItemsHandler = { [weak self] _, _, _, error in
@@ -137,6 +124,7 @@ final class DownloadPresenter: NSObject, WKDownloadDelegate {
             }
             controller = share
         } else {
+            export.discard()
             let alert = UIAlertController(title: "文件导出失败", message: "请重新导出并存储到“文件”。", preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "好", style: .default) { [weak self] _ in self?.dismissed() })
             controller = alert

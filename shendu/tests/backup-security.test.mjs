@@ -385,11 +385,14 @@ test('个人及外部备份共用可恢复的解压和文件大小边界，超�
   const context = {
     Buffer, randomBytes, pbkdf2Sync, createCipheriv, createDecipheriv, gzipSync, gunzipSync,
     MAX_BACKUP_REQUEST_BYTES: 64 * 1024, MAX_BACKUP_FILE_BYTES: 64 * 1024,
-    exportPayload: () => payload, hasFinanceData: value => Boolean(value), checkUsername: value => value === profile.username,
+    exportPayload: () => payload, prepareBackup: () => {}, hasFinanceData: value => Boolean(value), checkUsername: value => value === profile.username,
     validBackupCipherFields: value => validBase64(value.kdf?.salt, 16) && validBase64(value.cipher?.iv, 12) && validBase64(value.tag, 16) && validBase64(value.data),
     normalizeBackupConfig: (_kind, config) => config, decryptSecret: config => config,
     getBackupPassword: () => backupPassword, accountBackupFilename: () => 'synthetic-backup.shendu',
-    uploadWebdav: async () => { uploads++; }, s3Request: async () => { uploads++; }
+    uploadWebdav: async () => { uploads++; }, s3Request: async (_config,_key,method,_body,options) => {
+      if (method==='PUT') uploads++;
+      else { assert.equal(method,'GET'); assert.ok(Buffer.isBuffer(options.expectedBody)); }
+    }
   };
   const functions = runInNewContext(builder + parser + external + ';({createBackupBuffer,parseCurrentEnvelope,runExternalBackup})', context);
   const valid = functions.createBackupBuffer('owner', backupPassword), decoded = envelopePayload(valid);
@@ -513,6 +516,51 @@ test('跨站写入、非当前周期、修改已锁定记录被拒绝', async ()
   assert.equal((await api('/api/records', { method: 'PUT', body: { type: 'daily', period: '2099-01-01', data: {} } })).status, 400);
   const record = (await api(`/api/records/${recordId}`)).value.record;
   assert.equal((await api('/api/records', { method: 'PUT', body: record })).status, 409);
+});
+test('WebDAV 和 S3 的正式备份逐段读回密文，不误报截断、错字节或失败响应，不删除备份对象', async () => {
+  const source=readFileSync(join(appDir,'server.mjs'),'utf8');
+  const implementation=source.slice(source.indexOf('function pinnedHttpsRequest('),source.indexOf('function backupRunMetadata('));
+  const body=randomBytes(2*1024*1024+1),requests=[];
+  let failure;
+  const context={
+    Buffer,URL,net,randomBytes,createHash,createHmac,setTimeout,clearTimeout,
+    assertPublicHttps:async url=>({url:new URL(url),addresses:[]}),
+    normalizeBackupConfig:(_kind,config)=>config,decryptSecret:value=>value,
+    getBackupPassword:()=>backupPassword,createBackupBuffer:()=>body,accountBackupFilename:()=>'test.shendu',
+    https:{request(options,callback){
+      const req=new EventEmitter();
+      req.destroy=error=>{req.emit('error',error);req.emit('close')};
+      req.end=bytes=>{
+        requests.push([options.method,options.path]);
+        const res=new EventEmitter();
+        res.statusCode=options.method==='GET'&&failure==='denied'?403:200;
+        callback(res);
+        if(options.method==='PUT')assert.equal(bytes,body);
+        else{
+          assert.equal(bytes.length,0);
+          res.emit('data',body.subarray(0,101));
+          const rest=Buffer.from(body.subarray(101));
+          if(failure==='different')rest[1]^=1;
+          res.emit('data',failure==='short'?rest.subarray(0,-1):rest);
+          if(failure==='extra')res.emit('data',Buffer.from('x'));
+        }
+        res.emit('end');req.emit('close');
+      };
+      return req;
+    }}
+  };
+  const run=runInNewContext(implementation+';runExternalBackup',context);
+  const config={url:'https://backup.example.com',endpoint:'https://backup.example.com',bucket:'sample',pathStyle:true};
+  for(const kind of ['webdav','s3']){
+    for(failure of ['short','different','extra','denied',null]){
+      requests.length=0;
+      const operation=run({user_id:'test',kind,encrypted_config:config});
+      if(failure)await assert.rejects(operation,/读回/);
+      else await operation;
+      assert.deepEqual(requests.map(([method])=>method),['PUT','GET']);
+      assert.equal(requests[0][1],requests[1][1]);
+    }
+  }
 });
 test('外部备份响应中断或超限只使本次请求失败，正常响应仍可完成', async () => {
   const source = readFileSync(join(appDir, 'server.mjs'), 'utf8');

@@ -72,7 +72,10 @@ test('normal login reloads only when owned storage requires a new document CSP',
 test('first save preserves all six mounted editors, prompt identity and exact record fields',async()=>{
   for(const type of ['daily','weekly','monthly','quarterly','yearly','decision']){
     const draft=record(type,{id:null,version:0}),f=fixture({draft,impl:async(_path,{body})=>({record:{...body,id:'first-save',version:1,updated_at:'2026-11-12'}})}),editor=$('#daily-editor'),input=$('[data-simple="action"]'),prompt=f.state.dailyPrompt||f.state.extendedPrompt;
-    input.value='刚输入的行动';const saved=await f.saveCurrent();assert.equal(saved.id,'first-save');assert.deepEqual(f.routes.at(-1),[{route:'review',id:'first-save'},{replace:true}]);assert.equal(saved.data.action,'刚输入的行动');assert.equal(saved.type,type);assert.equal(saved.period,draft.period);assert.equal(saved.data.journal,type==='daily'?'私人日记':'私人日记');assert.equal($('#daily-editor'),editor);assert.equal($('[data-simple="action"]'),input);assert.equal(f.state.dailyPrompt||f.state.extendedPrompt,prompt);assert.equal(f.state.records[0],saved);assert.equal(f.state.dirty,false);assert.equal(f.state.saving,false);assert.equal(input.disabled,false);
+    input.value='刚输入的行动';const saved=await f.saveCurrent();assert.equal(saved.id,'first-save');assert.deepEqual(f.routes.at(-1),[{route:'review',id:'first-save'},{replace:true}]);assert.equal(saved.data.action,'刚输入的行动');assert.equal(saved.type,type);assert.equal(saved.period,draft.period);assert.equal(saved.data.journal,type==='daily'?'私人日记':'私人日记');assert.equal($('#daily-editor'),editor);assert.equal($('[data-simple="action"]'),input);assert.equal(f.state.dailyPrompt||f.state.extendedPrompt,prompt);assert.deepEqual(f.state.records[0],saved);assert.equal(f.state.dirty,false);assert.equal(f.state.saving,false);assert.equal(input.disabled,false);
+    input.value='尚未保存的后续修改';f.collectCurrent();
+    assert.equal(f.state.current.data.action,input.value);
+    assert.equal(f.state.records[0].data.action,'刚输入的行动');
   }
 });
 
@@ -156,7 +159,7 @@ test('completion commits before stats, and both phases reject results for replac
 
 test('real stats 401 reauthenticates only after the completed record is committed and stays locked through login',async()=>{
   let finishStats;const draft=record(),completed={...draft,status:'completed',version:4};
-  const f=fixture({draft,dirty:false,fetchImpl:path=>path.endsWith('/complete')?Promise.resolve(jsonResponse({record:completed})):path==='/api/stats'?new Promise(resolve=>{finishStats=resolve}):Promise.resolve(jsonResponse({reloadForStorage:true}))});
+  const f=fixture({draft,dirty:false,fetchImpl:path=>path.endsWith('/complete')?Promise.resolve(jsonResponse({record:completed})):path==='/api/stats'?new Promise(resolve=>{finishStats=resolve}):Promise.resolve(jsonResponse({user:{id:'owner',username:'owner'},reloadForStorage:true}))});
   confirm(f);await settle();assert.equal(f.state.current.status,'completed');assert.equal(f.state.records[0].status,'completed');assert.equal($('#confirm-complete'),null);assert.equal($('#daily-editor').dataset.dailyLocked,'true');assert.equal(f.state.saving,false);
   finishStats(jsonResponse({error:'unauthorized',message:'登录已失效'},401));await settle();assert.ok($('#reauth-form'));assert.equal(f.state.reauthOpen,true);assert.equal($('#modal-root').dataset.persistent,'1');assert.equal(f.state.current.status,'completed');assert.equal(f.state.records[0].status,'completed');assert.deepEqual(f.notices,[['复盘已完成并锁定']]);
   $('#reauth-password').value='private-password';$('#reauth-form').dispatchEvent(new win.Event('submit',{bubbles:true,cancelable:true}));await settle();assert.equal($('#reauth-form'),null);assert.equal(f.state.reauthOpen,false);assert.equal(f.state.current.status,'completed');assert.equal($('#daily-editor').dataset.dailyLocked,'true');assert.equal(f.calls.filter(call=>call.path.endsWith('/complete')).length,1);assert.equal(f.calls.some(call=>call.method==='PUT'),false);

@@ -34,6 +34,7 @@ after(()=>{disposeUi($('#app'));dom.window.close()});
 
 test('enhanced template checkboxes save exact required state through adding/removing and restore daily fields',async()=>{
   const f=fixture(),panel=$('[data-template-type="daily"]');
+  const savedStage=structuredClone(f.state.stage);
   const today=$('[data-template-question="today"]',panel),checkbox=$('[role="checkbox"]',today);
   assert.equal(checkbox.getAttribute('data-state'),'checked');checkbox.click();await settle();assert.equal($('[data-question-required]',today).checked,false);assert.equal(f.state.dirty,true);
   const sleep=$('[data-include-field="sleep"]',panel);sleep.closest('label').querySelector('[role="checkbox"]').click();await settle();assert.equal(sleep.checked,false);
@@ -41,6 +42,7 @@ test('enhanced template checkboxes save exact required state through adding/remo
   const added=$$('[data-template-question]',panel).at(-1);assert.match(added.dataset.templateQuestion,/^custom_/);assert.equal(document.activeElement,$('[data-review-template]',added));
   $('[data-review-template]',added).value='自己的复盘问题';$('[role="checkbox"]',added).click();await settle();
   $('#stage-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await settle();
+  assert.deepEqual(f.calls[0].body.expectedStage,savedStage);
   assert.equal(f.calls.length,1);assert.equal(f.calls[0].body.stage.reviewTemplates.daily.questions[0].required,false);assert.deepEqual(f.calls[0].body.stage.reviewTemplates.daily.questions.at(-1),{id:added.dataset.templateQuestion,label:'自己的复盘问题',required:true});assert.deepEqual(f.calls[0].body.stage.reviewTemplates.daily.disabledFields,['sleep']);
   f.renderStageSettings();const restoredPanel=$('[data-template-type="daily"]');$('[data-include-field="sleep"]',restoredPanel).closest('label').querySelector('[role="checkbox"]').click();await settle();
   // Reset updates the canonical native checkbox and the visible Radix state.

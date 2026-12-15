@@ -649,12 +649,15 @@ function createWorkspace(container,options,mode='month'){
     cursor=null;
     const more=$('[data-finance-more]',container);if(more)more.hidden=true;
   }
-  async function load(append=false){
-    if(!alive()||(append&&!cursor))return;const owner={};loadOwner=owner;const current=()=>alive()&&loadOwner===owner;
-    if(!append){clearTimeout(searchTimer);resetPagination();monthDetailOwner=null}
-    const params=query();if(append)params.set('cursor',cursor);status(append?'正在读取更早的账目…':'正在整理账目…');
+  async function load(append=false,refreshGuard=null){
+    if(!alive()||(append&&!cursor))return;const owner={};loadOwner=owner;
+    const current=()=>alive()&&loadOwner===owner&&(!refreshGuard||refreshGuard());
+    if(!append&&!refreshGuard){clearTimeout(searchTimer);resetPagination();monthDetailOwner=null}
+    const params=query();if(append)params.set('cursor',cursor);
+    if(!refreshGuard)status(append?'正在读取更早的账目…':'正在整理账目…');
     try{
       const result=await request(`/api/finance?${params}`,{},current);if(!current())return;
+      if(refreshGuard&&JSON.stringify(data)===JSON.stringify(result))return;
       data=result;categories=result.categories||categories;entries=append?[...entries,...(result.entries||[])]:result.entries||[];cursor=result.nextCursor||null;
       renderSummary();renderEntries();syncDailyChart();
       if(annual&&expandedLedgerMonth)loadAnnualMonthEntries(expandedLedgerMonth,false);
@@ -662,7 +665,8 @@ function createWorkspace(container,options,mode='month'){
       const dayCount=new Set(entries.map(item=>item.date)).size;
       const annualCards=annual?buildAnnualMonthCards():[];
       status(daily?'确认入账后，账目已保存；复盘仍可保留为草稿。':annual?(annualCards.length?`${filters.year} 年共有 ${annualCards.length} 个月有记录 · 点击月份展开当月收支明细。`:`${filters.year} 年暂无符合条件的收支记录。`):entries.length?`${cursor?'已加载':'共'} ${dayCount} 天记录 · 点击日期卡牌展开明细；上方总计与月度图表按整月计算。`:`明细显示 ${filters.month} 整月；上方总计与月度图表按整月计算。`);
-    }catch(error){if(current()){status(error.message||'账目暂时未能读取。',true);if(annual){yearPie?.setData({loading:false,error:'年度花销暂时未能读取，请刷新年度账本重试。'});syncYearNavState()}else if(!daily){dayPicker?.setDisabled?.(pending);monthPie?.setData({loading:false,error:'当月花销暂时未能读取，请刷新账本重试。'});dayPie?.setData({loading:false,error:'请先重新读取当月账本。'});dayOwner=null}const list=$('[data-finance-entries]',container);if(!data)render(list,'<div class="finance-empty"><h3>暂时没有翻开账本</h3><button class="btn" type="button" data-finance-retry>重新读取</button></div>')}}
+    }catch(error){if(current()){if(refreshGuard)throw error;status(error.message||'账目暂时未能读取。',true);if(annual){yearPie?.setData({loading:false,error:'年度花销暂时未能读取，请刷新年度账本重试。'});syncYearNavState()}else if(!daily){dayPicker?.setDisabled?.(pending);monthPie?.setData({loading:false,error:'当月花销暂时未能读取，请刷新账本重试。'});dayPie?.setData({loading:false,error:'请先重新读取当月账本。'});dayOwner=null}const list=$('[data-finance-entries]',container);if(!data)render(list,'<div class="finance-empty"><h3>暂时没有翻开账本</h3><button class="btn" type="button" data-finance-retry>重新读取</button></div>')}}
+    finally{if(loadOwner===owner)loadOwner=null}
   }
 
   async function viewReceipt(entry){
@@ -937,7 +941,11 @@ function createWorkspace(container,options,mode='month'){
     if(button.matches('[data-finance-storage]'))storageDialog();
     if(button.matches('[data-finance-detail]'))openDetailed();
     if(button.matches('[data-focus-entry]')){const form=$('[data-finance-create]',container);form?.elements.text.focus();form?.scrollIntoView?.({block:'center',behavior:'smooth'})}
-    if(button.matches('[data-day-zero]'))write(button,async current=>{await request('/api/finance/day',{method:'POST',body:{date:day,state:'zero'}},current);if(current()){await load();notify('已记录今日零支出。','success')}});
+    if(button.matches('[data-day-zero]')){
+      const version=data?.day?.version;
+      if(!Number.isSafeInteger(version)||version<0){status('请先读取当天账目，再确认零支出。',true);return}
+      write(button,async current=>{await request('/api/finance/day',{method:'POST',body:{date:day,state:'zero',version}},current);if(current()){await load();notify('已记录今日零支出。','success')}});
+    }
     if(button.matches('[data-receipt-open]')){const entryId=button.closest('[data-entry-id]')?.dataset.entryId,entry=entries.find(row=>row.id===entryId)||monthDetailRows.find(row=>row.id===entryId);if(entry)viewReceipt(entry)}
     if(button.matches('[data-entry-action="refund"]')){
       const entry=entries.find(row=>row.id===button.dataset.id)||monthDetailRows.find(row=>row.id===button.dataset.id);
@@ -1020,7 +1028,12 @@ function createWorkspace(container,options,mode='month'){
   function onDrop(event){const zone=event.target.closest?.('[data-finance-dropzone]');zone?.classList.remove('is-dragover');if(!zone||!alive()||pending)return;const files=[...(event.dataTransfer?.files||[])].filter(file=>file.type.startsWith('image/'));if(files.length){event.preventDefault();importFiles(files)}}
   function onPaste(event){const files=[...(event.clipboardData?.files||[])].filter(file=>file.type.startsWith('image/'));if(files.length&&!pending){event.preventDefault();importFiles(files)}}
   if(!annual){container.addEventListener('dragover',onDragOver);container.addEventListener('dragleave',onDragLeave);container.addEventListener('drop',onDrop)}
-  mount();return {dispose(){disposed=true;periodController?.dispose?.();dayPicker?.dispose?.();yearPie?.dispose?.();monthPie?.dispose?.();dayPie?.dispose?.();dayOwner=null;monthDetailOwner=null;loadOwner=null;storageOwner=null;aborter.abort();receiptModule?.disposeReceiptWorker?.();clearTimeout(searchTimer);container.removeEventListener('click',onClick);container.removeEventListener('paste',onPaste);container.removeEventListener('dragover',onDragOver);container.removeEventListener('dragleave',onDragLeave);container.removeEventListener('drop',onDrop)},hasPendingDraft:()=>!annual&&hasDraft(draft)};
+  function refresh(visible){
+    const safe=()=>visible()&&!pending&&!hasDraft(draft)&&!importController&&!expandedLedgerMonth;
+    if(daily||!data||loadOwner||entries.length!==(data.entries?.length||0)||!safe())return;
+    return load(false,safe);
+  }
+  mount();return {refresh,dispose(){disposed=true;periodController?.dispose?.();dayPicker?.dispose?.();yearPie?.dispose?.();monthPie?.dispose?.();dayPie?.dispose?.();dayOwner=null;monthDetailOwner=null;loadOwner=null;storageOwner=null;aborter.abort();receiptModule?.disposeReceiptWorker?.();clearTimeout(searchTimer);container.removeEventListener('click',onClick);container.removeEventListener('paste',onPaste);container.removeEventListener('dragover',onDragOver);container.removeEventListener('dragleave',onDragLeave);container.removeEventListener('drop',onDrop)},hasPendingDraft:()=>!annual&&hasDraft(draft)};
 }
 
 export function mountFinancePage(container,options){return createWorkspace(container,options,'month')}

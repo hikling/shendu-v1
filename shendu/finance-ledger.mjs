@@ -221,6 +221,7 @@ export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,re
       if(!name||list.some(item=>item.id!==id&&item.name===name&&(name!==previous?.name||active&&item.active)))throw problem('分类名称不能为空或重复');
       const value={name,keywords,active};if(id==='uncategorized'&&!value.active)throw problem('待分类不能停用');
       const time=now(),revision=(previous?.version||0)+1,encryptedCategory=encryptData(value,dataScope('finance-category',user.id,id));
+      if(!version(revision))throw problem('分类已达到版本上限','finance_version_invalid',409);
       const existingCategoryBytes=db.prepare('SELECT COALESCE(length(CAST(data AS BLOB)),0) AS n FROM finance_categories WHERE user_id=? AND id=?').get(user.id,id)?.n||0;
       if(storedFinanceBytes(user.id)-existingCategoryBytes+Buffer.byteLength(encryptedCategory)>MAX_FINANCE_BYTES)throw problem('账目内容超过账户存储上限','finance_storage_limit',413);
       transact(user.id,'finance_category_updated',null,()=>db.prepare('INSERT INTO finance_categories(user_id,id,data,version,created_at,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,id) DO UPDATE SET data=excluded.data,version=excluded.version,updated_at=excluded.updated_at').run(user.id,id,encryptedCategory,revision,previous?.createdAt||time,time));
@@ -231,7 +232,9 @@ export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,re
       const entries=db.prepare('SELECT * FROM finance_entries WHERE user_id=? AND date=? AND deleted_at IS NULL').all(user.id,body.date).map(decodeEntry);
       if(body.state==='zero'&&entries.some(item=>['expense','refund'].includes(item.kind)))throw problem('这一天已有花销账目，不能标为零支出','finance_zero_conflict',409);
       transact(user.id,'finance_day_updated',body.date,()=>{
-        const previous=db.prepare('SELECT length(CAST(data AS BLOB)) AS bytes FROM finance_days WHERE user_id=? AND date=?').get(user.id,body.date);
+        const previous=db.prepare('SELECT version,length(CAST(data AS BLOB)) AS bytes FROM finance_days WHERE user_id=? AND date=?').get(user.id,body.date);
+        if(Object.hasOwn(body,'version')&&body.version!==(previous?.version||0))throw problem('当日收支状态已更新，请刷新后再试','version_conflict',409);
+        if(!version((previous?.version||0)+1))throw problem('当日收支状态已达到版本上限','finance_version_invalid',409);
         if(!previous&&db.prepare('SELECT COUNT(*) AS n FROM finance_days WHERE user_id=?').get(user.id).n>=MAX_ENTRIES)throw problem('花销日期记录已达到上限','finance_day_limit',413);
         const data=encryptData({state:body.state},dataScope('finance-day',user.id,body.date));
         if(storedFinanceBytes(user.id)-(previous?.bytes||0)+Buffer.byteLength(data)>MAX_FINANCE_BYTES)throw problem('账目内容超过账户存储上限','finance_storage_limit',413);
@@ -278,7 +281,24 @@ export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,re
   }
   function importUser(userId,value,{replace=false}={}){
     const clean=validateImport(value);
-    if(replace)db.prepare('DELETE FROM finance_entries WHERE user_id=?').run(userId),db.prepare('DELETE FROM finance_categories WHERE user_id=?').run(userId),db.prepare('DELETE FROM finance_days WHERE user_id=?').run(userId);
+    if(replace){
+      // Do not recycle the revision a second device still has open. Posted
+      // entries are immutable, but categories and day states remain editable.
+      const advance=(items,key,query)=>{
+        const previous=new Map(db.prepare(query).all(userId).map(row=>[row[key],row.version]));
+        return items.map(item=>{
+          const old=previous.get(item[key]);
+          if(old===undefined||old<item.version)return item;
+          if(!version(old+1))throw problem('收支资料已达到版本上限，无法覆盖恢复','finance_version_invalid',409);
+          return {...item,version:old+1};
+        });
+      };
+      clean.categories=advance(clean.categories,'id','SELECT id,version FROM finance_categories WHERE user_id=?');
+      clean.days=advance(clean.days,'date','SELECT date,version FROM finance_days WHERE user_id=?');
+      db.prepare('DELETE FROM finance_entries WHERE user_id=?').run(userId);
+      db.prepare('DELETE FROM finance_categories WHERE user_id=?').run(userId);
+      db.prepare('DELETE FROM finance_days WHERE user_id=?').run(userId);
+    }
     for(const item of clean.categories){
       const row=db.prepare('SELECT * FROM finance_categories WHERE user_id=? AND id=?').get(userId,item.id),old=row?{...decryptData(row.data,dataScope('finance-category',userId,item.id)),version:row.version,createdAt:row.created_at,updatedAt:row.updated_at,id:item.id}:null;
       if(old){if(old.version>item.version)continue;if(old.version===item.version){if(canonical(old)!==canonical(item)&&digest({name:old.name,keywords:old.keywords,active:old.active})!==digest({name:item.name,keywords:item.keywords,active:item.active}))throw problem('分类备份与当前版本冲突','finance_import_conflict',409);continue}}

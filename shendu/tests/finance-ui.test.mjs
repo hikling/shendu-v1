@@ -61,6 +61,33 @@ function change(form,name,value){const field=form.elements[name];if(field.type==
 function dispatchSubmit(form){form.dispatchEvent(new win.Event('submit',{bubbles:true,cancelable:true}))}
 function submit(form){dispatchSubmit(form);if(form.matches('[data-finance-create]'))void completeQuickUpload(form)}
 
+test('foreground ledger refresh keeps the quick-entry form and ignores a suspended read if typing starts',async()=>{
+  let delayed=false,release;
+  const f=fixture({handler:path=>delayed&&path.startsWith('/api/finance?month=')?new Promise(resolve=>{release=resolve}):undefined});
+  await flush();
+  const form=$('[data-finance-create]',f.root);
+  f.setEntries([{id:'restored',date:'2026-11-15',kind:'expense',purpose:'恢复的账目',amountCents:1000,categoryId:'shopping',receiptIds:[]}]);
+  await controller.refresh(()=>true);await flush();
+  assert.match($('[data-finance-entries]',f.root).textContent,/¥10\.00/);
+  assert.equal($('[data-finance-create]',f.root),form);
+  delayed=true;
+  const refreshing=controller.refresh(()=>true);
+  input(form,'text','20 修改中的支出');
+  f.setEntries([]);release(f.result());await refreshing;await flush();
+  assert.equal(form.elements.text.value,'20 修改中的支出');
+  assert.match($('[data-finance-entries]',f.root).textContent,/¥10\.00/);
+  const count=f.calls.length;await controller.refresh(()=>true);assert.equal(f.calls.length,count);
+});
+
+test('daily zero-spend submission uses the loaded day version',async()=>{
+  const f=fixture({daily:true});
+  $('[data-day-zero]',f.root).click();
+  assert.equal(f.calls.some(call=>call.path==='/api/finance/day'),false);
+  await flush();
+  $('[data-day-zero]',f.root).click();await flush();
+  assert.deepEqual(f.calls.find(call=>call.path==='/api/finance/day').args.body,{date:'2026-11-15',state:'zero',version:0});
+});
+
 test('refund-only month and day retain signed net values without inventing negative pie slices',async()=>{
   const refund={id:'refund',date:'2026-11-15',kind:'refund',amountCents:3000,categoryId:'shopping',receiptIds:[]};
   const f=fixture({handler:path=>path.startsWith('/api/finance?')?{categories:DEFAULT_FINANCE_CATEGORIES,entries:[refund],summary:{expenseCents:0,refundCents:3000,netExpenseCents:-3000,count:1},expenseCategoryTotals:[],trend:[]}:undefined});await flush();

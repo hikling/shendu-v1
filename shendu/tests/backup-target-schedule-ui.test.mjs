@@ -60,7 +60,7 @@ test('S3 labels are Chinese and daily/weekly switches retain the same time and w
 });
 
 test('editing refills safe connection settings and schedule while never refilling secret credentials',async()=>{
-  const f=fixture(),existing={id:'target-one',name:'家里的备份',kind:'s3',schedule:'weekly',scheduleTime:'04:35',scheduleWeekday:6,config:{endpoint:'https://safe.example.com',region:'auto',bucket:'old-bucket',directory:'old/place',pathStyle:true,accessKey:'must-not-render',secretKey:'must-not-render'}};
+  const f=fixture(),existing={id:'target-one',revision:'current',name:'家里的备份',kind:'s3',schedule:'weekly',scheduleTime:'04:35',scheduleWeekday:6,config:{endpoint:'https://safe.example.com',region:'auto',bucket:'old-bucket',directory:'old/place',pathStyle:true,accessKey:'must-not-render',secretKey:'must-not-render'}};
   f.openTargetModal(existing);await settle();
   assert.equal($('[name="name"]').value,existing.name);assert.equal($('[name="endpoint"]').value,existing.config.endpoint);
   assert.equal($('[name="bucket"]').value,'old-bucket');assert.equal($('[name="directory"]').value,'old/place');assert.equal($('[name="pathStyle"]').checked,true);
@@ -70,7 +70,7 @@ test('editing refills safe connection settings and schedule while never refillin
   assert.equal($('#target-form').checkValidity(),false,'credentials must be re-entered');
   fill('accessKey','fresh-access');fill('secretKey','fresh-secret');submit();await settle();
   assert.equal(f.calls.length,1);assert.equal(f.calls[0].path,'/api/backup/targets/target-one');assert.equal(f.calls[0].method,'PATCH');
-  assert.deepEqual(f.calls[0].body,{name:existing.name,kind:'s3',schedule:'weekly',scheduleTime:'04:35',scheduleWeekday:6,config:{endpoint:'https://safe.example.com',region:'',bucket:'old-bucket',accessKey:'fresh-access',secretKey:'fresh-secret',directory:'old/place',pathStyle:true}});
+  assert.deepEqual(f.calls[0].body,{revision:'current',name:existing.name,kind:'s3',schedule:'weekly',scheduleTime:'04:35',scheduleWeekday:6,config:{endpoint:'https://safe.example.com',region:'',bucket:'old-bucket',accessKey:'fresh-access',secretKey:'fresh-secret',directory:'old/place',pathStyle:true}});
   assert.deepEqual(f.renders,['backup']);
 });
 

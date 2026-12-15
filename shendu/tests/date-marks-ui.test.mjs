@@ -85,6 +85,28 @@ function fixture(testContext, respond, showCalendar, reviewRecords) {
   };
 }
 
+test('foreground sync leaves an unchanged calendar mounted and ignores reads overtaken by a date form', async t => {
+  let respond = async () => ({revision:'r1', entries:[existing]});
+  const renders = [];
+  const f = fixture(t, () => respond(), (_, props) => { renders.push(props); });
+  await settle();
+  const sync = () => f.controller.refresh(() => true, []);
+  await sync();
+  assert.equal(renders.length, 1);
+  respond = async () => ({revision:'r2', entries:[another]});
+  await sync();
+  assert.equal(renders.length, 2);
+  assert.equal(renders.at(-1).entries[0].title, another.title);
+  let release;
+  respond = () => new Promise(resolve => { release = resolve; });
+  const reading = sync();
+  f.click('.date-marks-create');
+  release({revision:'r3', entries:[]});
+  await reading;
+  assert.equal(renders.length, 2);
+  assert.ok(f.$('#modal-root form'));
+});
+
 test('calendar and its adjacent agenda keep their hosts after adding the selected date', async t => {
   const renders = [];
   const reviewRecords = [{period:'2030-02-03',status:'verified'}];

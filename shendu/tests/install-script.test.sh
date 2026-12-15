@@ -96,7 +96,10 @@ case "$*" in
     printf '%s\n' "$caddy_config_path"
     ;;
   inspect*) printf '%s\n' "${MOCK_CONTAINER_STATE:-running|healthy}" ;;
-  'compose ps -q --status running shendu') [ "${MOCK_CONTAINER_RUNNING:-0}" != 1 ] || printf 'running-shendu\n' ;;
+  'compose ps -q --status running shendu')
+    [ "${MOCK_CONTAINER_RUNNING:-0}" != unknown ] || exit 1
+    [ "${MOCK_CONTAINER_RUNNING:-0}" != 1 ] || printf 'running-shendu\n'
+    ;;
   'compose ps -q caddy')
     if [ -f "$MOCK_CASE/caddy-recreated" ]; then
       printf 'caddy-recreated-id\n'
@@ -131,9 +134,10 @@ exec "$real_ln" "$@"
 MOCK
 cat > "$suite_dir/templates/install" <<'MOCK'
 #!/bin/sh
-if [ "${MOCK_INSTALL_PARTIAL_FAIL:-0}" = 1 ]; then
+if [ "${MOCK_INSTALL_PARTIAL_FAIL:-0}" != 0 ]; then
   for destination do :; done
   printf 'truncated backup\n' > "$destination"
+  [ "$MOCK_INSTALL_PARTIAL_FAIL" != silent ] || exit 0
   exit 1
 fi
 exec "$real_install" "$@"
@@ -577,6 +581,13 @@ assert_not_logged 'compose run --rm --no-deps shendu'
 pass 'snapshot does not launch a concurrent temporary container when shendu is running'
 
 new_case
+MOCK_SNAPSHOT_EXEC_FAIL=1; MOCK_CONTAINER_RUNNING=unknown; export MOCK_SNAPSHOT_EXEC_FAIL MOCK_CONTAINER_RUNNING
+if run_snapshot; then fail 'unknown container state unexpectedly permitted fallback'; fi
+assert_not_logged 'compose run --rm --no-deps shendu'
+[ -z "$(find "$app_dir/tmp" -type f -print -quit)" ] || fail 'unknown state left secret temporary files'
+pass 'snapshot stops if Compose cannot confirm the application is stopped'
+
+new_case
 MOCK_SNAPSHOT_FAIL=1; export MOCK_SNAPSHOT_FAIL
 if run_snapshot; then fail 'failed snapshot unexpectedly succeeded'; fi
 [ -z "$(find "$app_dir/backups" -type f -print -quit)" ] || fail 'failed snapshot published output'
@@ -594,6 +605,13 @@ if run_snapshot; then fail 'partial output copy unexpectedly succeeded'; fi
 [ -z "$(find "$app_dir/tmp" -type f -print -quit)" ] || fail 'copy failure left temporary snapshot or password'
 cmp "$app_dir/data/server-backup.password" "$MOCK_CASE/password-before" || fail 'copy failure changed recovery password'
 pass 'partial output copy failure publishes no backup and cleans its staging file'
+
+new_case
+MOCK_INSTALL_PARTIAL_FAIL=silent; export MOCK_INSTALL_PARTIAL_FAIL
+if run_snapshot; then fail 'silently truncated output unexpectedly succeeded'; fi
+[ -z "$(find "$app_dir/backups" -type f -print -quit)" ] || fail 'truncated backup was published or left staged'
+[ -z "$(find "$app_dir/tmp" -type f -print -quit)" ] || fail 'truncated output left secret temporary files'
+pass 'snapshot verifies a successful copy before publishing the backup'
 
 new_case
 if run_snapshot "$app_dir/tmp"; then fail 'temporary directory accepted as final output'; fi

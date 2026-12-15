@@ -90,7 +90,10 @@ chmod 600 "$password_host_file"
 cd "$app_dir"
 docker compose config >/dev/null
 if ! docker compose exec -T -u root shendu node scripts/admin-cli.mjs snapshot "$container_file" --password-file "$password_container_file"; then
-  running_shendu="$(docker compose ps -q --status running shendu 2>/dev/null || true)"
+  if ! running_shendu="$(docker compose ps -q --status running shendu)"; then
+    echo "无法确认应用容器的运行状态，已停止备份。" >&2
+    exit 1
+  fi
   if [ -n "$running_shendu" ]; then
     echo "运行中的应用容器快照失败，为避免并发访问数据库，已停止备份。" >&2
     exit 1
@@ -102,6 +105,7 @@ fi
 [ ! -L "$host_temp" ] && [ -f "$host_temp" ] && [ -s "$host_temp" ] || { echo "整站快照没有生成，备份已停止" >&2; exit 1; }
 output_staged="$(mktemp "$out_dir/.snapshot-output.XXXXXX")"
 install -m 600 "$host_temp" "$output_staged"
+cmp -s -- "$host_temp" "$output_staged" || { echo "整站快照复制校验失败，未发布备份" >&2; exit 1; }
 # Expose only a complete file on the destination filesystem, without replacing
 # an existing backup or leaving a final-looking partial file on copy failure.
 ln -T -- "$output_staged" "$output_file"

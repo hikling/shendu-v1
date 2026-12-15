@@ -681,6 +681,17 @@ export function mountDateMarksPage(container, {request, render, openModal, close
   syncToday();
   load();
   return {
+    async refresh(visible, nextReviews) {
+      const prior = snapshot;
+      const safe = () => current() && visible() && snapshot === prior && !loading && !resume && !dialog?.task.current();
+      if (!prior || !safe()) return;
+      const latest = await request(API, {}, safe);
+      if (!safe()) return;
+      if (prior.revision === latest.revision && JSON.stringify(reviewRecords) === JSON.stringify(nextReviews)) return;
+      snapshot = latest;
+      reviewRecords = nextReviews;
+      showEntries();
+    },
     hasUnsavedDateForm() {
       return Boolean(current() && dialog?.task.current() && dialog.hasUnsavedChanges());
     },

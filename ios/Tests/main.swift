@@ -22,6 +22,32 @@ for other in ["http://\(host)/", "https://\(host):4430/", "https://\(host).test/
     precondition(!SiteURL.allows(URL(string: other)!, origin: origin))
 }
 
+let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+defer { try? FileManager.default.removeItem(at: folder) }
+let blob = URLResponse(url: URL(string: "blob:https://\(host)/file")!, mimeType: "application/octet-stream",
+                       expectedContentLength: 4, textEncodingName: nil)
+for name in ["shendu-2026-12-15-9be013dd.shendu", "shendu-site-2026-12-15-f0aaabb9.shendu-site"] {
+    let export = ExportFile(directory: folder, response: blob, suggestedFilename: name + ".bin")!
+    precondition(export.url.lastPathComponent == name)
+    precondition(!export.readyToShare)
+    try Data().write(to: export.url)
+    precondition(!export.readyToShare)
+    try Data([1, 2, 3]).write(to: export.url)
+    precondition(!export.readyToShare)
+    try Data([1, 2, 3, 4]).write(to: export.url)
+    precondition(export.readyToShare)
+}
+for code in [204, 206, 404] {
+    let response = HTTPURLResponse(url: origin, statusCode: code, httpVersion: nil, headerFields: nil)!
+    precondition(ExportFile(directory: folder, response: response, suggestedFilename: "export.shendu") == nil)
+}
+let encoded = HTTPURLResponse(url: origin, statusCode: 200, httpVersion: nil,
+                              headerFields: ["Content-Encoding": "gzip", "Content-Length": "12"])!
+let decoded = ExportFile(directory: folder, response: encoded, suggestedFilename: "shendu-document.pdf")!
+try Data([1, 2, 3, 4]).write(to: decoded.url)
+precondition(decoded.readyToShare)
+
 let suite = "shendu-test-" + UUID().uuidString
 let store = UserDefaults(suiteName: suite)!
 defer { store.removePersistentDomain(forName: suite) }

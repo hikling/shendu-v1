@@ -12,8 +12,8 @@ import {createBrowserNavigator} from './browser-navigation.js?v=1.0.0-remove-sta
 import {createReviewNavigator} from './review-navigation.js?v=1.0.0-remove-stage-calendar1';
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
 import {createReviewTransition} from './review-transition.js?v=1.0.0-glass17';
-import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.1.0';
-import {mountDateMarksPage} from './date-marks-ui.js?v=1.0.0-glass8';
+import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.1.0-sync1';
+import {mountDateMarksPage} from './date-marks-ui.js?v=1.1.0-sync1';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
 import {createReviewIntroPicker,reviewIntroLines,reviewIntroLayout} from './review-intros.js?v=1.0.0-intros2';
 const $ = (s, root = document) => root.querySelector(s);
@@ -125,11 +125,35 @@ let overviewReelObserver=null;
 let dailyTypingTimer=null,dailyTypingCleanup=null;
 async function request(path, options = {}, isCurrent = () => true) {
   const opts = { credentials:'same-origin', ...options, headers:{ ...(options.body && !(options.body instanceof Blob) && !(options.body instanceof ArrayBuffer) ? {'Content-Type':'application/json'} : {}), ...(options.headers||{}) } };
+  // Another tab may have replaced the session cookie since this page opened.
+  const account=state.user,protectedPath=path.startsWith('/api/')&&(!path.startsWith('/api/auth/')||path==='/api/auth/logout');
+  const accountId=protectedPath&&account?.id;
+  if(accountId)opts.headers['X-Shendu-Account-Id']=accountId;
   if (opts.body && opts.headers['Content-Type']==='application/json' && typeof opts.body !== 'string') opts.body = JSON.stringify(opts.body);
-  const res = await fetch(path,opts); const type=res.headers.get('content-type')||''; const data=type.includes('json')?await res.json():await res.blob();
-  if(!res.ok){if(res.status===401&&state.user&&!state.reauthOpen&&!path.startsWith('/api/auth/')&&isCurrent())sessionExpired();const e=new Error(data.message||'请求失败');e.code=data.error;e.status=res.status;throw e} return data;
+  const res=await fetch(path,opts),type=(res.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+  const exported=path==='/api/backup/export'||path==='/api/admin/site-backup/export';
+  const json=type==='application/json'||type.endsWith('+json');
+  const invalid=()=>Object.assign(new Error('服务器响应异常，请重新加载并核对结果'),{code:'response_invalid'});
+  if(res.ok&&!exported&&path.startsWith('/api/')&&!json)throw invalid();
+  let data;
+  if(json){
+    try{data=await res.json()}catch{if(res.ok)throw invalid()}
+    if(res.ok&&(!data||typeof data!=='object'))throw invalid();
+  }else if(res.ok)data=await res.blob();
+  if(!res.ok){
+    if(res.status===401&&account&&state.user===account&&!state.reauthOpen&&protectedPath&&isCurrent())sessionExpired();
+    const e=new Error(data?.message||'请求失败');e.code=data?.error||(!data?'response_invalid':undefined);e.status=res.status;throw e;
+  }
+  if(accountId&&state.user?.id!==accountId)throw new Error('账户已切换，已忽略原账户的请求');
+  if(exported){
+    const size=res.headers.get('content-length'),encoded=res.headers.get('content-encoding');
+    if(res.status!==200||type!=='application/octet-stream'||!data.size||(!encoded&&size!=null&&Number(size)!==data.size)){
+      throw new Error('收到的备份文件不完整或格式不正确，请重新导出');
+    }
+  }
+  return data;
 }
-function sessionExpired(){state.reauthOpen=true;openModal(`<div class="modal-head"><div><h2>登录已失效</h2><p>重新登录后，页面中尚未保存的内容仍会保留。</p></div><div class="legacy-dialog-art" aria-hidden="true"><img src="/assets/records/daily-28-night-lamp.webp" alt="" width="640" height="640" draggable="false"></div></div><form id="reauth-form"><div class="field"><label for="reauth-username">用户名</label><input id="reauth-username" name="username" value="${esc(state.user.username)}" readonly autocomplete="username"></div><div class="field"><label for="reauth-password">密码</label><input id="reauth-password" name="password" type="password" minlength="15" required autocomplete="current-password"></div><div class="modal-actions"><button class="btn btn-ghost" type="button" id="reauth-switch-account">切换账户</button><button class="btn btn-primary" type="submit">重新登录</button></div></form>`,'legacy-reauth',true);const form=$('#reauth-form'),account=state.user,current=()=>form.isConnected&&state.user===account&&state.reauthOpen;let pending=false;$('#reauth-switch-account',form)?.addEventListener('click',()=>{if(pending||!current())return;if(typeof renderAuth==='function')renderAuth();else location.assign('/')});form.addEventListener('submit',async e=>{e.preventDefault();if(pending||!current())return;const body=JSON.stringify(Object.fromEntries(new FormData(form))),controls=$$('button,input',form),disabled=controls.map(control=>control.disabled);pending=true;controls.forEach(control=>{control.disabled=true});try{const res=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body});const contentType=res.headers?.get?.('content-type')||'';const data=(!contentType||contentType.includes('json'))?await res.json().catch(()=>({})):{};if(!current())return;if(!res.ok)throw new Error(data.message||'登录失败');if(data.user)state.user=data.user;state.reauthOpen=false;closeModal(true);if(data.reloadForStorage){if(state.route==='date-marks'&&state.user?.id===account.id){state.reloadStorageOnLeave=true}else{window.location.reload();return}}toast('已重新登录，请再次保存')}catch(error){if(current())toast(error.message||'登录失败','error')}finally{pending=false;if(form.isConnected)controls.forEach((control,index)=>{control.disabled=disabled[index]})}})}
+function sessionExpired(){state.reauthOpen=true;openModal(`<div class="modal-head"><div><h2>登录已失效</h2><p>重新登录后，页面中尚未保存的内容仍会保留。</p></div><div class="legacy-dialog-art" aria-hidden="true"><img src="/assets/records/daily-28-night-lamp.webp" alt="" width="640" height="640" draggable="false"></div></div><form id="reauth-form"><div class="field"><label for="reauth-username">用户名</label><input id="reauth-username" name="username" value="${esc(state.user.username)}" readonly autocomplete="username"></div><div class="field"><label for="reauth-password">密码</label><input id="reauth-password" name="password" type="password" minlength="15" required autocomplete="current-password"></div><div class="modal-actions"><button class="btn btn-ghost" type="button" id="reauth-switch-account">切换账户</button><button class="btn btn-primary" type="submit">重新登录</button></div></form>`,'legacy-reauth',true);const form=$('#reauth-form'),account=state.user,current=()=>form.isConnected&&state.user===account&&state.reauthOpen;let pending=false;$('#reauth-switch-account',form)?.addEventListener('click',()=>{if(pending||!current())return;if(typeof renderAuth==='function')renderAuth();else location.assign('/')});form.addEventListener('submit',async e=>{e.preventDefault();if(pending||!current())return;const body=JSON.stringify(Object.fromEntries(new FormData(form))),controls=$$('button,input',form),disabled=controls.map(control=>control.disabled);pending=true;controls.forEach(control=>{control.disabled=true});try{const res=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body});const contentType=res.headers?.get?.('content-type')||'';const data=(!contentType||contentType.includes('json'))?await res.json().catch(()=>({})):{};if(!current())return;if(!res.ok)throw new Error(data.message||'登录失败');if(data.user?.id!==account.id)throw new Error('登录账户已变更，请切换账户后重新打开');if(data.user)state.user=data.user;state.reauthOpen=false;closeModal(true);if(data.reloadForStorage){if(state.dirty||state.route==='date-marks'){state.reloadStorageOnLeave=true}else{window.location.reload();return}}toast('已重新登录，请再次保存')}catch(error){if(current())toast(error.message||'登录失败','error')}finally{pending=false;if(form.isConnected)controls.forEach((control,index)=>{control.disabled=disabled[index]})}})}
 function toast(message,kind='success'){showToast($('#toast-root'),message,kind)}
 function contrastFor(hex){const h=String(hex).replace('#','');if(!/^[0-9a-f]{6}$/i.test(h))return'#fff';const [r,g,b]=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b>.52?'#201d19':'#fff'}
 function applyTheme(theme){
@@ -220,7 +244,7 @@ function topbar(){
     </div>
   </header>`;
 }
-function shell(content){$('#finance-workspace')?.financeController?.dispose();$('#daily-finance')?.financeController?.dispose();$('#date-marks-workspace')?.dateMarksController?.dispose();$('.daily-flow')?.reviewTransition?.cancel();cancelDailyTypewriter();setDailyImmersive(false);overviewReelObserver?.disconnect();overviewReelObserver=null;const overview=state.route==='overview';renderMarkup($('#app'),`<div class="app-shell ${overview?'overview-shell':''}">${topbar()}<div class="workspace"><main class="main ${overview?'overview-main':''}" id="main-content">${content}</main></div></div>`);bindCommon()}
+function shell(content){$('#finance-workspace')?.financeController?.dispose();$('#daily-finance')?.financeController?.dispose();$('#date-marks-workspace')?.dateMarksController?.dispose();$('.daily-flow')?.reviewTransition?.cancel();cancelDailyTypewriter();setDailyImmersive(false);overviewReelObserver?.disconnect();overviewReelObserver=null;const overview=state.route==='overview';renderMarkup($('#app'),`<div class="app-shell ${overview?'overview-shell':''}">${topbar()}<div class="workspace"><main class="main ${overview?'overview-main':''}" id="main-content">${content}</main></div></div>`);bindCommon();state.resumeSync?.()}
 
 function overviewText(value,limit){const text=String(value??'').replace(/\s+/g,' ').trim(),points=Array.from(text);return points.length>limit?points.slice(0,limit).join('')+'…':text}
 function overviewRecordCard(record,appearance,duplicate=false,index=0){
@@ -772,7 +796,11 @@ async function saveCurrent(silent=false,completion=null){
   $('.daily-flow')?.reviewLayout?.setStatus('saving');
   try{
     const result=await request('/api/records',{method:'PUT',body:record},current);if(!current())return null;
-    record=result.record;browserNavigation.commit({route:'review',id:record.id},{replace:true});state.current=record;const i=state.records.findIndex(r=>r.id===record.id);if(i>=0)state.records[i]=record;else state.records.push(record);state.dirty=false;
+    record=result.record;browserNavigation.commit({route:'review',id:record.id},{replace:true});state.current=record;
+    // collectCurrent mutates the editor while the archive must keep the last saved snapshot.
+    const saved=clone(record),i=state.records.findIndex(r=>r.id===record.id);
+    if(i>=0)state.records[i]=saved;else state.records.push(saved);
+    state.dirty=false;
     const stamp=beijingTime(record.updated_at);
     $('.save-state')&&($('.save-state').textContent=`${stamp} 草稿已存入纸笺`);
     $('.daily-flow')?.reviewLayout?.setStatus('saved',stamp);
@@ -781,7 +809,7 @@ async function saveCurrent(silent=false,completion=null){
     if(current()){
       $('.daily-flow')?.reviewLayout?.setStatus('error');
       $('.save-state')&&($('.save-state').textContent='保存失败，内容已保留，请重试');if(!silent)toast(e.message,'error');
-      if(e.code==='version_conflict'&&await refreshData(current)){account=state.user;completion?.refreshed(account)}
+      if(['version_conflict','period_conflict','record_not_found','locked'].includes(e.code)&&await refreshData(current)){account=state.user;completion?.refreshed(account)}
     }
     throw e;
   }finally{
@@ -947,7 +975,7 @@ function openVerification(id){
   openModal(`<div class="modal-head verification-dialog-head"><div><p class="verification-category">${esc(TYPES[r.type].label)} · ${esc(overviewDateParts(r.period)?.full||formatDate(r.period))}</p><h2>${esc(r.type==='decision'?t.decisionModalTitle:t.modalTitle)}</h2><p>${esc(t.modalIntro)}</p></div><div class="verification-dialog-art" aria-hidden="true"><img src="${esc(art.src)}" alt="" width="1254" height="1254" draggable="false"></div><button type="button" class="modal-close" data-close>×</button></div>
   <section class="verification-original"><p class="verification-original-label">${esc(t.originalActionLabel)}</p><blockquote>${esc(r.data.action||t.missingActionText)}</blockquote><dl><div><dt>${esc(t.expectedDateLabel)}</dt><dd>${esc(r.data.verifyDate?dailyCalendarDateLabel(r.data.verifyDate):t.expectedMissingText)}</dd></div><div><dt>${esc(t.actualDateLabel)}</dt><dd>${esc(t.actualAutoText)}</dd></div></dl></section>
   <form id="verify-form"><div class="field"><label for="verify-result">${esc(t.resultPrompt)}</label><textarea id="verify-result" name="result" required maxlength="6000"></textarea></div>${r.type==='decision'?`<div class="input-grid"><div class="field"><label for="verify-outcome">${esc(t.outcomePrompt)}</label><select id="verify-outcome" name="outcome" required><option value="">请选择</option><option>好</option><option>差</option></select></div><div class="field"><label for="verify-process">${esc(t.processPrompt)}</label><select id="verify-process" name="process" required><option value="">请选择</option><option>好</option><option>差</option></select></div></div><div class="subsection hidden" id="decision-advice" role="status"></div>`:''}<div class="field"><label for="verify-adjustment">${esc(t.adjustmentPrompt)}</label><textarea id="verify-adjustment" name="adjustment" required maxlength="6000"></textarea></div><div class="modal-actions"><button class="btn btn-ghost" type="button" data-close>${esc(t.cancelButton)}</button><button class="btn btn-primary" type="submit">${esc(t.submitButton)}</button></div></form>`,`verification-dialog type-${esc(r.type)}`);
-  if(r.type==='decision'){$('[name=outcome]').addEventListener('change',showAdvice);$('[name=process]').addEventListener('change',showAdvice);function showAdvice(){const advice=decisionAdvice($('[name=outcome]').value,$('[name=process]').value),el=$('#decision-advice');el.textContent=advice;el.classList.toggle('hidden',!advice)}}$('#verify-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,body=Object.fromEntries(new FormData(form)),task=dialogWriteTask(form);if(!task.begin())return;try{const {record}=await request(`/api/records/${id}/verify`,{method:'POST',body},task.current);if(!task.current())return;const i=state.records.findIndex(x=>x.id===id);if(i>=0)state.records[i]=record;else state.records.push(record);const stats=await request('/api/stats',{},task.current).catch(()=>null);if(!task.current())return;if(stats)state.stats=stats;task.finish();closeModal();toast('验证结果与实际时间已锁定');renderActions()}catch(err){if(task.current())toast(err.message,'error')}finally{task.finish()}})}
+  if(r.type==='decision'){$('[name=outcome]').addEventListener('change',showAdvice);$('[name=process]').addEventListener('change',showAdvice);function showAdvice(){const advice=decisionAdvice($('[name=outcome]').value,$('[name=process]').value),el=$('#decision-advice');el.textContent=advice;el.classList.toggle('hidden',!advice)}}$('#verify-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,body=Object.fromEntries(new FormData(form)),task=dialogWriteTask(form);if(!task.begin())return;try{const {record}=await request(`/api/records/${id}/verify`,{method:'POST',body:{...body,version:r.version}},task.current);if(!task.current())return;const i=state.records.findIndex(x=>x.id===id);if(i>=0)state.records[i]=record;else state.records.push(record);const stats=await request('/api/stats',{},task.current).catch(()=>null);if(!task.current())return;if(stats)state.stats=stats;task.finish();closeModal();toast('验证结果与实际时间已锁定');renderActions()}catch(err){if(task.current())toast(err.message,'error')}finally{task.finish()}})}
 
 
 function siteBackupSection(){return state.user.role==='superadmin'?`<section class="card workspace-panel site-backup-card"><div class="workspace-panel-head"><div><h2>整站迁移备份</h2></div><span class="badge verified">仅超级管理员</span></div><p class="workspace-panel-description">加密打包全部账户、复盘、设置、账户密码摘要与外部备份配置。</p><div class="backup-notice">整站恢复会完整替换当前站点资料并注销所有会话。适合在新服务器搭建完成后直接迁移，无需进入服务器执行命令。</div><div class="button-row workspace-panel-actions"><button class="btn btn-primary" id="site-backup-export">导出整站备份</button><label class="btn btn-ghost">恢复整站备份<input class="hidden" id="site-backup-file" type="file" accept=".shendu-site"></label></div><p class="help">整站文件使用独立密码进行 PBKDF2 + AES-256-GCM 整包加密；不会明文暴露用户名或数据统计。</p></section>`:''}
@@ -993,37 +1021,100 @@ async function renderBackup(){
   }catch(e){if(!current())return;renderMarkup(owner,`<div class="card workspace-panel workspace-empty"><div><h3>备份信息加载失败</h3><p>${esc(e.message)}</p><button class="btn btn-primary" id="backup-retry" type="button">重试</button></div></div>`);$('#backup-retry',owner).addEventListener('click',()=>renderBackup())}
 }
 
+// Both pickers share the same page. A slow file read must not displace a newer
+// selection, an open dialog or a reauthentication prompt.
+function beginBackupRead(input){
+  const page=input.closest('#backup-content'),account=state.user,visit=Symbol();
+  input.value='';
+  if(page?.isConnected&&!state.reauthOpen&&!$('#modal-root .modal'))page.backupReadOwner=visit;
+  const current=()=>input.isConnected&&page?.backupReadOwner===visit&&state.user===account&&!state.reauthOpen;
+  return {current,canOpen:()=>current()&&!$('#modal-root .modal')};
+}
+async function submitRestore(path,body,preview,task){
+  if(preview.restoreRevision!=null)body.restoreRevision=preview.restoreRevision;
+  let result;
+  try{result=await request(path,{method:'POST',body},task.current)}catch(error){
+    // A lost reply or broken JSON does not prove the transaction was rolled back.
+    const uncertain=error.code==='response_invalid'||error.status===408||error.status>=500||
+      ['TypeError','SyntaxError','AbortError','NetworkError','TimeoutError'].includes(error.name);
+    if(!uncertain)throw error;
+  }
+  if(result?.ok!==true)throw Object.assign(new Error('未收到恢复结果，请先重新加载并核对资料，再决定是否重新校验。'),{code:'backup_restore_unconfirmed'});
+}
+function restoreFailed(task,error,button,retryLabel){
+  if(!task.current())return;
+  if(error.code==='backup_preview_stale'||error.code==='backup_restore_unconfirmed'){
+    task.finish();closeModal();
+    toast(error.code==='backup_preview_stale'?'校验后资料已发生变化，请重新选择备份文件并校验。':error.message,'error');
+    return;
+  }
+  button.textContent=retryLabel;toast(error.message,'error');
+}
+async function refreshRestoredAccount(task){
+  if(!task.current())return;
+  let refreshed=false;
+  try{refreshed=await refreshData(task.current)}catch{/* The import was committed. Only retry the reads. */}
+  if(refreshed){
+    task.finish();closeModal(true);toast('备份已恢复');renderBackup();return;
+  }
+  if(!task.current())return;
+  task.finish();
+  openModal(`<div class="modal-head"><div><h2>备份已恢复</h2><p>暂时无法加载最新资料。请检查网络后重新加载，无需再次恢复。</p></div></div><div class="modal-actions"><button class="btn btn-primary" id="retry-restore-refresh">重新加载</button></div>`,'',true);
+  $('#retry-restore-refresh').addEventListener('click',async event=>{
+    const retry=dialogWriteTask(event.currentTarget);if(!retry.begin())return;
+    try{await refreshRestoredAccount(retry)}finally{retry.finish()}
+  });
+}
 function bindBackup(status,targets=[]){
-  $('#backup-password')?.addEventListener('click',()=>{openModal(`<div class="modal-head"><div><h2>${status.configured?'修改':'设置'}备份密码</h2><p>至少 15 个字符。服务器无法替你找回这个密码。</p></div><button class="modal-close" data-close>×</button></div><form id="backup-pass-form"><div class="field"><label>备份密码</label><input name="password" type="password" minlength="15" maxlength="128" required autocomplete="new-password"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary">保存密码</button></div></form>`);$('#backup-pass-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,body=Object.fromEntries(new FormData(form)),task=dialogWriteTask(form);if(!task.begin())return;try{await request('/api/backup/password',{method:'POST',body},task.current);if(!task.current())return;task.finish();closeModal();toast('备份密码已保存');renderBackup()}catch(err){if(task.current())toast(err.message,'error')}finally{task.finish()}})});
-  $('#backup-export')?.addEventListener('click',async event=>{const button=event.currentTarget,account=state.user,current=()=>button.isConnected&&state.user===account;if(button.disabled)return;try{button.disabled=true;button.textContent='正在加密…';const blob=await request('/api/backup/export',{method:'POST',body:{}},current);if(!current())return;downloadBlob(blob,`shendu-${today()}.shendu`);toast('个人加密备份已下载')}catch(error){if(current())toast(error.message,'error')}finally{button.disabled=false;button.textContent='导出 .shendu'}});
+  const targetHeaders=id=>{
+    const revision=targets.find(item=>item.id===id)?.revision;
+    return revision?{'X-Shendu-Target-Revision':revision}:undefined;
+  };
+  $('#backup-password')?.addEventListener('click',()=>{openModal(`<div class="modal-head"><div><h2>${status.configured?'修改':'设置'}备份密码</h2><p>至少 15 个字符。请妥善保存新旧密码，旧备份仍需原密码才能恢复。</p></div><button class="modal-close" data-close>×</button></div><form id="backup-pass-form"><div class="field"><label>备份密码</label><input name="password" type="password" minlength="15" maxlength="128" required autocomplete="new-password"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary">保存密码</button></div></form>`);$('#backup-pass-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,body=Object.fromEntries(new FormData(form)),task=dialogWriteTask(form);if(!task.begin())return;try{await request('/api/backup/password',{method:'POST',body:{...body,passwordRevision:status.passwordRevision}},task.current);if(!task.current())return;task.finish();closeModal();toast('备份密码已保存');renderBackup()}catch(err){if(task.current())toast(err.message,'error')}finally{task.finish()}})});
+  $('#backup-export')?.addEventListener('click',async event=>{
+    const button=event.currentTarget,account=state.user,current=()=>button.isConnected&&state.user===account;
+    if(button.disabled)return;
+    try{
+      button.disabled=true;button.textContent='正在加密…';
+      const blob=await request('/api/backup/export',{method:'POST',body:{passwordRevision:status.passwordRevision}},current);
+      if(current())downloadBackup(blob);
+    }catch(error){if(current())toast(error.message,'error')}finally{button.disabled=false;button.textContent='导出 .shendu'}
+  });
   $('#backup-file')?.addEventListener('change',async e=>{
-    const input=e.target,file=input.files[0],account=state.user,visit=Symbol();input.backupReadOwner=visit;
-    const current=()=>input.isConnected&&input.backupReadOwner===visit&&state.user===account;
-    input.value='';
-    if(!file)return;
+    const input=e.target,file=input.files[0],{current,canOpen}=beginBackupRead(input);
+    if(!file||!canOpen())return;
     if(file.size>36*1024*1024){toast('备份文件超过 36 MB，无法导入','error');return}
     try{
       toast('正在读取加密备份…');
       const encryptedBackup=await file.text();
-      if(!current()||state.reauthOpen)return;
+      if(!canOpen())return;
       if(!encryptedBackup.trim())throw new Error('备份文件为空');
       openModal(`<div class="modal-head"><div><h2>输入这份备份的密码</h2><p>${esc(file.name)} · 如果这是修改密码前生成的旧备份，请填写生成它时使用的旧密码。</p></div><button class="modal-close" data-close>×</button></div><form id="restore-password-form"><div class="field"><label>备份密码</label><input name="password" type="password" minlength="15" maxlength="256" required autocomplete="current-password"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>取消</button><button type="submit" class="btn btn-primary">校验备份</button></div></form>`);
       $('#restore-password-form').addEventListener('submit',async ev=>{
-        ev.preventDefault();
+        ev.preventDefault();if(!current())return;
         const submit=$('#restore-password-form button[type="submit"]');
         const password=String(new FormData(ev.currentTarget).get('password')||'');
         const task=dialogWriteTask(ev.currentTarget);if(!task.begin())return;
         try{
           submit.disabled=true;submit.textContent='正在校验…';
           const preview=await request('/api/data/inspect',{method:'POST',body:{encryptedBackup,password}},task.current);
-          if(!task.current())return;task.finish();
+          if(!task.current())return;
+          if(!Number.isSafeInteger(preview?.count)||!preview.counts||!Number.isSafeInteger(preview.counts.record??0))throw new Error('未收到有效的备份预览，请重新校验。');
+          task.finish();
           const crossAccount=preview.requiresOwnerConfirmation===true;
           const dateMarksSummary=Number.isSafeInteger(preview.dateMarks)
             ? `纪念日、生日与倒计时共 ${preview.dateMarks} 条。安全合并会保留已有日期列表。完整恢复会${preview.dateMarks===0?'清空当前日期列表':'用备份中的日期替换当前列表'}。`
             : '这份备份未包含日期记录，恢复时会保留现有日期列表。';
           openModal(`<div class="modal-head"><div><h2>恢复前确认</h2><p>备份已通过密码、完整性与账户归属校验。</p></div><button class="modal-close" data-close>×</button></div><div class="lock-summary">备份所属账户：${esc(preview.ownerUsername||'无法识别')}<br>当前登录账户：${esc(state.user.username)}<br>导出时间：${esc(beijingDateTime(preview.exportedAt)||preview.exportedAt||'未记录')}<br>总条目：${preview.count}<br>复盘记录：${preview.counts.record||0}${preview.finance?`<br>财务账目：${Number(preview.finance.entries)||0} 条 · 回收站 ${Number(preview.finance.deleted)||0} 条<br>压缩凭证：${Number(preview.finance.receipts)||0} 张（图片本体保存在外部存储）`:"<br>旧备份未含财务，恢复时保留现有账本"}<br>${dateMarksSummary}</div>${crossAccount?`<div class="backup-notice">检测到备份账户与当前账户不同。为防止误恢复，请重新输入备份所属用户名和生成这份文件时使用的备份密码。</div><div class="input-grid"><div class="field"><label for="source-backup-username">备份所属用户名</label><input id="source-backup-username" maxlength="32" required autocomplete="username" placeholder="输入 ${esc(preview.ownerUsername||'原用户名')}"></div><div class="field"><label for="source-backup-password">该文件的备份密码</label><input id="source-backup-password" type="password" minlength="15" maxlength="256" required autocomplete="current-password"></div></div>`:''}<div class="field" style="margin-top:16px"><label>恢复方式</label><select id="restore-mode"><option value="merge">安全合并：保留较新的记录</option><option value="replace">完整恢复（替换当前账户中对应的资料）</option></select></div><div class="modal-actions"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-red" id="apply-restore">开始恢复</button></div>`);
-          $('#apply-restore').addEventListener('click',async()=>{
-            const button=$('#apply-restore'),mode=$('#restore-mode').value;
+          const summary=$('#modal-root .lock-summary'),{merge,replace}=preview;
+          if(merge&&[merge.create,merge.update,merge.skip].every(Number.isSafeInteger))
+            summary.append(document.createElement('br'),`安全合并将新增 ${merge.create} 条复盘、更新 ${merge.update} 条、跳过 ${merge.skip} 条。`);
+          if(replace&&[replace.deleteExisting,replace.import].every(Number.isSafeInteger))
+            summary.append(document.createElement('br'),`完整恢复会删除现有 ${replace.deleteExisting} 条复盘，再导入 ${replace.import} 条。`);
+          if(preview.unsupportedFields?.length)summary.append(document.createElement('br'),'备份中有当前版本不支持的字段，恢复时会忽略。');
+          $('#apply-restore').addEventListener('click',async event=>{
+            if(!current()||!event.currentTarget.isConnected)return;
+            const button=event.currentTarget,mode=$('#restore-mode').value;
             if(button.disabled)return;
             const restore=dialogWriteTask(button);
             try{
@@ -1032,67 +1123,93 @@ function bindBackup(status,targets=[]){
               if(crossAccount&&(!sourceUsername||!restorePassword))throw new Error('请输入备份所属用户名和该文件的备份密码');
               if(!restore.begin())return;
               button.disabled=true;button.textContent='正在恢复…';
-              await request('/api/data/import',{method:'POST',body:{encryptedBackup,password:restorePassword,sourceUsername,mode,confirmation:mode==='replace'?'RESTORE':undefined}},restore.current);
-              if(!restore.current()||!await refreshData(restore.current))return;
-              restore.finish();closeModal();toast('备份已恢复');renderBackup();
-            }catch(err){if(restore.current()){button.textContent='开始恢复';toast(err.message,'error')}}finally{restore.finish()}
+              const body={encryptedBackup,password:restorePassword,sourceUsername,mode,confirmation:mode==='replace'?'RESTORE':undefined};
+              await submitRestore('/api/data/import',body,preview,restore);
+              await refreshRestoredAccount(restore);
+            }catch(err){restoreFailed(restore,err,button,'开始恢复')}finally{restore.finish()}
           });
         }catch(err){if(task.current()){submit.textContent='校验备份';toast(err.message,'error')}}finally{task.finish()}
       });
-    }catch(err){if(current())toast(err.message,'error')}
+    }catch(err){if(canOpen())toast(err.message,'error')}
   });
   $('#add-target')?.addEventListener('click',()=>openTargetModal());$$('[data-target-edit]').forEach(b=>b.addEventListener('click',()=>openTargetModal(targets.find(t=>t.id===b.dataset.targetEdit))));
-  $$('[data-target-test]').forEach(b=>b.addEventListener('click',()=>targetAction(b.dataset.targetTest,'test',b)));$$('[data-target-run]').forEach(b=>b.addEventListener('click',()=>targetAction(b.dataset.targetRun,'run',b)));$$('[data-target-delete]').forEach(b=>b.addEventListener('click',()=>{
+  $$('[data-target-test]').forEach(b=>b.addEventListener('click',()=>targetAction(b.dataset.targetTest,'test',b,targetHeaders(b.dataset.targetTest))));$$('[data-target-run]').forEach(b=>b.addEventListener('click',()=>targetAction(b.dataset.targetRun,'run',b,{...targetHeaders(b.dataset.targetRun),...(status.passwordRevision?{'X-Shendu-Backup-Revision':status.passwordRevision}:{})})));$$('[data-target-delete]').forEach(b=>b.addEventListener('click',()=>{
     openModal(`<div class="modal-head"><div><h2>删除这个备份目标？</h2><p>删除后，系统将不再向这个目标发送备份。</p></div><button class="modal-close" data-close>×</button></div><div class="backup-notice">此操作仅移除连接配置，已经保存在远端的备份文件不会被删除。</div><div class="modal-actions"><button class="btn btn-ghost" type="button" data-close>取消</button><button class="btn btn-red" type="button" id="delete-target-confirm">确认删除目标</button></div>`);
     $('#delete-target-confirm').addEventListener('click',async e=>{
       const button=e.currentTarget;if(button.disabled)return;
       const task=dialogWriteTask(button);if(!task.begin())return;
-      try{await request(`/api/backup/targets/${b.dataset.targetDelete}`,{method:'DELETE'},task.current);if(task.current()){task.finish();closeModal();toast('目标已删除');renderBackup()}}
+      const headers=targetHeaders(b.dataset.targetDelete);
+      try{await request(`/api/backup/targets/${b.dataset.targetDelete}`,{method:'DELETE',...(headers?{headers}:{})},task.current);if(task.current()){task.finish();closeModal();toast('目标已删除');renderBackup()}}
       catch(err){if(task.current())toast(err.message,'error')}
       finally{task.finish()}
     });
   }));
   bindSiteBackup();
 }
-function downloadBlob(blob,filename){const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function downloadBackup(blob,site=false){
+  const suffix=crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8,'0');
+  const stamp=`${today()}-${suffix}`;
+  downloadBlob(blob,site?`shendu-site-${stamp}.shendu-site`:`shendu-${stamp}.shendu`);
+  toast(document.documentElement.dataset.shenduClient==='iphone'
+    ? '备份已生成，请在系统菜单中选择“存储到文件”'
+    : '已发起备份下载，请确认文件已保存');
+}
+function downloadBlob(blob,filename){
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  try{link.href=url;link.download=filename;document.body.append(link);link.click()}
+  finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}
+}
 function bindSiteBackup(){
   $('#site-backup-export')?.addEventListener('click',()=>{
+    const account=state.user;
     openModal(`<div class="modal-head"><div><h2>导出整站加密备份</h2><p>文件包含本站全部账户与资料，请设置独立密码并妥善保存。</p></div><button class="modal-close" data-close>×</button></div><form id="site-export-form"><div class="field"><label for="site-current-password">当前超级管理员登录密码</label><input id="site-current-password" name="currentPassword" type="password" minlength="15" maxlength="128" required autocomplete="current-password"></div><div class="input-grid"><div class="field"><label for="site-export-password">整站备份密码</label><input id="site-export-password" name="backupPassword" type="password" minlength="15" maxlength="128" required autocomplete="new-password"></div><div class="field"><label for="site-export-password-confirm">再次输入整站备份密码</label><input id="site-export-password-confirm" name="backupPasswordConfirm" type="password" minlength="15" maxlength="128" required autocomplete="new-password"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary" type="submit">生成并下载</button></div></form>`);
     $('#site-export-form').addEventListener('submit',async event=>{
-      event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),values=Object.fromEntries(new FormData(form));
+      event.preventDefault();if(state.user!==account)return;
+      const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),values=Object.fromEntries(new FormData(form));
       if(values.backupPassword!==values.backupPasswordConfirm){toast('两次输入的整站备份密码不一致','error');return}
       const task=dialogWriteTask(form);if(!task.begin())return;
-      try{button.disabled=true;button.textContent='正在加密整站资料…';const blob=await request('/api/admin/site-backup/export',{method:'POST',body:{currentPassword:values.currentPassword,backupPassword:values.backupPassword}},task.current);if(!task.current())return;downloadBlob(blob,`shendu-site-${today()}.shendu-site`);task.finish();closeModal();toast('整站加密备份已下载')}
+      try{button.disabled=true;button.textContent='正在加密整站资料…';const blob=await request('/api/admin/site-backup/export',{method:'POST',body:{currentPassword:values.currentPassword,backupPassword:values.backupPassword}},task.current);if(!task.current())return;downloadBackup(blob,true);task.finish();closeModal()}
       catch(error){if(task.current()){button.textContent='生成并下载';toast(error.message,'error')}}finally{task.finish()}
     });
   });
   $('#site-backup-file')?.addEventListener('change',async event=>{
-    const input=event.target,file=input.files[0],account=state.user,visit=Symbol();input.backupReadOwner=visit;input.value='';if(!file)return;
-    const current=()=>input.isConnected&&input.backupReadOwner===visit&&state.user===account;
+    const input=event.target,file=input.files[0],{current,canOpen}=beginBackupRead(input);
+    if(!file||!canOpen())return;
     if(file.size>128*1024*1024){toast('整站备份超过 128 MB，无法通过网页恢复','error');return}
     try{
-      toast('正在读取整站加密备份…');const encryptedBackup=await file.text();if(!current()||state.reauthOpen)return;if(!encryptedBackup.trim())throw new Error('整站备份文件为空');
+      toast('正在读取整站加密备份…');const encryptedBackup=await file.text();if(!canOpen())return;if(!encryptedBackup.trim())throw new Error('整站备份文件为空');
       openModal(`<div class="modal-head"><div><h2>校验整站备份</h2><p>${esc(file.name)} · 输入生成这份整站备份时设置的密码。</p></div><button class="modal-close" data-close>×</button></div><form id="site-inspect-form"><div class="field"><label for="site-restore-password">整站备份密码</label><input id="site-restore-password" name="backupPassword" type="password" minlength="15" maxlength="256" required autocomplete="current-password"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary" type="submit">校验整站备份</button></div></form>`);
       $('#site-inspect-form').addEventListener('submit',async inspectEvent=>{
-        inspectEvent.preventDefault();const inspectForm=inspectEvent.currentTarget,inspectButton=inspectForm.querySelector('button[type="submit"]'),backupPassword=String(new FormData(inspectForm).get('backupPassword')||'');
+        inspectEvent.preventDefault();if(!current())return;
+        const inspectForm=inspectEvent.currentTarget,inspectButton=inspectForm.querySelector('button[type="submit"]'),backupPassword=String(new FormData(inspectForm).get('backupPassword')||'');
         const task=dialogWriteTask(inspectForm);if(!task.begin())return;
         try{
           inspectButton.disabled=true;inspectButton.textContent='正在校验…';const preview=await request('/api/admin/site-backup/inspect',{method:'POST',body:{encryptedBackup,backupPassword}},task.current);
-          if(!task.current())return;task.finish();
+          if(!task.current())return;
+          if(!['users','records','settings','targets'].every(key=>Number.isSafeInteger(preview?.[key])))throw new Error('未收到有效的整站备份预览，请重新校验。');
+          task.finish();
           const dateMarksSummary=preview.legacyDateMarksPreserved===true||!Number.isSafeInteger(preview.dateMarks)
             ? '这份备份未包含日期记录，恢复时会保留同一账户的现有日期列表。'
             : `纪念日、生日与倒计时共 ${preview.dateMarks} 条。恢复时会${preview.dateMarks===0?'清空现有日期列表':'用备份中的日期替换现有列表'}。`;
           openModal(`<div class="modal-head"><div><h2>确认恢复整站资料</h2><p>备份已通过密码与完整性校验。恢复完成后所有账户都会退出登录。</p></div><button class="modal-close" data-close>×</button></div><div class="lock-summary">创建时间：${esc(beijingDateTime(preview.createdAt)||preview.createdAt||'未记录')}<br>账户：${preview.users} 个<br>复盘记录：${preview.records} 条<br>设置：${preview.settings} 项<br>外部备份目标：${preview.targets} 个<br>财务账目：${Number(preview.financeEntries)||0} 条 · 压缩凭证 ${Number(preview.financeReceipts)||0} 张<br>${preview.legacyFinancePreserved?"旧备份未含财务，保留同一账户的现有账本":"账目和图片关联会恢复，外部图片本体需由原存储继续提供"}<br>${dateMarksSummary}</div><div class="backup-notice">此操作会删除当前站点的全部账户与资料，再恢复备份中的完整数据。请确认你保存了当前站点所需内容。</div><form id="site-restore-form"><div class="field"><label for="site-restore-current-password">当前超级管理员登录密码</label><input id="site-restore-current-password" name="currentPassword" type="password" minlength="15" maxlength="128" required autocomplete="current-password"></div><div class="field"><label for="site-restore-confirmation">输入“恢复全部资料”确认</label><input id="site-restore-confirmation" name="confirmationText" required autocomplete="off" placeholder="恢复全部资料"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>取消</button><button class="btn btn-red" type="submit">完整恢复本站</button></div></form>`);
           $('#site-restore-form').addEventListener('submit',async restoreEvent=>{
-            restoreEvent.preventDefault();const restoreForm=restoreEvent.currentTarget,restoreButton=restoreForm.querySelector('button[type="submit"]'),values=Object.fromEntries(new FormData(restoreForm));
+            restoreEvent.preventDefault();if(!current())return;
+            const restoreForm=restoreEvent.currentTarget,restoreButton=restoreForm.querySelector('button[type="submit"]'),values=Object.fromEntries(new FormData(restoreForm));
             if(String(values.confirmationText||'').trim()!=='恢复全部资料'){toast('请输入“恢复全部资料”后再继续','error');return}
             const restore=dialogWriteTask(restoreForm);if(!restore.begin())return;
-            try{restoreButton.disabled=true;restoreButton.textContent='正在恢复全部资料…';await request('/api/admin/site-backup/restore',{method:'POST',body:{encryptedBackup,backupPassword,currentPassword:values.currentPassword,confirmation:'RESTORE_SITE'}},restore.current);if(!restore.current())return;restore.finish();closeModal();state.user=null;toast('整站资料已恢复，即将返回登录页');setTimeout(()=>{if(state.user===null)location.assign('/')},1200)}
-            catch(error){if(restore.current()){restoreButton.textContent='完整恢复本站';toast(error.message,'error')}}finally{restore.finish()}
+            try{
+              restoreButton.disabled=true;restoreButton.textContent='正在恢复全部资料…';
+              const body={encryptedBackup,backupPassword,currentPassword:values.currentPassword,confirmation:'RESTORE_SITE'};
+              await submitRestore('/api/admin/site-backup/restore',body,preview,restore);
+              if(!restore.current())return;
+              restore.finish();browserNavigation.reset();renderAuth();
+              renderMarkup($('#app'),'<main class="connection-screen" role="status">整站资料已恢复，正在返回登录页…</main>');
+              toast('整站资料已恢复，请重新登录');await init();
+            }catch(error){restoreFailed(restore,error,restoreButton,'完整恢复本站')}finally{restore.finish()}
           });
         }catch(error){if(task.current()){inspectButton.textContent='校验整站备份';toast(error.message,'error')}}finally{task.finish()}
       });
-    }catch(error){if(current())toast(error.message,'error')}
+    }catch(error){if(canOpen())toast(error.message,'error')}
   });
 }
 function backupScheduleFields(target={}){
@@ -1122,12 +1239,12 @@ function openTargetModal(existing=null){
     const schedule=fd.get('schedule'),time=$('[name="scheduleTime"]',form).value;
     const body={name:fd.get('name'),kind,schedule,scheduleTime:schedule==='manual'?(time||'02:00'):time,scheduleWeekday:Number($('[name="scheduleWeekday"]',form).value)||1,config};
     const task=dialogWriteTask(form);if(!task.begin())return;
-    try{await request(existing?`/api/backup/targets/${existing.id}`:'/api/backup/targets',{method:existing?'PATCH':'POST',body},task.current);if(!task.current())return;task.finish();closeModal();toast('外部目标与备份计划已保存');renderBackup()}
+    try{await request(existing?`/api/backup/targets/${existing.id}`:'/api/backup/targets',{method:existing?'PATCH':'POST',body:existing?.revision?{...body,revision:existing.revision}:body},task.current);if(!task.current())return;task.finish();closeModal();toast('外部目标与备份计划已保存');renderBackup()}
     catch(error){if(task.current())toast(error.message,'error')}finally{task.finish()}
   });
 }
 
-async function targetAction(id,action,button){const page=$('#backup-content'),account=state.user,current=()=>page?.isConnected&&state.user===account;if(!current()||button?.disabled)return;const controls=button?$$('button',button.closest('.backup-target')):[],disabled=controls.map(control=>control.disabled);controls.forEach(control=>{control.disabled=true});try{toast(action==='test'?'正在测试连接…':'正在生成并上传加密备份…');await request(`/api/backup/targets/${id}/${action}`,{method:'POST'},current);if(!current())return;toast(action==='test'?'连接测试成功':'外部备份完成');if(!$('#modal-root .modal'))renderBackup()}catch(e){if(current())toast(e.message,'error')}finally{controls.forEach((control,index)=>{control.disabled=disabled[index]})}}
+async function targetAction(id,action,button,headers={}){const page=$('#backup-content'),account=state.user,current=()=>page?.isConnected&&state.user===account;if(!current()||button?.disabled)return;const controls=button?$$('button',button.closest('.backup-target')):[],disabled=controls.map(control=>control.disabled);controls.forEach(control=>{control.disabled=true});try{toast(action==='test'?'正在测试连接…':'正在上传并读回校验加密备份…');await request(`/api/backup/targets/${id}/${action}`,{method:'POST',headers},current);if(!current())return;toast(action==='test'?'连接测试成功':'外部备份完成');if(!$('#modal-root .modal'))renderBackup()}catch(e){if(current())toast(e.message,'error')}finally{controls.forEach((control,index)=>{control.disabled=disabled[index]})}}
 
 
 function accountSecurityHtml(){
@@ -1321,7 +1438,7 @@ function renderSettings(){
 }
 function bindMotionPreferences(){
   const form=$('#motion-form'),account=state.user;let saving=false;
-  const current=()=>form.isConnected&&state.user===account;
+  const current=()=>form.isConnected&&(state.user===account||Boolean(account.id&&state.user?.id===account.id));
   const clampGlass=v=>{const n=Number(v);return Number.isFinite(n)?Math.min(90,Math.max(10,Math.round(n))):42};
   const savedGlass=()=>clampGlass(state.theme?.glassOpacity);
   const opacityInput=$('[name="glassOpacity"]',form),opacityOut=$('[data-glass-opacity-value]',form),resetBtn=$('[data-glass-opacity-reset]',form);
@@ -1338,7 +1455,7 @@ function bindMotionPreferences(){
     event.preventDefault();if(saving||state.saving||!current())return;
     const values=new FormData(form),theme={...state.theme,reduceMotion:values.get('reduceMotion')==='on',reviewWheelNavigation:values.get('reviewWheelNavigation')==='on',glassOpacity:clampGlass(values.get('glassOpacity'))},fieldset=$('fieldset',form);
     saving=true;state.settingsWriteOwner=form;state.saving=true;form.setAttribute('aria-busy','true');fieldset.disabled=true;
-    try{const result=await request('/api/settings',{method:'PUT',body:{theme}},current);if(!current())return;state.theme=result.theme||theme;state.dirty=false;applyTheme(state.theme);syncUi();toast('偏好已保存')}
+    try{const result=await request('/api/settings',{method:'PUT',body:{theme,expectedTheme:state.theme}},current);if(!current())return;state.theme=result.theme||theme;state.dirty=false;applyTheme(state.theme);syncUi();toast('偏好已保存')}
     catch(error){if(current())toast(error.message,'error')}
     finally{saving=false;if(state.settingsWriteOwner===form){state.saving=false;delete state.settingsWriteOwner}if(form.isConnected){form.removeAttribute('aria-busy');fieldset.disabled=false}}
   });
@@ -1374,7 +1491,7 @@ function renderStageSettings(){
 }
 function bindStageSettings(actionTemplate){
   const form=$('#stage-form'),account=state.user,legacyShowQuarter=state.stage.showQuarter;let pending=false;
-  const current=()=>form.isConnected&&state.user===account;
+  const current=()=>form.isConnected&&(state.user===account||Boolean(account.id&&state.user?.id===account.id));
   const leave=()=>attemptNavigate(()=>navigate('settings'));
   $('#stage-settings-back').addEventListener('click',leave);$('#stage-settings-cancel').addEventListener('click',leave);
   form.addEventListener('input',()=>{state.dirty=true});form.addEventListener('change',()=>{state.dirty=true});
@@ -1413,7 +1530,7 @@ function bindStageSettings(actionTemplate){
     if(!form.checkValidity()){const invalid=$('input:invalid,textarea:invalid,select:invalid',form);for(let parent=invalid?.parentElement;parent&&parent!==form;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;invalid?.focus();form.reportValidity();return}
     const f=new FormData(form),reviewTemplates=Object.fromEntries(Object.keys(TYPES).map(type=>[type,{...Object.fromEntries($$(`[data-review-template="${type}"]`,form).map(input=>[input.dataset.templateKey,input.value.trim()])),questions:readTemplateQuestions($(`[data-template-type="${type}"]`,form)),disabledFields:$$('[data-include-field]',$(`[data-template-type="${type}"]`,form)).filter(input=>!input.checked).map(input=>input.dataset.includeField)}])),actionPrompts=Object.fromEntries($$('[data-action-template]',form).map(input=>[input.dataset.templateKey,input.value.trim()])),savedActionTemplate={...actionTemplate,...actionPrompts},stage={name:f.get('name'),startDate:f.get('startDate'),days:Number(f.get('days')),focus:f.get('focus'),sleepTarget:Number(f.get('sleepTarget')),energyTarget:Number(f.get('energyTarget')),showQuarter:legacyShowQuarter,metrics:$$('[data-stage-metric]',form).map(row=>({id:row.dataset.stageMetric,name:$('[data-metric-name]',row).value,target:$('[data-metric-target]',row).value})),reviewTemplates,actionTemplate:savedActionTemplate};
     pending=true;state.settingsWriteOwner=form;state.saving=true;form.setAttribute('aria-busy','true');$('fieldset',form).disabled=true;
-    try{const result=await request('/api/settings',{method:'PUT',body:{stage}},current);if(!current())return;state.stage=result.stage||stage;state.dirty=false;toast('阶段与内容设置已保存');navigate('settings')}
+    try{const result=await request('/api/settings',{method:'PUT',body:{stage,expectedStage:state.stage}},current);if(!current())return;state.stage=result.stage||stage;state.dirty=false;toast('阶段与内容设置已保存');navigate('settings')}
     catch(error){if(current())toast(error.message,'error')}
     finally{pending=false;if(state.settingsWriteOwner===form){state.saving=false;delete state.settingsWriteOwner}if(form.isConnected){form.removeAttribute('aria-busy');$('fieldset',form).disabled=false}}
   });
@@ -1422,7 +1539,7 @@ function bindStageSettings(actionTemplate){
 function bindAccountSecurity(){
   const form=$('#password-form'),logout=$('#logout'),account=state.user;
   let pending=false;
-  const current=()=>form.isConnected&&state.user===account;
+  const current=()=>form.isConnected&&(state.user===account||Boolean(account.id&&state.user?.id===account.id));
   const busy=value=>{pending=value;if(value){state.accountWriteOwner=form;state.saving=true;form.setAttribute('aria-busy','true')}else{if(state.accountWriteOwner===form){state.saving=false;delete state.accountWriteOwner}form.removeAttribute('aria-busy')}$('fieldset',form).disabled=value;logout.disabled=value};
   const finish=()=>{if(current())busy(false);else if(state.accountWriteOwner===form){state.saving=false;delete state.accountWriteOwner}};
   form.addEventListener('click',event=>{const toggle=event.target.closest('[data-toggle-password]');if(!toggle||pending)return;const input=$('input',toggle.closest('.password-input-wrap'));if(!input)return;const show=input.type==='password';input.type=show?'text':'password';toggle.textContent=show?'隐藏':'显示';toggle.setAttribute('aria-label',show?'隐藏密码':'显示密码')});
@@ -1437,7 +1554,7 @@ function bindAccountSecurity(){
     if(pending||!current())return;
     if(state.dirty){toast('请先保存或放弃当前修改','error');return}
     busy(true);
-    try{await request('/api/auth/logout',{method:'POST'});if(current()){browserNavigation.reset();await init()}}
+    try{await request('/api/auth/logout',{method:'POST'},current);if(current()){browserNavigation.reset();await init()}}
     catch(error){if(current())toast(error.message,'error')}
     finally{finish()}
   });
@@ -1465,7 +1582,7 @@ function openModal(content,size='',persistent=false){
   setTimeout(()=>($('.modal input:not([type="hidden"]):not([readonly]):not(:disabled),.modal textarea:not([readonly]):not(:disabled),.modal select:not(:disabled)',root)||$('.modal button:not(.modal-close):not(:disabled)',root)||$('.modal button:not(:disabled)',root))?.focus(),0);
 }
 
-function closeModal(force=false){const root=$('#modal-root');if(!force&&(root.dataset.persistent==='1'||$('.modal[data-review-lock-busy]',root)))return;const cancelled=root.navigationCancel;delete root.navigationCancel;dismissDialog(root);root.dataset.persistent='0';syncOverlayBackground();if(modalReturnFocus?.isConnected)modalReturnFocus.focus({preventScroll:true});modalReturnFocus=null;cancelled?.()}
+function closeModal(force=false){const root=$('#modal-root');if(!force&&(root.dataset.persistent==='1'||$('.modal[data-review-lock-busy]',root)))return;const cancelled=root.navigationCancel;delete root.navigationCancel;dismissDialog(root);root.dataset.persistent='0';syncOverlayBackground();if(modalReturnFocus?.isConnected)modalReturnFocus.focus({preventScroll:true});modalReturnFocus=null;cancelled?.();state.resumeSync?.()}
 
 function attemptNavigate(next,onCancel=()=>{}){
   if(state.saving||state.reauthOpen){toast('请先完成当前操作，再切换页面。','info');onCancel();return}
@@ -1508,7 +1625,102 @@ function navigate(route){
  renderReview('daily');
 }
 
-async function refreshData(isCurrent=()=>true){const account=state.user,current=()=>state.user===account&&isCurrent();const [me,rec,stats]=await Promise.all([request('/api/me',{},current),request('/api/records',{},current),request('/api/stats',{},current)]);if(!current())return false;state.user=me.user;state.stage=me.stage;state.theme=me.theme;state.records=rec.records;state.stats=stats;applyTheme(state.theme);return true}
+async function refreshData(isCurrent=()=>true,foreground=false){
+  const account=state.user,owner=Symbol('refresh');
+  state.refreshOwner=owner;
+  const current=()=>state.refreshOwner===owner&&state.user===account&&isCurrent();
+  const mismatch=()=>{
+    if(!state.reauthOpen)sessionExpired();
+    throw Object.assign(new Error('当前登录账户已变更，请重新登录'),{status:401});
+  };
+  const checkedRows=rows=>{
+    if(!Array.isArray(rows))throw new Error('复盘列表不完整，请重新加载');
+    if(rows.some(row=>row.user_id!=null&&row.user_id!==account.id))mismatch();
+    return rows;
+  };
+  try{
+    const [me,rec,stats]=await Promise.all([
+      request(foreground?'/api/me?sync=1':'/api/me',{},current),
+      foreground?null:request('/api/records',{},current),
+      request('/api/stats',{},current)
+    ]);
+    if(!current())return false;
+    if(!account?.id||me.user?.id!==account.id)mismatch();
+    let records=state.records;
+    if(foreground){
+      // The index avoids downloading the entire journal on every return to the app.
+      const cached=new Map(state.records.map(record=>[record.id,record]));
+      const unchanged=rows=>Array.isArray(rows)&&rows.length===cached.size&&rows.every(row=>{
+        const saved=cached.get(row.id);
+        return saved&&row.version===saved.version&&row.updated_at===saved.updated_at;
+      });
+      if(!unchanged(me.reviewIndex)){
+        const result=await request('/api/records',{},current);
+        if(!current())return false;
+        const rows=checkedRows(result.records);
+        if(!unchanged(rows))records=rows;
+      }
+      if(records===state.records&&JSON.stringify([me.user,me.stage,me.theme,stats])===JSON.stringify([account,state.stage,state.theme,state.stats]))return false;
+    }else records=checkedRows(rec.records);
+    state.user=me.user;state.stage=me.stage;state.theme=me.theme;
+    state.records=records;state.stats=stats;applyTheme(state.theme);
+    return true;
+  }finally{
+    if(state.refreshOwner===owner)delete state.refreshOwner;
+  }
+}
+
+function bindForegroundSync(){
+  const readPages={overview:renderOverview,history:renderHistory,actions:renderActions};
+  let pending=null,timer,away=document.hidden;
+  const resume=async()=>{
+    const visit=pending,route=state.route,page=$('#main-content');
+    const current=()=>pending===visit&&state.bootOwner===visit.boot&&state.user?.id===visit.id&&
+      page?.isConnected&&page===$('#main-content')&&route===state.route&&!document.hidden&&
+      !state.dirty&&!state.saving&&!state.reauthOpen&&!$('#modal-root .modal')&&
+      !document.activeElement?.matches('input,textarea,select,[contenteditable=true]');
+    if(!visit||!current())return;
+    const dates=$('#date-marks-workspace')?.dateMarksController,finance=$('#finance-workspace')?.financeController;
+    if(!readPages[route]&&!dates&&!finance)return;
+    try{
+      // Finance and calendar screens also share the archive used by the next navigation.
+      const changed=await refreshData(current,true);
+      if(!current())return;
+      if(finance)await finance.refresh(current);
+      else if(dates)await dates.refresh(current,state.records.filter(r=>r.type==='daily').map(({period,status})=>({period,status})));
+      else if(changed){
+        pending=null;
+        const top=window.scrollY;
+        readPages[route]();
+        window.scrollTo({top,behavior:'instant'});
+        return;
+      }
+      if(current())pending=null;
+    }catch{
+      if(current()){pending=null;toast('同步未完成，已保留当前内容。请检查网络后重试。','info')}
+    }
+  };
+  // Defer until an editor or modal has been left; multiple foreground events share one read.
+  state.resumeSync=()=>{
+    if(pending&&(state.bootOwner!==pending.boot||state.user?.id!==pending.id))pending=null;
+    if(!pending||document.hidden)return;
+    clearTimeout(timer);timer=setTimeout(resume,120);
+  };
+  const leave=()=>{away=true;pending=null;clearTimeout(timer)};
+  const enter=()=>{
+    if(document.hidden||!away)return;
+    away=false;
+    if(!state.user?.id||!$('#main-content'))return;
+    pending={id:state.user.id,boot:state.bootOwner};
+    state.resumeSync();
+  };
+  document.addEventListener('visibilitychange',()=>document.hidden?leave():enter());
+  document.addEventListener('focusout',event=>{if(event.target.id==='history-search')state.resumeSync()});
+  window.addEventListener('blur',leave);
+  window.addEventListener('focus',enter);
+  window.addEventListener('online',()=>{away=true;enter()});
+  window.addEventListener('pageshow',event=>{if(event.persisted){away=true;enter()}});
+}
 function openAccountReminder(current, manual=false) {
   if (!current() || state.reauthOpen || $('#modal-root .modal')) return;
   const day = today();
@@ -1549,6 +1761,7 @@ function startApp(view = null) {
     getRoute:()=>state.route
   });
   document.addEventListener('keydown',saveShortcut);
+  bindForegroundSync();
   initializeToasts($('#toast-root'));
   init();
 }
