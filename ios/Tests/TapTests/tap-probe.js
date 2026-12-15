@@ -126,6 +126,7 @@ async function checkInput(field, [scene, text]) {
     throw new Error('Chapter bar still showing while writing');
   } else {
     const back = exit.getBoundingClientRect();
+    const glyph = exit.querySelector('svg')?.getBoundingClientRect();
     const style = getComputedStyle(exit);
     const safeTop = parseFloat(getComputedStyle(document.querySelector('#app > .app-shell')).paddingTop);
     // Use a single coordinate space for both controls. WebKit may have
@@ -133,7 +134,9 @@ async function checkInput(field, [scene, text]) {
     const visible = [0, top].some(origin => fits(origin) && back.top >= origin + safeTop - 1 &&
       back.top < origin + height / 3 && back.bottom <= box.top + 1);
     if (!visible || exit.hasAttribute('data-ios-material') || style.position !== 'fixed' ||
-        getComputedStyle(exit, '::before').content === 'none' ||
+        !glyph || glyph.width < 18 || glyph.height < 18 ||
+        Math.abs((glyph.left + glyph.right - back.left - back.right) / 2) > 1 ||
+        Math.abs((glyph.top + glyph.bottom - back.top - back.bottom) / 2) > 1 ||
         style.visibility !== 'visible' || Number(style.opacity) === 0 || style.pointerEvents === 'none' ||
         back.width < 44 || back.height < 44 || back.left < 0 || back.right > innerWidth / 3) {
       throw new Error('Missing or overlapping WebKit exit ' +

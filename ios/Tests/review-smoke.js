@@ -39,6 +39,7 @@ async function reviewGlass(exit) {
         exit.getAttribute('aria-label') === '返回', 'Expected one original review exit');
   const style = getComputedStyle(exit);
   check(style.transitionDuration === '0s', 'Keyboard pan must not animate the glass hit target');
+  check(exit.querySelector('svg')?.getClientRects().length === 0, 'Duplicate arrow below the system material');
   check(style.position === 'fixed' && rect.width >= 44 && rect.height >= 44 &&
         Math.abs(rect.width - rect.height) < 1 && rect.left >= 0 && rect.left < innerWidth / 4 &&
         rect.top >= safeTop - 1 && rect.top < innerHeight / 4, 'Misplaced glass review exit');

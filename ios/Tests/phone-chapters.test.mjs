@@ -88,6 +88,9 @@ for (const type of ['daily', ...Object.keys(EXTENDED_FLOW)]) {
     assert.equal($('.mobile-chapter-tabs'), null);
     assert.equal($('.daily-top-actions [data-daily-exit]'), original.exit);
     assert.equal(original.exit.getAttribute('aria-label'), '返回');
+    const glyph = original.exit.querySelector('svg[aria-hidden="true"]');
+    assert.ok(glyph?.querySelector('path'));
+    assert.equal(glyph.getAttribute('stroke-linejoin'), 'round');
     assert.equal($('[data-daily-back]').hidden, true);
     assert.equal($$('#save-draft').length, 1);
     assert.equal(original.save.textContent.trim(), '保存');
@@ -106,6 +109,7 @@ for (const type of ['daily', ...Object.keys(EXTENDED_FLOW)]) {
     show(chapters.length - 1);
     assert.deepEqual(visibleActions(), [original.save, picker, $('#complete-record')]);
     assert.equal($('.daily-top-actions #delete-draft'), original.remove);
+    assert.deepEqual([...original.exit.querySelectorAll('svg')], [glyph]);
     assert.equal($('[data-daily-next]').hidden, true);
     assert.equal($('#complete-record').hidden, false);
     assert.equal($('#delete-draft').hidden, false);
@@ -233,6 +237,8 @@ test('removed sections, live save states and disposing chapter controls without 
   flow.phoneChapters.dispose();
   assert.equal($('.phone-review-meta,.phone-chapter-picker,.phone-chapter-sheet,.mobile-chapter-chrome'), null);
   assert.equal($('.daily-flow-head > time').textContent, '2026-12-13');
+  assert.equal($('[data-daily-exit]').textContent, '退出复盘');
+  assert.equal($('[data-daily-exit] svg'), null);
   assert.equal($('.save-state').hidden, false);
   assert.equal($('.daily-flow-actions #save-draft').textContent, '保存草稿');
   assert.equal($('.daily-flow-actions #delete-draft').textContent, '删除草稿');

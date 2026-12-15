@@ -179,17 +179,16 @@
     pointer-events: none;
   }
 
-  .daily-flow-head .daily-exit::before {
-    content: "";
-    width: 11px;
-    height: 11px;
-    border: solid currentColor;
-    border-width: 0 0 2.3px 2.3px;
-    border-radius: 1px;
-    transform: translateX(2px) rotate(45deg);
+  /* Center the fallback independently of button text metrics and flex gaps. */
+  .daily-flow-head .daily-exit > svg {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 24px;
+    height: 24px;
+    pointer-events: none;
   }
 
-  .daily-flow-head .daily-exit .action-arrow,
   .daily-flow[data-mobile-chapters="true"] .daily-question-heading {
     display: none !important;
   }

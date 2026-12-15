@@ -47,7 +47,7 @@
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
-  #app .daily-flow-head .daily-exit[data-ios-material]::before { content: none; }
+  #app .daily-flow-head .daily-exit[data-ios-material] > svg { display: none; }
   #app > .mobile-ios-tabbar[data-ios-material] :is(button, span, em),
   #app #daily-editor .daily-flow-footer[data-ios-material] :is(button, span, #daily-finish),
   #app #daily-editor .daily-flow-footer[data-ios-material] button::before {

@@ -23,6 +23,8 @@ const trashIcon = icon('<path d="M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7
 const lockIcon = icon('<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/>');
 const checkIcon = icon('<path d="m4 12 5 5L20 6"/>');
 const rightIcon = icon('<path d="m9 5 7 7-7 7"/>');
+// Keep the same optical inset and rounded ends as the 18pt system chevron.
+const backIcon = icon('<path stroke-width="2.4" d="M14.25 5.25 7.5 12l6.75 6.75"/>');
 
 function chapterSheet(type, chapters, index, prompts, esc) {
   const rows = chapters.map(({id, label}, i) => {
@@ -53,7 +55,9 @@ function mountPhoneChapters(flow, {type, date, currentYear, historical, locked, 
   const actions = footer.querySelector('.daily-flow-actions');
   const save = actions.querySelector('#save-draft');
   const remove = actions.querySelector('#delete-draft');
+  const exitLabel = [...exit.childNodes];
   exit.setAttribute('aria-label', '返回');
+  exit.innerHTML = backIcon;
   if (save) {
     save.setAttribute('aria-label', '保存草稿');
     save.innerHTML = saveIcon + '保存';
@@ -142,6 +146,7 @@ function mountPhoneChapters(flow, {type, date, currentYear, historical, locked, 
     meta.replaceWith(time);
     banner.remove();
     picker.remove();
+    exit.replaceChildren(...exitLabel);
     exit.removeAttribute('aria-label');
     for (const control of [save, remove]) {
       if (!control) continue;
