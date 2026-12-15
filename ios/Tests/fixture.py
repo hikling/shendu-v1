@@ -132,12 +132,17 @@ class Handler(BaseHTTPRequestHandler):
             if (temp / "screenshots").exists():
                 stage = temp / path[1:]
                 stage.touch()
-                for _ in range(180):
-                    if stage.with_suffix(".done").exists():
-                        break
+                # A busy simulator can pause for more than a minute during
+                # simctl io or the appearance switch. Never advance the page
+                # until the host has written this exact screenshot.
+                done = stage.with_suffix(".done")
+                deadline = time.monotonic() + 120
+                while not done.exists():
+                    if time.monotonic() >= deadline:
+                        (temp / "failed").touch()
+                        self.send_error(504, "Simulator did not finish " + stage.name)
+                        return
                     time.sleep(0.1)
-                else:
-                    (temp / "failed").touch()
             body, mime = b"done", "text/plain"
         elif path in ("/app.js", "/desktop.js", "/glass-motion.js", "/mobile-ui.css"):
             # These resources would attach a second app or its legacy UI.
