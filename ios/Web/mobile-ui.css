@@ -89,6 +89,8 @@
   }
   #modal-root .sd-dialog.modal .sd-choice .sd-choice-group {
     background: var(--m-glass-well);
+    border-color: var(--m-line);
+    box-shadow: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -267,41 +269,39 @@
     --m-tilt: 0deg;
   }
 
-  /* Glass surfaces use the saved opacity. Only the edges pick up a white
-     reflection, so nested content can stay weightless and easy to scan. */
+  /* Reading surfaces pick up the page tint at the saved opacity. Stronger
+     highlights and blur belong to floating controls and the active sheet. */
   :root {
     --m-gutter: clamp(16px, 5.1vw, 22px);
     --m-pad: clamp(16px, 4.8vw, 21px);
     --m-radius: 22px;
     --m-radius-sm: 14px;
-    --m-rim: rgb(255 255 255 / .82);
+    --m-highlight: rgb(255 255 255 / .76);
+    --m-rim: rgb(255 255 255 / .5);
+    --m-floating-rim: rgb(255 255 255 / .85);
     --m-line: color-mix(in srgb, var(--m-ink) 11%, transparent);
     --m-primary: linear-gradient(132deg, var(--m-edge), var(--m-deep));
-    --m-glass-blur: blur(18px) saturate(150%);
-    --m-glass-blur-heavy: blur(26px) saturate(152%);
-    --m-glass-blur-well: blur(10px) saturate(126%);
-    --m-overlay-blur: blur(12px) saturate(118%);
-    /* Keep just the one small floating control surface frosted while scrolling. */
-    --m-dock-blur: blur(14px) saturate(132%);
-    --m-dock-surface: linear-gradient(119deg, #ffffffe0, #ffffffb8 55%, #fcfeffd4);
-    --m-dialog-surface: var(--m-sheen), linear-gradient(146deg, #ffffffe0, #f8fcffbf);
-    --m-overlay-bg: rgb(27 50 66 / .17);
-    /* Keep the center clear so the saved glass opacity and the page colors
-       show through even with repeated backdrop filters off in smooth mode. */
-    --m-reflection: #3777880f;
-    --m-sheen: radial-gradient(ellipse 74% 110% at 2% -14%, #ffffffb3, transparent 66%),
-      linear-gradient(132deg, #ffffff14, transparent 47%, var(--m-reflection) 85%, #ffffff75);
-    --m-glass-surface: var(--glass-noise), var(--m-sheen), var(--glass-bg);
-    --m-glass-elevated: var(--glass-noise), var(--m-sheen), var(--glass-bg-strong);
+    --m-glass-blur: blur(14px) saturate(122%);
+    --m-glass-blur-heavy: blur(24px) saturate(136%);
+    --m-overlay-blur: blur(14px) saturate(112%);
+    --m-dock-blur: blur(17px) saturate(154%);
+    --m-dock-surface: linear-gradient(123deg, #ffffffce, #ffffff94 46%, #f8fcffa3 76%, #ffffffd4);
+    --m-dialog-surface: var(--m-sheen), linear-gradient(146deg, #ffffffcb, #f9fcffac 65%, #ffffffc0);
+    --m-overlay-bg: rgb(24 39 52 / .14);
+    /* The page already carries the texture. Don't repeat it on every row. */
+    --m-reflection: #37778808;
+    --m-sheen: radial-gradient(ellipse 84% 115% at 0 0, #ffffff69, transparent 64%),
+      linear-gradient(132deg, transparent 46%, var(--m-reflection) 81%, #ffffff4d);
+    --m-glass-surface: var(--m-sheen), var(--glass-bg);
+    --m-glass-elevated: var(--m-sheen), var(--glass-bg-strong);
     --m-glass-tray: var(--m-sheen), var(--glass-bg-subtle);
-    --m-glass-well: linear-gradient(145deg, #ffffffb8, #ffffff55 66%, #ffffff85);
-    --m-shadow-glass: inset .5px 1px .5px #ffffffdc, inset -.5px -1px 1px #ffffff80,
-      0 2px 4px -3px #12304224, 0 10px 24px -14px #1230422b;
-    --m-shadow-floating: inset .5px 1px .5px #fff, inset -.5px -1px 1px #ffffff94,
-      0 2px 4px -2px #12304214, 0 12px 28px -12px #12304238;
-    --m-shadow-well: inset 0 1px 2px #17314208, 0 1px 0 #fff9;
-    --m-shadow-button: inset 0 1px 1px #ffffff4f, inset 0 -1px 1px #0001,
-      0 5px 12px -5px color-mix(in srgb, var(--m-deep) 38%, transparent);
+    --m-glass-well: linear-gradient(150deg, #ffffff99, #ffffff59);
+    --m-shadow-glass: 0 1px 3px #102b4007, 0 8px 22px -12px #10304a1a;
+    --m-shadow-floating: inset .5px 1px 1px #ffffffb8, inset -.5px -1px 1px #ffffff70,
+      0 2px 5px -2px #102b401a, 0 14px 34px -12px #102b403d;
+    --m-shadow-well: inset 0 1px 2px #17314208, 0 1px 0 #ffffff59;
+    --m-shadow-button: inset 0 1px 1px #ffffff45,
+      0 4px 10px -5px color-mix(in srgb, var(--m-deep) 30%, transparent);
     --m-bottom: max(12px, env(safe-area-inset-bottom));
     --m-control-bottom: max(var(--m-bottom), calc(var(--ios-keyboard, 0px) + 8px));
     --m-dock-space: calc(90px + var(--m-bottom));
@@ -321,7 +321,7 @@
   }
 
   @supports (color: color-mix(in srgb, black, white)) {
-    :root { --m-reflection: color-mix(in srgb, var(--m-edge) 6%, transparent); }
+    :root { --m-reflection: color-mix(in srgb, var(--m-edge) 3%, transparent); }
   }
 
   :root::before {
@@ -389,7 +389,7 @@
     z-index: 8;
     inset: auto 0 var(--ios-keyboard, 0px);
     height: var(--m-dock-space);
-    background: linear-gradient(transparent, color-mix(in srgb, var(--m-edge) 4%, #fff) 93%);
+    background: linear-gradient(transparent 10%, color-mix(in srgb, var(--m-edge) 4%, #fff) 100%);
     pointer-events: none;
   }
 
@@ -466,7 +466,7 @@
     padding: 6px;
     border-radius: 99px;
     background: var(--m-dock-surface);
-    border: 1px solid var(--m-rim);
+    border: 1px solid var(--m-floating-rim);
     box-shadow: var(--m-shadow-floating);
     -webkit-backdrop-filter: var(--m-dock-blur);
     backdrop-filter: var(--m-dock-blur);
@@ -511,8 +511,8 @@
   .mobile-ios-tab.is-active {
     color: var(--m-main);
     font-weight: 650;
-    background: linear-gradient(160deg, color-mix(in srgb, var(--m-edge) 11%, #fff9), color-mix(in srgb, var(--m-edge) 7%, transparent));
-    box-shadow: inset 0 1px .5px #fffb;
+    background: color-mix(in srgb, var(--m-main) 12%, transparent);
+    box-shadow: inset 0 1px 1px #ffffff70;
   }
   .mobile-ios-tab.is-active svg { stroke-width: 2; }
 
@@ -571,7 +571,6 @@
     --m-glass-well: #fff;
     --m-glass-blur: none;
     --m-glass-blur-heavy: none;
-    --m-glass-blur-well: none;
     --m-dock-blur: none;
     --m-dock-surface: #fff;
     --m-dialog-surface: #fff;
@@ -644,7 +643,7 @@
   #app .overview-page :is(.phone-recap, .overview-empty),
   #app .auth-paper-shell .auth-card, #app .connection-card {
     border: 1px solid var(--m-rim);
-    border-top-color: var(--m-highlight, white);
+    border-top-color: var(--m-highlight);
     border-radius: var(--m-radius);
     background: var(--m-glass-surface);
     box-shadow: var(--m-shadow-glass);
@@ -689,9 +688,7 @@
     border: 1px solid var(--m-rim);
     border-radius: 36%;
     background: var(--m-glass-tray);
-    box-shadow: var(--m-shadow-glass);
-    -webkit-backdrop-filter: var(--m-glass-blur-well);
-    backdrop-filter: var(--m-glass-blur-well);
+    box-shadow: none;
   }
   .overview-page .type-daily .overview-type-trigger {
     border-radius: 26px;
@@ -934,9 +931,6 @@
     position: relative !important;
     inset: auto !important;
     color: var(--m-main) !important;
-    background: color-mix(in srgb, var(--m-edge) 9%, transparent) !important;
-    box-shadow: none !important;
-    border: 0 !important;
   }
 
   .phone-recap-options {
@@ -1139,7 +1133,8 @@
     overflow: auto !important;
     overscroll-behavior: contain;
     scroll-padding-block: 16px;
-    border-radius: 25px !important;
+    border-radius: 28px !important;
+    border-color: var(--m-floating-rim) !important;
     color: var(--m-ink);
     box-shadow: var(--m-shadow-floating) !important;
     background: var(--glass-modal-bg) !important;
@@ -1173,6 +1168,33 @@
   /* Negative edge margins from the shared form need an auto width. */
   #modal-root .sd-dialog.modal form .modal-actions { width: auto; }
 
+  /* Keep the desktop header and action highlights from drawing another
+     pair of bright edges across an already frosted phone sheet. */
+  #modal-root .sd-dialog :is(.modal-head, .modal-actions) {
+    border-color: var(--m-line) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  #modal-root .sd-dialog.modal .lock-summary {
+    color: var(--m-ink) !important;
+    border-color: var(--m-line) !important;
+    background: var(--m-glass-well) !important;
+    box-shadow: none;
+  }
+  #modal-root .sd-dialog.modal .modal-actions .btn {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  #modal-root .sd-dialog.modal .modal-actions .btn-ghost {
+    border-color: var(--m-line) !important;
+    background: var(--m-glass-well) !important;
+    box-shadow: none !important;
+  }
+  #modal-root .sd-dialog.modal .sd-choice .sd-choice-item[data-state="checked"],
+  #modal-root .sd-dialog.modal .modal-actions :is(.btn-primary, .btn-red, #confirm-complete) {
+    box-shadow: var(--m-shadow-button) !important;
+  }
+
   #modal-root .sd-dialog.modal.legacy-dialog {
     --modal-btn-bg: var(--m-primary);
     --modal-accent: var(--m-main);
@@ -1188,8 +1210,9 @@
     right: 8px !important;
     top: 8px !important;
     color: var(--m-sub) !important;
-    border: 0 !important;
-    background: transparent !important;
+    /* A smaller visual disc inside the full 44pt touch target. */
+    border: 5px solid transparent !important;
+    background: var(--m-line) padding-box !important;
     box-shadow: none !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
@@ -1222,7 +1245,6 @@
   }
   #modal-root .sd-dialog.modal.legacy-dialog .modal-actions .btn-primary {
     background: var(--m-primary) !important;
-    box-shadow: var(--m-shadow-button) !important;
   }
 
   /* The mute checkbox receives initial focus. Keep it and the close control

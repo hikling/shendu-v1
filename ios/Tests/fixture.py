@@ -125,9 +125,10 @@ class Handler(BaseHTTPRequestHandler):
         elif path in ("/capture-reminder", "/capture-recaps", "/capture-recaps-dark",
                       "/capture-history-dark", "/capture-anniversaries", "/capture-anniversaries-dark",
                       "/capture-avatars", "/capture-avatars-dark", "/capture-review-dark",
-                      "/capture-editor-dark", "/capture-editor",
+                      "/capture-editor-dark", "/capture-editor", "/capture-back-scrolled",
                       "/capture-review", "/capture-chapters", "/capture-verification",
-                      "/capture-verify-input", "/capture-verify-next", "/capture-writing", "/capture-restored"):
+                      "/capture-verify-input", "/capture-verify-next", "/capture-writing", "/capture-restored",
+                      "/capture-keep-editing"):
             if (temp / "screenshots").exists():
                 stage = temp / path[1:]
                 stage.touch()

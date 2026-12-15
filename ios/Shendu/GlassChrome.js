@@ -20,7 +20,7 @@
 
   const tabs = ['overview', 'finance', 'actions', 'history', 'date-marks'];
   const marker = 'data-ios-material';
-  let owner, signature, frame, revision = 0;
+  let owner, exit, signature, frame, revision = 0;
   const barObserver = new MutationObserver(schedule);
   const resizeObserver = new ResizeObserver(schedule);
   const modalObserver = new MutationObserver(schedule);
@@ -34,6 +34,18 @@
     if (button.id === 'complete-record') return 'complete';
     if (button.id === 'daily-finish') return 'finish';
     return tabs.includes(button.dataset.mobileTab) ? button.dataset.mobileTab : null;
+  }
+
+  // The exit belongs to the current chapter bar, never to a tab layout.
+  // Send only a fixed, square target. A keyboard pan, external keyboard
+  // focus ring or unexpected layout leaves the original glass in WebKit.
+  function backCircle(button) {
+    if (!button || button.hidden || button.matches(':focus-visible') ||
+        getComputedStyle(button).position !== 'fixed') return;
+    const {left: x, top: y, width: size, height} = button.getBoundingClientRect();
+    if (size < 44 || size > 56 || Math.abs(size - height) > .5 ||
+        x < 0 || x > innerWidth / 4 || y < 0 || y > innerHeight / 3) return;
+    return {x, y, size, disabled: button.disabled};
   }
 
   function measure(bar) {
@@ -69,7 +81,9 @@
       items.push(item);
     }
     const tint = getComputedStyle(document.documentElement).getPropertyValue('--m-main').trim();
+    const back = backCircle(exit);
     return {w: innerWidth, h: height, x: box.left, y: box.top, width: box.width, height: box.height,
+      ...(back && {back}),
       reduceMotion: document.body.classList.contains('reduce-motion'),
       tint: /^#[0-9a-f]{6}$/i.test(tint) ? parseInt(tint.slice(1), 16) : 0x12615c, items};
   }
@@ -79,6 +93,7 @@
     signature = undefined;
     revision++;
     owner?.removeAttribute(marker);
+    exit?.removeAttribute(marker);
     bridge.postMessage({}).catch(() => {});
   }
   function blocked() {
@@ -100,12 +115,19 @@
     const last = app.lastElementChild;
     const bar = last?.classList.contains('mobile-ios-tabbar') ? last :
       document.getElementById('daily-editor')?.querySelector('.daily-flow-footer');
-    const changed = owner !== bar;
+    const button = bar?.closest('.daily-flow')?.querySelector('.daily-flow-head [data-daily-exit]');
+    const changed = owner !== bar || exit !== button;
     if (changed) {
       barObserver.disconnect();
       resizeObserver.disconnect();
       owner?.removeAttribute(marker);
+      exit?.removeAttribute(marker);
       owner = bar;
+      exit = button;
+      if (exit) {
+        barObserver.observe(exit, {attributes: true, attributeFilter: ['disabled', 'hidden']});
+        resizeObserver.observe(exit);
+      }
       if (bar) barObserver.observe(bar, {subtree: true, childList: true, characterData: true,
         attributes: true, attributeFilter: ['hidden', 'disabled', 'aria-current', 'data-active-route']});
       if (bar) resizeObserver.observe(bar);
@@ -114,12 +136,15 @@
     if (!info) return hide();
     const next = JSON.stringify(info);
     if (!changed && next === signature) return;
+    if (!info.back) exit?.removeAttribute(marker);
     signature = next;
     const token = ++revision;
     bridge.postMessage(info).then(material => {
-      if (revision !== token || !bar.isConnected) return;
-      if (material === 'liquid' || material === 'blur') bar.setAttribute(marker, material);
-      else hide();
+      if (revision !== token) return;
+      if (!bar.isConnected || (info.back && !button.isConnected) || blocked() ||
+          (material !== 'liquid' && material !== 'blur')) return hide();
+      bar.setAttribute(marker, material);
+      if (info.back) button.setAttribute(marker, material);
     }).catch(() => { if (revision === token) hide(); });
   }
   function schedule() {

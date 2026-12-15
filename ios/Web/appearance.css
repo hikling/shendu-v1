@@ -24,10 +24,10 @@
     --night-caution: #f2c28a;
     --night-info: #adceff;
     --night-well: rgb(6 14 23 / .46);
-    --m-highlight: rgb(211 239 255 / .27);
-    --m-rim: rgb(214 238 255 / .16);
+    --m-highlight: rgb(211 239 255 / .16);
+    --m-rim: rgb(214 238 255 / .085);
+    --m-floating-rim: rgb(224 244 255 / .22);
     --m-line: rgb(192 226 243 / .16);
-    --m-reflection: rgb(135 194 222 / .08);
     --m-status-base: #0b1218ef;
     --m-status-surface: linear-gradient(#0b1218e6, #0b1218cb);
     --m-field:
@@ -43,17 +43,18 @@
     --night-pane: rgb(38 53 64 / .48);
     --night-raised: rgb(45 61 73 / .63);
     --night-tray: rgb(39 55 70 / .36);
-    --m-sheen: radial-gradient(ellipse 84% 130% at 4% -28%, #c5eeff14, transparent 67%),
-      linear-gradient(118deg, #ffffff04, #ffffff00 52%, #b0e6ff06);
-    --m-glass-surface: var(--glass-noise), var(--m-sheen), var(--night-pane);
-    --m-glass-elevated: var(--glass-noise), var(--m-sheen), var(--night-raised);
+    --m-sheen: radial-gradient(ellipse 78% 124% at 0 0, #ceedff10, transparent 67%),
+      linear-gradient(124deg, transparent 54%, #b0e6ff09);
+    --m-glass-surface: var(--m-sheen), var(--night-pane);
+    --m-glass-elevated: var(--m-sheen), var(--night-raised);
     --m-glass-tray: var(--m-sheen), var(--night-tray);
     --m-glass-well: linear-gradient(137deg, #07121b80, #0b172056);
-    --m-dock-surface: linear-gradient(130deg, #24343fee, #14212ddb 72%, #1c2a37ed);
-    --m-dialog-surface: var(--m-sheen), linear-gradient(152deg, #23313cf7, #131e29ed);
-    --m-overlay-bg: rgb(2 7 14 / .54);
-    --m-shadow-glass: inset 0 1px .5px #e5fcff13, 0 5px 16px -9px #0006;
-    --m-shadow-floating: inset 0 1px .5px #f4fbff26, 0 10px 38px -12px #0009;
+    --m-dock-surface: linear-gradient(123deg, #2b3d4acd, #101d2abf 50%, #223341ca);
+    --m-dialog-surface: var(--m-sheen), linear-gradient(146deg, #21313dd9, #101b26c9 66%, #202f3bda);
+    --m-overlay-bg: rgb(2 7 14 / .43);
+    --m-shadow-glass: 0 6px 20px -12px #0004;
+    --m-shadow-floating: inset .5px 1px 1px #edfbff21, inset -.5px -1px 1px #dbf6ff0d,
+      0 2px 5px -2px #0004, 0 12px 32px -12px #0008;
     --m-shadow-well: inset 0 1px 3px #02070c45, 0 1px 0 #ffffff0a;
     --m-shadow-button: inset 0 1px 1px #ffffff38, 0 4px 10px -6px #000a;
     background: var(--night-paper);
@@ -130,11 +131,10 @@
   }
   body.sd-surface::after { background: var(--glass-noise); }
   #app > .app-shell:not(.daily-immersive)::after {
-    background: linear-gradient(transparent, #0c151df5 90%);
+    background: linear-gradient(transparent 10%, #0c151df5 100%);
   }
-  .mobile-ios-tab.is-active { background: #bddff31a; box-shadow: inset 0 1px 1px #ffffff15; }
+  .mobile-ios-tab.is-active { box-shadow: inset 0 1px 1px #ffffff15; }
   #app :is(.mobile-actions-seg, .mobile-workspace-tabs) .mobile-ios-seg-btn:not(.is-active) { color: var(--m-sub); }
-  #app .overview-type-card:not(.type-daily) .phone-entry img { background: #d4f1f119; }
   #app .overview-page .overview-hero::before { opacity: .76; }
   #app .overview-page .phone-daily-action { background: #85dfce; color: #092e2c; }
   #toast-root [data-sonner-toast].sd-toast { background: #20313bf7; }
@@ -178,7 +178,6 @@
   }
   .phone-chapter-sheet .mobile-tab-idx,
   .mobile-folio-title-row::before { color: var(--m-main); }
-  #daily-editor .daily-flow-footer { border-color: var(--m-rim); }
   #daily-editor .daily-flow-footer:not([data-ios-material]) :is(.btn-primary, #daily-finish):not([hidden]) {
     background: var(--m-main) !important;
     color: var(--night-on-accent);
@@ -325,22 +324,13 @@
     --m-field: radial-gradient(ellipse at 85% 6%, #8d5534, transparent 77%);
     --m-fold: none;
   }
-  #modal-root .sd-dialog.modal[data-slot="dialog-content"] { border-color: var(--m-rim) !important; }
   #modal-root .sd-dialog.modal:not(.opening-reminder) {
-    --modal-head-bg: var(--m-sheen);
     --modal-accent: var(--m-main);
     --modal-ink: var(--m-ink);
     --modal-muted: var(--m-sub);
     --modal-btn-bg: var(--m-primary);
   }
-  #modal-root .sd-dialog.modal :is(.modal-actions, .modal-head, .finance-form-actions) {
-    border-color: var(--m-line) !important;
-  }
-  #modal-root .sd-dialog.modal:not(.opening-reminder) .modal-head {
-    background: var(--m-sheen) !important;
-    box-shadow: none !important;
-  }
-  #modal-root .sd-dialog.modal :is(.modal-kicker, .verification-original, .sd-choice-group) {
+  #modal-root .sd-dialog.modal :is(.modal-kicker, .finance-form-actions) {
     border-color: var(--m-line) !important;
     box-shadow: none !important;
   }
@@ -363,10 +353,11 @@
     color: white !important;
     background: var(--m-primary) !important;
   }
-  #modal-root .sd-dialog.modal .modal-actions :is(.btn-danger, #discard-change, #delete-target-confirm) {
+  #modal-root .sd-dialog.modal .modal-actions :is(.btn-danger, #discard-change, #delete-target-confirm, #delete-draft-confirm) {
     color: var(--night-alert) !important;
     background: #812c2933 !important;
     border-color: #ffaba257 !important;
+    box-shadow: none !important;
   }
 }
 

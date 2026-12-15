@@ -1,6 +1,8 @@
 // Only the loopback fixture serves this observer. It never dispatches clicks,
 // sets field values, or cancels a gesture. XCTest supplies the actual input.
 const reviewInput = '[data-daily-pane="reflection"]:not([hidden]) .daily-prompt textarea:not([readonly])';
+const reviewExit = '[data-daily-exit]';
+const keepEditing = '#modal-root .modal-actions [data-close]';
 const keyboardCases = new Map([
   ['#verify-result', ['verify-input', '20']],
   ['#verify-adjustment', ['verify-next', '30']],
@@ -24,20 +26,24 @@ const steps = [
   ['.phone-recap', '.phone-recaps'],
   ['[data-daily-next]', '[data-daily-pane="evidence"]:not([hidden])'],
   ['[data-daily-back]', '[data-daily-pane="reflection"]:not([hidden])'],
-  ['[data-daily-exit]', '[data-daily-pane="evidence"]:not([hidden])'],
+  [reviewExit, '[data-daily-pane="evidence"]:not([hidden])'],
   ['[data-overview-type="daily"]', '.overview-page'],
   ['[data-daily-next]', '[data-daily-pane="evidence"]:not([hidden])'],
   [reviewInput, '[data-daily-pane="reflection"]:not([hidden])'],
+  [reviewInput, '[data-daily-pane="reflection"]:not([hidden])', 'resume'],
+  [reviewExit, '[data-daily-pane="reflection"]:not([hidden])', 'typing'],
+  [keepEditing, '#discard-change'],
   ['.daily-flow-footer > #save-draft', '[data-daily-pane="reflection"]:not([hidden])'],
   ['.phone-chapter-picker', '.phone-review-meta [data-state="saved"]'],
   ['.phone-chapter-sheet [data-mobile-chapter-prompt]', '.phone-chapter-sheet'],
-  ['[data-daily-exit]', '[data-daily-pane="evidence"]:not([hidden])'],
+  [reviewExit, '[data-daily-pane="evidence"]:not([hidden])'],
   ['.mobile-top-space-btn', '.phone-recap'],
   ['.iphone-settings', '.workspace-settings-menu']
 ];
 let index = 0;
 let failed = false;
 let target;
+let draftField;
 function fail(reason) {
   if (!failed) void fetch('/failed?reason=' + encodeURIComponent(reason));
   failed = true;
@@ -85,6 +91,7 @@ function checkActions() {
 }
 async function checkInput(field, [scene, text]) {
   const footer = document.querySelector('#daily-editor .daily-flow-footer');
+  const exit = document.querySelector(reviewExit);
   const before = footer?.dataset.iosMaterial;
   const metrics = () => new URLSearchParams({
     focused: field === document.activeElement, keyboard: hasKeyboard(), length: field.value.length,
@@ -117,6 +124,21 @@ async function checkInput(field, [scene, text]) {
         row.bottom > area.bottom + 1) throw new Error('Clipped final verification actions');
   } else if (!footer || footer.offsetHeight || footer.hasAttribute('data-ios-material')) {
     throw new Error('Chapter bar still showing while writing');
+  } else {
+    const back = exit.getBoundingClientRect();
+    const style = getComputedStyle(exit);
+    const safeTop = parseFloat(getComputedStyle(document.querySelector('#app > .app-shell')).paddingTop);
+    // Use a single coordinate space for both controls. WebKit may have
+    // included the keyboard pan in its client rects already.
+    const visible = [0, top].some(origin => fits(origin) && back.top >= origin + safeTop - 1 &&
+      back.top < origin + height / 3 && back.bottom <= box.top + 1);
+    if (!visible || exit.hasAttribute('data-ios-material') || style.position !== 'fixed' ||
+        getComputedStyle(exit, '::before').content === 'none' ||
+        style.visibility !== 'visible' || Number(style.opacity) === 0 || style.pointerEvents === 'none' ||
+        back.width < 44 || back.height < 44 || back.left < 0 || back.right > innerWidth / 3) {
+      throw new Error('Missing or overlapping WebKit exit ' +
+        [back.top, back.bottom, box.top, top, height].map(Math.round).join('/'));
+    }
   }
   const fade = parseFloat(getComputedStyle(document.getElementById('app'), '::before').top);
   if (!area && Math.abs(fade - top) > 1) throw new Error('Status fade did not follow keyboard pan');
@@ -125,6 +147,7 @@ async function checkInput(field, [scene, text]) {
   position.set('pan', Math.round(top));
   position.set('field', [box.top, box.bottom].map(Math.round).join('-'));
   if (area) position.set('dialog', [area.top, area.bottom].map(Math.round).join('-'));
+  else position.set('back', Math.round(exit.getBoundingClientRect().top));
   await fetch('/capture-' + scene + '?' + position);
   finishInput(field);
   await dismissed();
@@ -137,10 +160,12 @@ async function checkInput(field, [scene, text]) {
     info.set('scale', visualViewport.scale);
     info.set('before', before || 'web');
     info.set('after', bar?.dataset.iosMaterial || 'web');
+    info.set('back', exit.dataset.iosMaterial || 'web');
     info.set('bar', bar?.getBoundingClientRect().top + '/' + bar?.offsetHeight);
     return info;
   };
-  await until(() => restored()?.offsetHeight && restored().hasAttribute('data-ios-material'),
+  await until(() => restored()?.offsetHeight && restored().hasAttribute('data-ios-material') &&
+    exit.isConnected && exit.dataset.iosMaterial === restored().dataset.iosMaterial,
     () => 'Missing restored chapter controls ' + barState());
   const actions = [...restored().querySelectorAll('button')].filter(button => button.offsetWidth);
   if (actions.length !== 3 || actions[0].id !== 'save-draft' ||
@@ -151,9 +176,40 @@ async function checkInput(field, [scene, text]) {
   await fetch('/capture-restored?' + barState());
 }
 
+// Both real return taps must work after scrolling. Wait for the chapter
+// change to finish so its own initial scroll cannot undo the test scroll.
+async function scrollBeforeExit(page) {
+  await until(() => document.querySelector(page) && !document.querySelector('.daily-flow[data-review-transition]') &&
+    !document.querySelector('#app[inert]') && document.querySelector(reviewExit)?.dataset.iosMaterial,
+    'Waiting for native review exit');
+  const exit = document.querySelector(reviewExit);
+  const start = exit.getBoundingClientRect();
+  const pageHeight = document.documentElement.scrollHeight;
+  const threshold = Math.min(start.bottom, pageHeight - visualViewport.height);
+  scrollTo({top: pageHeight, behavior: 'instant'});
+  await until(() => scrollY > 0 && scrollY >= threshold - 1, 'Review did not scroll');
+  const end = exit.getBoundingClientRect();
+  if (Math.abs(start.left - end.left) > 1 || Math.abs(start.top - end.top) > 1) {
+    throw new Error('Review exit moved after scroll at step ' + index);
+  }
+}
+
 async function advance(node, selector) {
   const writing = keyboardCases.get(selector);
-  if (writing) await checkInput(node, writing);
+  if (steps[index][2] === 'resume') {
+    // Reopen the real keyboard after testing ordinary dismissal. XCTest
+    // types into the mounted field. Keep the keyboard up for the next tap.
+    draftField = node;
+    await until(() => hasKeyboard() && node === document.activeElement && node.value === '42',
+      'Waiting for draft text');
+    await pause(450);
+  } else if (writing) {
+    await checkInput(node, writing);
+  } else if (selector === keepEditing) {
+    await until(() => !document.querySelector('#discard-change') &&
+      document.querySelector(reviewExit)?.dataset.iosMaterial, 'Restoring editor after cancel');
+    if (!draftField.isConnected || draftField.value !== '42') throw new Error('Cancelled exit lost the draft');
+  }
   if (++index === steps.length) {
     await fetch('/tap-passed');
     return;
@@ -169,6 +225,15 @@ async function advance(node, selector) {
     await fetch('/capture-verification');
     await dismissed();
   }
+  if (steps[index][0] === keepEditing) {
+    await until(() => document.querySelector('#discard-change'), 'Opening unsaved review confirmation');
+    await dismissed();
+    if (document.querySelectorAll('#discard-change').length !== 1 || document.querySelector('[data-ios-material]')) {
+      throw new Error('Expected one unobstructed unsaved review confirmation');
+    }
+    await fetch('/capture-keep-editing');
+  }
+  if (steps[index][0] === reviewExit && steps[index][2] !== 'typing') await scrollBeforeExit(steps[index][1]);
   reportTarget();
 }
 
@@ -181,8 +246,16 @@ function center() {
   const x = rect.x + rect.width / 2;
   const y = rect.y + rect.height / 2;
   if (!rect.width || !rect.height) return;
+  if (steps[index][2] === 'typing') {
+    // XCTest targets the entire screen even when WebKit pans client rects
+    // or shrinks innerHeight. A fixed top is relative to the layout viewport.
+    const top = parseFloat(getComputedStyle(node).top) - visualViewport.offsetTop;
+    const centerY = top + rect.height / 2;
+    if (!hasKeyboard() || ![centerY, y].some(py => node.contains(document.elementFromPoint(x, py)))) return;
+    return {node, x: x / innerWidth, y: centerY / restingHeight};
+  }
   if (!node.contains(document.elementFromPoint(x, y))) {
-    if (!hasKeyboard() && [reviewInput, '[data-open-action]', '.phone-recap', '[data-daily-exit]'].includes(selector)) {
+    if (!hasKeyboard() && [reviewInput, '[data-open-action]', '.phone-recap'].includes(selector)) {
       node.scrollIntoView({block: 'center', behavior: 'instant'});
     }
     return;
@@ -213,7 +286,14 @@ function reportTarget() {
 for (const type of ['pointerdown', 'pointerup', 'pointercancel']) {
   window.addEventListener(type, event => {
     const hit = target?.contains(event.target) ? 'target' : 'other';
-    void fetch('/tap-contact?index=' + index + '&event=' + type + '&hit=' + hit);
+    const returning = type === 'pointerdown' && steps[index]?.[0] === reviewExit;
+    const offset = returning ? '&offset=' + Math.round(scrollY) + '&keyboard=' + hasKeyboard() : '';
+    void fetch('/tap-contact?index=' + index + '&event=' + type + '&hit=' + hit + offset);
+    if (returning) {
+      const native = !!target?.dataset.iosMaterial;
+      const valid = steps[index][2] === 'typing' ? hasKeyboard() && !native : scrollY > 0 && native;
+      if (!valid) return fail('Exit lost scroll, keyboard or glass at step ' + index);
+    }
     // A text field can begin editing without a synthesized click. Require
     // both the real contact and the resulting focused software keyboard.
     if (type === 'pointerdown' && event.isTrusted && hit === 'target' && keyboardCases.has(steps[index][0])) {

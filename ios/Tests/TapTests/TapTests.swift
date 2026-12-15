@@ -25,7 +25,8 @@ final class TapTests: XCTestCase {
         let steps = ["close reminder", "history", "actions", "open verification",
                      "result", "adjustment", "cancel verification", "verified", "expand result",
                      "finance", "date marks", "calendar", "list", "overview", "recap",
-                     "next", "previous", "back", "daily", "reflection", "write", "save", "chapters", "first chapter",
+                     "next", "previous", "back", "daily", "reflection", "write", "type in draft",
+                     "back while typing", "keep editing", "save", "chapters", "first chapter",
                      "back", "profile", "server settings"]
         for index in 0...steps.count {
             let deadline = Date().addingTimeInterval(index == 0 ? 50 : 65)
@@ -56,7 +57,7 @@ final class TapTests: XCTestCase {
                     if index == 1 { app.pinch(withScale: 2, velocity: 2) }
                     print("Single tap \(index): \(steps[index]) at \(x), \(y)")
                     app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
-                    if steps[index] == "result" || steps[index] == "adjustment" {
+                    if let value = ["result": "20", "adjustment": "30", "type in draft": "42"][steps[index]] {
                         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20))
                         // QuickPath can introduce itself on either of the first
                         // two keyboard presentations of a new simulator.
@@ -64,7 +65,7 @@ final class TapTests: XCTestCase {
                         if intro.waitForExistence(timeout: 2), intro.isHittable {
                             intro.tap()
                         }
-                        app.typeText(steps[index] == "result" ? "20" : "30")
+                        app.typeText(value)
                     }
                     break
                 }

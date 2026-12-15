@@ -17,8 +17,8 @@ enum PhoneMaterial {
             panel.layer.cornerCurve = .continuous
             panel.layer.cornerRadius = radius ?? 0
             panel.clipsToBounds = true
-            panel.layer.borderWidth = 1
-            panel.layer.borderColor = UIColor.white.withAlphaComponent(0.24).cgColor
+            panel.layer.borderWidth = 0.5
+            panel.layer.borderColor = UIColor.white.withAlphaComponent(0.32).cgColor
         }
         return panel
     }
@@ -29,8 +29,11 @@ enum PhoneMaterial {
 @MainActor
 final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
     static let name = "shenduGlass"
-    let panel = PhoneMaterial.panel()
-    weak var browser: WKWebView?
+    private let panel = PhoneMaterial.panel()
+    private let back = PhoneMaterial.panel()
+    private let chevron = UIImageView(image: UIImage(systemName: "chevron.left",
+        withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)))
+    private weak var browser: WKWebView?
     private let origin: URL
     private let onReady: (WKWebView) -> Void
     private let selection = UIView()
@@ -40,11 +43,38 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         self.origin = origin
         self.onReady = onReady
         super.init()
-        panel.isUserInteractionEnabled = false
-        panel.accessibilityElementsHidden = true
-        panel.isHidden = true
+        for material in [panel, back] {
+            material.isUserInteractionEnabled = false
+            material.accessibilityElementsHidden = true
+            material.isHidden = true
+        }
+        chevron.contentMode = .center
+        chevron.translatesAutoresizingMaskIntoConstraints = false
+        back.contentView.addSubview(chevron)
+        NSLayoutConstraint.activate([
+            chevron.centerXAnchor.constraint(equalTo: back.contentView.centerXAnchor),
+            chevron.centerYAnchor.constraint(equalTo: back.contentView.centerYAnchor)
+        ])
         selection.isHidden = true
         panel.contentView.addSubview(selection)
+    }
+
+    func attach(above browser: WKWebView) {
+        self.browser = browser
+        browser.superview?.insertSubview(panel, aboveSubview: browser)
+        browser.superview?.insertSubview(back, aboveSubview: browser)
+    }
+
+    func hide() {
+        panel.isHidden = true
+        back.isHidden = true
+    }
+
+    func detach() {
+        hide()
+        panel.removeFromSuperview()
+        back.removeFromSuperview()
+        browser = nil
     }
 
     private enum Key: String, Decodable {
@@ -91,8 +121,15 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         var frame: CGRect { CGRect(x: x, y: y, width: w, height: h) }
     }
 
+    private struct BackCircle: Decodable {
+        let x, y, size: CGFloat
+        let disabled: Bool
+        var frame: CGRect { CGRect(x: x, y: y, width: size, height: size) }
+    }
+
     private struct Layout: Decodable {
         let w, h, x, y, width, height: CGFloat
+        let back: BackCircle?
         let items: [Item]
         let tint: Int
         let reduceMotion: Bool
@@ -106,8 +143,12 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
                   (0...0xffffff).contains(tint) else { return false }
             let keys = items.map(\.key)
             if tabs {
-                guard keys == [.overview, .finance, .actions, .history, .dates] else { return false }
+                guard back == nil, keys == [.overview, .finance, .actions, .history, .dates] else { return false }
             } else {
+                if let back {
+                    guard (44...56).contains(back.size), back.x <= w / 4, back.y <= h / 3,
+                          viewport.contains(back.frame), back.frame.maxY < y else { return false }
+                }
                 guard items.count == 3, keys[0] == .save || keys[0] == .previous,
                       keys[1] == .chapters,
                       let index = items[1].index, let count = items[1].count,
@@ -136,7 +177,7 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
         guard !browser.isHidden else {
-            panel.isHidden = true
+            hide()
             replyHandler(false, nil)
             return
         }
@@ -149,7 +190,7 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
               let data = try? JSONSerialization.data(withJSONObject: object),
               let layout = try? JSONDecoder().decode(Layout.self, from: data),
               layout.fits(browser.bounds) else {
-            panel.isHidden = true
+            hide()
             replyHandler(false, nil)
             return
         }
@@ -162,6 +203,17 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         let tint = UIColor(red: CGFloat(layout.tint >> 16) / 255,
                            green: CGFloat((layout.tint >> 8) & 255) / 255,
                            blue: CGFloat(layout.tint & 255) / 255, alpha: 1)
+        // Both surfaces share one validated layout and one acknowledgement.
+        // UIKit supplies only the material and glyph. WebKit still owns Back.
+        if let circle = layout.back {
+            back.frame = browser.convert(circle.frame, to: back.superview)
+            if #unavailable(iOS 26.0) { back.layer.cornerRadius = circle.size / 2 }
+            chevron.tintColor = tint
+            chevron.alpha = circle.disabled ? 0.5 : 1
+            back.isHidden = false
+        } else {
+            back.isHidden = true
+        }
         let wasVisible = !panel.isHidden && !selection.isHidden && panel.bounds.size == layout.frame.size
         panel.frame = browser.convert(layout.frame, to: panel.superview)
         if #unavailable(iOS 26.0) { panel.layer.cornerRadius = layout.height / 2 }
@@ -169,7 +221,7 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         if layout.tabs, let tab = layout.items.first(where: \.selected) {
             selection.isHidden = false
             selection.layer.cornerRadius = tab.h / 2
-            selection.backgroundColor = tint.withAlphaComponent(0.135)
+            selection.backgroundColor = tint.withAlphaComponent(0.115)
             if wasVisible && !layout.reduceMotion && !UIAccessibility.isReduceMotionEnabled {
                 UIView.animate(withDuration: 0.25, delay: 0, usingSpringWithDamping: 0.85,
                                initialSpringVelocity: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
@@ -199,12 +251,24 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         if primary {
             color = item.key == .complete ? .white : Palette.onAccent
         } else {
-            color = tabs && !item.selected ? Palette.ink : tint
+            color = (tabs && !item.selected) || item.key == .chapters ? Palette.ink : tint
         }
         cell.alpha = item.disabled ? 0.52 : 1
         if primary {
             cell.backgroundColor = item.key == .complete ? UIColor(red: 0.64, green: 0.21, blue: 0.17, alpha: 1) : tint
             cell.layer.cornerRadius = item.h / 2
+            // A single soft edge separates the action from the surrounding
+            // glass. Avoid nesting a second live material inside the dock.
+            if !UIAccessibility.isReduceTransparencyEnabled {
+                let sheen = CAGradientLayer()
+                sheen.frame = cell.bounds
+                sheen.cornerRadius = cell.layer.cornerRadius
+                sheen.colors = [UIColor.white.withAlphaComponent(0.14).cgColor,
+                                UIColor.white.withAlphaComponent(0).cgColor,
+                                UIColor.black.withAlphaComponent(0.055).cgColor]
+                sheen.locations = [0, 0.48, 1]
+                cell.layer.addSublayer(sheen)
+            }
         }
         if item.key == .chapters, let index = item.index, let count = item.count {
             text.text = "\(index) / \(count)"
@@ -220,7 +284,8 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         var parts: [UIView] = [text]
         if let symbol = item.key.symbol {
             let font = UIImage.SymbolConfiguration(pointSize: tabs ? 19 : 14, weight: item.selected ? .semibold : .medium)
-            let image = UIImageView(image: UIImage(systemName: symbol, withConfiguration: font))
+            let selected = tabs && item.selected ? UIImage(systemName: symbol + ".fill", withConfiguration: font) : nil
+            let image = UIImageView(image: selected ?? UIImage(systemName: symbol, withConfiguration: font))
             image.tintColor = color
             image.contentMode = .scaleAspectFit
             image.setContentCompressionResistancePriority(.required, for: .horizontal)

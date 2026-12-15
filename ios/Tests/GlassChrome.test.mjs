@@ -76,6 +76,109 @@ test('a single native surface keeps the original hit targets and sends no text o
   assert.equal(posts[1].items[2].count, 7);
 });
 
+function mountReview(h, locked = false) {
+  h.app.innerHTML = '<article class="daily-flow"><header class="daily-flow-head">' +
+    '<button data-daily-exit aria-label="返回" style="position:fixed">private label</button></header>' +
+    '<div id="daily-editor"><textarea>private draft</textarea><footer class="daily-flow-footer">' +
+    (locked ? '<button data-daily-back disabled>上一章</button>' : '<button id="save-draft">保存</button>') +
+    '<button class="phone-chapter-picker">1 / 4</button><button data-daily-next>下一章</button></footer></div></article>';
+  const back = h.app.querySelector('[data-daily-exit]');
+  const bar = h.app.querySelector('footer');
+  h.layout(bar);
+  back.getBoundingClientRect = () => new h.window.DOMRect(20, 73, 46, 46);
+  return {back, bar, editor: h.document.getElementById('daily-editor')};
+}
+
+test('the fixed exit and the chapter bar share one receipt, no scroll work and one guarded target', async t => {
+  const h = fixture(t);
+  const {back, bar} = mountReview(h);
+  let taps = 0;
+  back.addEventListener('click', () => taps++);
+  await h.flush();
+  assert.deepEqual(h.posts[0].back, {x: 20, y: 73, size: 46, disabled: false});
+  assert.equal(back.dataset.iosMaterial, 'liquid');
+  assert.equal(bar.dataset.iosMaterial, 'liquid');
+  assert.ok(!JSON.stringify(h.posts).includes('private'));
+  for (let i = 0; i < 150; i++) {
+    h.window.dispatchEvent(new h.Event('scroll'));
+    h.window.visualViewport.dispatchEvent(new h.Event('scroll'));
+  }
+  await h.flush();
+  assert.equal(h.posts.length, 1);
+  back.click();
+  assert.equal(taps, 1);
+  back.disabled = true;
+  await h.flush();
+  assert.equal(h.posts.at(-1).back.disabled, true);
+  back.click();
+  assert.equal(taps, 1);
+  h.app.replaceChildren(h.bar);
+  await h.flush();
+  assert.equal(back.hasAttribute('data-ios-material'), false);
+  assert.equal(h.bar.dataset.iosMaterial, 'liquid');
+  assert.ok(!Object.hasOwn(h.posts.at(-1), 'back'));
+});
+
+test('a read-only review leaves Back to WebKit for focus or unsuitable geometry', async t => {
+  const h = fixture(t, async () => 'blur');
+  const {back, bar} = mountReview(h, true);
+  await h.flush();
+  assert.equal(back.dataset.iosMaterial, 'blur');
+  assert.equal(h.posts.at(-1).items[0].key, 'previous');
+  back.focus();
+  await h.flush();
+  assert.equal(back.hasAttribute('data-ios-material'), false);
+  assert.equal(bar.dataset.iosMaterial, 'blur');
+  assert.ok(!Object.hasOwn(h.posts.at(-1), 'back'));
+  back.blur();
+  await h.flush();
+  assert.equal(back.dataset.iosMaterial, 'blur');
+  for (const [x, y, w, height] of [[20, 73, 44, 50], [20, 73, 40, 40], [300, 73, 46, 46], [20, 520, 46, 46]]) {
+    back.getBoundingClientRect = () => new h.window.DOMRect(x, y, w, height);
+    h.window.dispatchEvent(new h.Event('resize'));
+    await h.flush();
+    assert.equal(back.hasAttribute('data-ios-material'), false);
+    assert.ok(!Object.hasOwn(h.posts.at(-1), 'back'));
+  }
+  assert.equal(bar.dataset.iosMaterial, 'blur');
+});
+
+test('an old glass receipt cannot hide the keyboard fallback or cover a dialog', async t => {
+  let accept;
+  const h = fixture(t, info => info.back ? new Promise(resolve => { accept = resolve; }) : Promise.resolve(false));
+  const {back, bar, editor} = mountReview(h);
+  await h.flush();
+  const first = accept;
+  h.document.documentElement.dataset.iosKeyboard = 'open';
+  editor.dataset.iosEditing = '';
+  await h.flush();
+  first('liquid');
+  await h.flush();
+  assert.deepEqual(h.posts.at(-1), {});
+  assert.equal(back.hasAttribute('data-ios-material'), false);
+  assert.equal(bar.hasAttribute('data-ios-material'), false);
+  delete editor.dataset.iosEditing;
+  delete h.document.documentElement.dataset.iosKeyboard;
+  await h.flush();
+  accept('liquid');
+  await h.flush();
+  assert.equal(back.dataset.iosMaterial, 'liquid');
+  const modal = h.document.getElementById('modal-root');
+  modal.innerHTML = '<div class="modal"></div>';
+  await h.flush();
+  assert.deepEqual(h.posts.at(-1), {});
+  assert.equal(back.hasAttribute('data-ios-material'), false);
+  modal.replaceChildren();
+  await h.flush();
+  const closing = accept;
+  h.app.replaceChildren(h.bar);
+  await h.flush();
+  closing('liquid');
+  await h.flush();
+  assert.equal(back.hasAttribute('data-ios-material'), false);
+  assert.equal(bar.hasAttribute('data-ios-material'), false);
+});
+
 test('a live system appearance change sends the new native tint just once with unchanged hit targets', async t => {
   const {document, Event, bar, posts, flush, appearance} = fixture(t);
   await flush();

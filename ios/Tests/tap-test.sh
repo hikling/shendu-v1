@@ -15,7 +15,7 @@ touch "$tmp/tap-test"
 # field into view from the test or cover up a broken keyboard transition.
 out=$4
 capture_inputs() {
-  for scene in verification verify-input verify-next writing restored; do
+  for scene in verification verify-input verify-next writing restored keep-editing; do
     marker="$tmp/capture-$scene"
     until [[ -f "$marker" ]]; do
       if [[ -e "$tmp/failed" || -e "$tmp/tap-passed" ]]; then return 1; fi

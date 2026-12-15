@@ -92,7 +92,7 @@ for mode in smooth original; do
     # The same live document must adopt system colors, including while a
     # dialog is open. The fixture keeps each scene mounted until the shot.
     for scene in reminder recaps recaps-dark history-dark anniversaries-dark anniversaries \
-                 avatars avatars-dark editor-dark editor review-dark review chapters; do
+                 avatars avatars-dark editor-dark editor back-scrolled review-dark review chapters; do
       marker="$tmp/capture-$scene"
       for i in {1..180}; do
         if [[ -f "$marker" || -f "$tmp/failed" ]]; then break; fi

@@ -116,6 +116,7 @@
     min-width: 0;
     border-radius: var(--m-radius);
     border: 1px solid var(--m-rim);
+    border-top-color: var(--m-highlight);
     background: var(--m-glass-surface);
     box-shadow: var(--m-shadow-glass);
     -webkit-backdrop-filter: var(--m-glass-blur);
@@ -624,12 +625,16 @@
     margin: 0;
   }
   #modal-root .verification-original dd { color: var(--m-ink); }
+  /* Align the original plan with the input column instead of putting a
+     second desktop glass card inside the sheet. */
   #modal-root .verification-dialog .verification-original {
-    margin-bottom: 20px;
-    padding: 0;
-    border: none;
-    background: none;
+    padding: 0 !important;
+    border: none !important;
+    background: none !important;
     box-shadow: none;
+  }
+  @media (max-width: 600px) {
+    #modal-root .verification-dialog .verification-original { margin-inline: 16px !important; }
   }
   #modal-root .verification-original blockquote { margin-bottom: 12px; }
   #modal-root .verification-dialog .verification-category { font: var(--m-label); color: var(--m-sub); }

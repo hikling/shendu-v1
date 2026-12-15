@@ -29,6 +29,21 @@ async function material(selector) {
   check(blur(bar) === 'none', 'Two simultaneous glass effects on ' + selector);
   await settle();
 }
+async function reviewGlass(exit) {
+  await material('.daily-flow-footer');
+  await material('[data-daily-exit]');
+  reachable('[data-daily-exit]');
+  const rect = exit.getBoundingClientRect();
+  const safeTop = parseFloat(getComputedStyle(select('#app > .app-shell')).paddingTop);
+  check(exit.isConnected && document.querySelectorAll('[data-daily-exit]').length === 1 &&
+        exit.getAttribute('aria-label') === '返回', 'Expected one original review exit');
+  const style = getComputedStyle(exit);
+  check(style.transitionDuration === '0s', 'Keyboard pan must not animate the glass hit target');
+  check(style.position === 'fixed' && rect.width >= 44 && rect.height >= 44 &&
+        Math.abs(rect.width - rect.height) < 1 && rect.left >= 0 && rect.left < innerWidth / 4 &&
+        rect.top >= safeTop - 1 && rect.top < innerHeight / 4, 'Misplaced glass review exit');
+  return rect;
+}
 async function dialog() {
   await document.fonts.ready;
   await settle();
@@ -200,30 +215,35 @@ async function exercise() {
     select('[data-overview-type="daily"]').click();
     await waitFor(() => select('.daily-flow-footer > #save-draft'), 'editable chapter');
     await ready();
-    await material('.daily-flow-footer');
     const save = select('#save-draft');
     const picker = select('.phone-chapter-picker');
     const exit = select('[data-daily-exit]');
     const next = select('[data-daily-next]');
     function checkEditableControls() {
-      for (const control of ['#save-draft', '.phone-chapter-picker', '[data-daily-next]', '[data-daily-exit]']) {
+      for (const control of ['#save-draft', '.phone-chapter-picker', '[data-daily-next]']) {
         reachable(control);
       }
-      check(exit.getBoundingClientRect().top < innerHeight / 3 &&
-            exit.getBoundingClientRect().left < innerWidth / 4 &&
-            save.getBoundingClientRect().right <= picker.getBoundingClientRect().left + 1 &&
+      check(save.getBoundingClientRect().right <= picker.getBoundingClientRect().left + 1 &&
             picker.getBoundingClientRect().right <= next.getBoundingClientRect().left + 1,
             'Incorrect editable action order');
     }
     await appearance(true);
+    const start = await reviewGlass(exit);
     checkEditableControls();
     await fetch('/capture-editor-dark');
     await appearance(false);
-    await material('.daily-flow-footer');
+    await reviewGlass(exit);
     check([save, picker, next, exit].every(node => node.isConnected), 'System replaced editable controls');
     checkEditableControls();
     await fetch('/capture-editor');
     await appearance(true);
+    scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'});
+    await settle();
+    const scrolled = await reviewGlass(exit);
+    check(scrollY > 0 && select('#daily-current-group').getBoundingClientRect().bottom < scrolled.top &&
+          Math.abs(start.left - scrolled.left) < 1 && Math.abs(start.top - scrolled.top) < 1,
+          'Review exit scrolled with the header');
+    await fetch('/capture-back-scrolled');
     exit.click();
     await waitFor(() => select('.phone-recap'), 'exit editable chapter');
     await settle();
@@ -231,14 +251,15 @@ async function exercise() {
   select('.phone-recap').click();
   await waitFor(() => select('.phone-review-meta'), 'chapter editor');
   await ready();
-  await material('.daily-flow-footer');
+  const exit = select('[data-daily-exit]');
+  await reviewGlass(exit);
   reachable('.phone-chapter-picker');
   reachable('[data-daily-next]');
   check(!select('#save-draft') && select('[data-daily-back]').disabled, 'Incorrect read-only actions');
   if (active) {
     await fetch('/capture-review-dark');
     await appearance(false);
-    await material('.daily-flow-footer');
+    await reviewGlass(exit);
     await fetch('/capture-review');
   }
   select('.phone-chapter-picker').click();
@@ -262,8 +283,8 @@ async function exercise() {
     await frame();
     times.push(Math.round(performance.now() - start));
   }
-  reachable('[data-daily-exit]');
-  select('[data-daily-exit]').click();
+  await reviewGlass(exit);
+  exit.click();
   await waitFor(() => select('.phone-recap') && select('.mobile-ios-tabbar'), 'overview return');
   await ready();
   scrollTo({top: 0, behavior: 'instant'});

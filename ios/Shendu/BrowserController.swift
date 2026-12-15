@@ -99,7 +99,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         page?.configuration.userContentController.removeScriptMessageHandler(
             forName: GlassChrome.name, contentWorld: .defaultClient
         )
-        chrome?.panel.removeFromSuperview()
+        chrome?.detach()
         chrome = nil
         page?.removeFromSuperview()
         page = nil
@@ -120,7 +120,6 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
                                                              name: GlassChrome.name)
         let browser = WKWebView(frame: view.bounds, configuration: config)
         page = browser
-        material.browser = browser
         chrome = material
         downloads = DownloadPresenter(presenter: self, origin: choice.origin)
         browser.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -139,7 +138,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         browser.allowsBackForwardNavigationGestures = false
         browser.allowsLinkPreview = false
         view.insertSubview(browser, at: 0)
-        view.insertSubview(material.panel, aboveSubview: browser)
+        material.attach(above: browser)
         recovery.isHidden = true
         spinner.startAnimating()
         if let clientRules {
@@ -215,7 +214,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     private func fail(_ text: String) {
         spinner.stopAnimating()
-        chrome?.panel.isHidden = true
+        chrome?.hide()
         page?.endEditing(true)
         page?.isHidden = true
         message.text = text
@@ -246,7 +245,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        if webView === page { chrome?.panel.isHidden = true }
+        if webView === page { chrome?.hide() }
     }
 
     private func clientReady(_ browser: WKWebView) {
