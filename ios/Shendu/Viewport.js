@@ -87,6 +87,9 @@
       revealFrame = 0;
       const field = activeField();
       if (!field || document.hidden) return;
+      // A keyboard resize can arrive before WebKit publishes the pan. Catch
+      // the new offset when measuring the field even without a viewport event.
+      syncEditorPan();
       const box = field.getBoundingClientRect();
       if (!box.width || !box.height) return;
       const modal = field.closest('#modal-root .sd-dialog.modal');
@@ -198,6 +201,10 @@
     function schedule() {
       if (!frame) frame = requestAnimationFrame(layout);
     }
+    function syncEditorPan() {
+      if (editor && root.hasAttribute('data-ios-keyboard') &&
+          Math.max(0, Math.round(visual?.offsetTop || 0)) !== lastTop) schedule();
+    }
     document.addEventListener('focusin', () => {
       const field = activeField();
       syncEditor(field);
@@ -219,6 +226,9 @@
     document.addEventListener('compositionend', requestReveal);
     visual?.addEventListener('resize', schedule, {passive: true});
     visual?.addEventListener('scroll', schedule, {passive: true});
+    // Some keyboard adjustments only scroll the window. Reposition the
+    // fixed glass control, without scrolling the input again on a manual pan.
+    window.addEventListener('scroll', syncEditorPan, {passive: true});
     window.addEventListener('resize', schedule, {passive: true});
     window.addEventListener('pageshow', schedule);
     layout();

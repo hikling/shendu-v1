@@ -101,7 +101,21 @@ async function checkInput(field, [scene, text]) {
   await until(() => field === document.activeElement && hasKeyboard() &&
     restingHeight - visualViewport.height > 80 && (!text || field.value.trim() === text),
     () => 'Waiting for ' + scene + ' ' + metrics());
-  await pause(550);
+  // WKWebView can report the short height several frames before it pans
+  // the document. A fixed sleep sampled an intermediate -79pt exit while
+  // the viewport was moving 155pt. Require stable geometry before checking
+  // every edge below, independently of the actual button's position.
+  let previous, stable = 0;
+  const started = performance.now();
+  await until(() => {
+    const pan = visualViewport.offsetTop;
+    const applied = parseFloat(document.documentElement.style.getPropertyValue('--ios-top'));
+    const frame = [pan, visualViewport.height, scrollY, field.getBoundingClientRect().top].map(Math.round).join('/');
+    stable = frame === previous && Math.abs(pan - applied) <= 1 ? stable + 1 : 0;
+    previous = frame;
+    return stable >= 4 && performance.now() - started >= 550;
+  }, () => 'Keyboard geometry did not settle ' + previous + ' ' + metrics());
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const area = field.closest('.sd-dialog')?.getBoundingClientRect();
   const box = field.getBoundingClientRect();
   const top = visualViewport.offsetTop;

@@ -42,6 +42,31 @@ test('the iPhone locks the existing desktop viewport and tracks the keyboard wit
   assert.equal(window.document.querySelector('meta[name="viewport"]'), meta);
 });
 
+test('a late keyboard pan on the review window repositions the back control without a second scroll', t => {
+  const {window, viewport, frames, ready, style} = page(t, '');
+  const {document, Event, DOMRect} = window;
+  document.getElementById('app').innerHTML = '<div id="daily-editor"><textarea></textarea></div>';
+  const field = document.querySelector('textarea');
+  field.getBoundingClientRect = () => new DOMRect(30, 163, 315, 144);
+  let scrolls = 0;
+  window.scrollBy = () => { scrolls++; };
+  ready();
+  field.focus();
+  viewport.height = 471;
+  viewport.dispatchEvent(new Event('resize'));
+  frames.shift()();
+  viewport.offsetTop = 80;
+  drain(frames);
+  assert.equal(style.getPropertyValue('--ios-top'), '80px');
+  viewport.offsetTop = 155;
+  window.dispatchEvent(new Event('scroll'));
+  drain(frames);
+  assert.equal(style.getPropertyValue('--ios-top'), '155px');
+  assert.equal(scrolls, 0);
+  window.dispatchEvent(new Event('scroll'));
+  assert.equal(frames.length, 0);
+});
+
 test('an older page with a late viewport or no viewport receives exactly one fixed-scale tag', async t => {
   for (const late of [true, false]) {
     const {window, ready} = page(t, '');
