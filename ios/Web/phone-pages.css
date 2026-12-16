@@ -936,6 +936,69 @@
     padding: 0 var(--m-pad);
   }
   #app .workspace-settings .iphone-settings { text-decoration: none; }
+  #app .iphone-cache { border-block: 1px solid var(--m-line); }
+  #app .iphone-cache summary::-webkit-details-marker { display: none; }
+  #app .iphone-cache[open] .workspace-setting-enter { transform: translateY(-70%) rotate(135deg); }
+  #app .iphone-cache .workspace-setting-art {
+    display: grid;
+    place-items: center;
+    color: var(--m-main);
+    background: color-mix(in srgb, var(--m-main) 9%, transparent);
+    border-radius: 14px;
+  }
+  #app .cache-options {
+    display: grid;
+    gap: 6px;
+    padding: 0 0 16px;
+    accent-color: var(--m-main);
+  }
+  #app .cache-options progress { width: 100%; height: 6px; margin-bottom: 8px; }
+  #app .cache-options label, #app .cache-options div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: var(--m-ink);
+    font: 500 15px/1.4 var(--mobile-sans);
+  }
+  #app .cache-options input[role="switch"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 46px;
+    height: 28px;
+    margin: 0;
+    padding: 3px;
+    background: color-mix(in srgb, var(--m-sub) 28%, transparent);
+    border: 0;
+    border-radius: 20px;
+    box-shadow: none;
+  }
+  #app .cache-options input[role="switch"]::before {
+    display: block;
+    content: "";
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 4px #10232530;
+  }
+  #app .cache-options input[role="switch"]:checked { background: var(--m-main); }
+  #app .cache-options input[role="switch"]:checked::before { transform: translateX(18px); }
+  #app .cache-options select, #app .cache-options button {
+    width: auto;
+    min-height: 44px;
+    padding: 6px 10px;
+    color: var(--m-main);
+    border: 1px solid var(--m-line);
+    border-radius: 14px;
+    background: transparent;
+    font: 500 14px/1.35 var(--mobile-sans);
+  }
+  #app .cache-options button { flex: 1; }
+  #app .cache-options [data-download] { background: color-mix(in srgb, var(--m-main) 10%, transparent); }
+  #app .cache-options p { margin: 4px 0; color: var(--m-sub); font: var(--m-label); }
+  #app .cache-options p:empty { display: none; }
   /* Preserve the shared account setting when saving from a touch-only device. */
   #app .workspace-settings .workspace-preference-row:has(#settings-review-wheel) { display: none; }
   #app .workspace-settings .settings-menu-item {

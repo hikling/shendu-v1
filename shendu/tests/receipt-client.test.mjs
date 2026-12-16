@@ -85,6 +85,50 @@ test('unconfigured storage still recognizes locally using one lazy worker across
   }finally{b.restore()}
 });
 
+test('device OCR gets the original per file, never starts WASM on success/conflict, and preserves saved IDs',async()=>{
+  const b=await browser();
+  try{
+    const files=[screenshot(),screenshot(900,1800)];
+    let reads=0;
+    b.client.setDeviceReceiptRecognizer(async(file,image,{isCurrent,signal})=>{
+      assert.equal(file,files[reads]);
+      assert.equal(await image.blob.text(),'compressed-only');
+      assert.equal(isCurrent(),true);
+      assert.equal(signal.aborted,false);
+      return ++reads===1?{text:'支付时间 2026-10-08\n实际支付 ￥32.90'}:{text:'',amountConflict:true};
+    });
+    const result=await b.client.processReceiptFiles(files,{request:async path=>
+      path.endsWith('/storage')?{configured:true,config}:{receiptId:'image-'+reads,ready:true,duplicate:true}});
+    assert.equal(reads,2);
+    assert.equal(b.workers.length,0);
+    assert.equal(b.fetches.length,0);
+    assert.deepEqual(result.candidates.map(row=>[row.expression,row.receiptIds]),[['32.90',['image-1']],['',['image-2']]]);
+    assert.equal(result.candidates[0].date,'2026-10-08');
+    assert.match(result.candidates[1].warnings.join(' '),/不一致.*手动填写/);
+  }finally{b.restore()}
+});
+
+test('device OCR unavailable or empty falls back locally, while cancellation cannot start an upload or retry',async()=>{
+  const b=await browser();
+  try{
+    let attempts=0;
+    b.client.setDeviceReceiptRecognizer(async()=>{
+      if(!attempts++)throw Error('unavailable');
+      return null;
+    });
+    const result=await b.client.processReceiptFiles([screenshot(),screenshot()],{upload:false});
+    assert.deepEqual(result.candidates.map(row=>row.expression),['23.00','23.00']);
+    assert.equal(b.workers.length,1);
+    const controller=new AbortController(),requests=[];
+    b.client.setDeviceReceiptRecognizer(async()=>{controller.abort();return {text:'实付 ￥82.00'}});
+    await assert.rejects(b.client.processReceiptFiles([screenshot()],{
+      signal:controller.signal,request:async path=>{requests.push(path);return {configured:true,config}}
+    }),{name:'AbortError'});
+    assert.deepEqual(requests,['/api/finance/storage']);
+    assert.equal(b.fetches.length,0);
+  }finally{b.restore()}
+});
+
 test('only compressed variants go directly to validated S3 URLs and complete after both successful PUTs',async()=>{
   const b=await browser();try{
     const calls=[];const result=await b.client.processReceiptFiles([screenshot()],{date:'2026-11-15',request:async(path,args)=>{calls.push({path,args});if(path.endsWith('/storage'))return {configured:true,config};if(path.endsWith('/prepare'))return {receiptId:'receipt-id',uploads:Object.fromEntries(['image','thumb'].map(name=>[name,{url:objectUrl(name),headers:{'Content-Type':'image/webp'}}]))};if(path.endsWith('/complete')){assert.equal(b.fetches.length,2);return {receipt:{ready:true}}}throw Error(path)}});

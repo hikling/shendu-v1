@@ -12,7 +12,7 @@ import {createBrowserNavigator} from './browser-navigation.js?v=1.0.0-remove-sta
 import {createReviewNavigator} from './review-navigation.js?v=1.0.0-remove-stage-calendar1';
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
 import {createReviewTransition} from './review-transition.js?v=1.0.0-glass17';
-import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.1.0-sync1';
+import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.1.7-cache1';
 import {mountDateMarksPage} from './date-marks-ui.js?v=1.1.0-sync1';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
 import {createReviewIntroPicker,reviewIntroLines,reviewIntroLayout} from './review-intros.js?v=1.0.0-intros2';
@@ -153,7 +153,7 @@ async function request(path, options = {}, isCurrent = () => true) {
   }
   return data;
 }
-function sessionExpired(){state.reauthOpen=true;openModal(`<div class="modal-head"><div><h2>登录已失效</h2><p>重新登录后，页面中尚未保存的内容仍会保留。</p></div><div class="legacy-dialog-art" aria-hidden="true"><img src="/assets/records/daily-28-night-lamp.webp" alt="" width="640" height="640" draggable="false"></div></div><form id="reauth-form"><div class="field"><label for="reauth-username">用户名</label><input id="reauth-username" name="username" value="${esc(state.user.username)}" readonly autocomplete="username"></div><div class="field"><label for="reauth-password">密码</label><input id="reauth-password" name="password" type="password" minlength="15" required autocomplete="current-password"></div><div class="modal-actions"><button class="btn btn-ghost" type="button" id="reauth-switch-account">切换账户</button><button class="btn btn-primary" type="submit">重新登录</button></div></form>`,'legacy-reauth',true);const form=$('#reauth-form'),account=state.user,current=()=>form.isConnected&&state.user===account&&state.reauthOpen;let pending=false;$('#reauth-switch-account',form)?.addEventListener('click',()=>{if(pending||!current())return;if(typeof renderAuth==='function')renderAuth();else location.assign('/')});form.addEventListener('submit',async e=>{e.preventDefault();if(pending||!current())return;const body=JSON.stringify(Object.fromEntries(new FormData(form))),controls=$$('button,input',form),disabled=controls.map(control=>control.disabled);pending=true;controls.forEach(control=>{control.disabled=true});try{const res=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body});const contentType=res.headers?.get?.('content-type')||'';const data=(!contentType||contentType.includes('json'))?await res.json().catch(()=>({})):{};if(!current())return;if(!res.ok)throw new Error(data.message||'登录失败');if(data.user?.id!==account.id)throw new Error('登录账户已变更，请切换账户后重新打开');if(data.user)state.user=data.user;state.reauthOpen=false;closeModal(true);if(data.reloadForStorage){if(state.dirty||state.route==='date-marks'){state.reloadStorageOnLeave=true}else{window.location.reload();return}}toast('已重新登录，请再次保存')}catch(error){if(current())toast(error.message||'登录失败','error')}finally{pending=false;if(form.isConnected)controls.forEach((control,index)=>{control.disabled=disabled[index]})}})}
+function sessionExpired(){state.reauthOpen=true;void state.view?.cache?.logout();openModal(`<div class="modal-head"><div><h2>登录已失效</h2><p>重新登录后，页面中尚未保存的内容仍会保留。</p></div><div class="legacy-dialog-art" aria-hidden="true"><img src="/assets/records/daily-28-night-lamp.webp" alt="" width="640" height="640" draggable="false"></div></div><form id="reauth-form"><div class="field"><label for="reauth-username">用户名</label><input id="reauth-username" name="username" value="${esc(state.user.username)}" readonly autocomplete="username"></div><div class="field"><label for="reauth-password">密码</label><input id="reauth-password" name="password" type="password" minlength="15" required autocomplete="current-password"></div><div class="modal-actions"><button class="btn btn-ghost" type="button" id="reauth-switch-account">切换账户</button><button class="btn btn-primary" type="submit">重新登录</button></div></form>`,'legacy-reauth',true);const form=$('#reauth-form'),account=state.user,current=()=>form.isConnected&&state.user===account&&state.reauthOpen;let pending=false;$('#reauth-switch-account',form)?.addEventListener('click',()=>{if(pending||!current())return;if(typeof renderAuth==='function')renderAuth();else location.assign('/')});form.addEventListener('submit',async e=>{e.preventDefault();if(pending||!current())return;const body=JSON.stringify(Object.fromEntries(new FormData(form))),controls=$$('button,input',form),disabled=controls.map(control=>control.disabled);pending=true;controls.forEach(control=>{control.disabled=true});try{const res=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body});const contentType=res.headers?.get?.('content-type')||'';const data=(!contentType||contentType.includes('json'))?await res.json().catch(()=>({})):{};if(!current())return;if(!res.ok)throw new Error(data.message||'登录失败');if(data.user?.id!==account.id)throw new Error('登录账户已变更，请切换账户后重新打开');if(state.view?.savedData)await state.view.savedData.open({user:data.user},current);if(!current())return;if(data.user)state.user=data.user;state.reauthOpen=false;closeModal(true);if(state.view?.savedData)state.queueSavedSync?.();if(data.reloadForStorage){if(state.dirty||state.route==='date-marks'){state.reloadStorageOnLeave=true}else{window.location.reload();return}}toast('已重新登录，请再次保存')}catch(error){if(current())toast(error.message||'登录失败','error')}finally{pending=false;if(form.isConnected)controls.forEach((control,index)=>{control.disabled=disabled[index]})}})}
 function toast(message,kind='success'){showToast($('#toast-root'),message,kind)}
 function contrastFor(hex){const h=String(hex).replace('#','');if(!/^[0-9a-f]{6}$/i.test(h))return'#fff';const [r,g,b]=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b>.52?'#201d19':'#fff'}
 function applyTheme(theme){
@@ -187,6 +187,7 @@ function quoteFor(type){return reviewIntros.current(type)}
 function newRecord(type,period){const data={answers:{},action:'',ifCondition:'',ifThen:'',verifyDate:'',journal:'',metrics:[],sleep:'',energy:'',risk:'',templateSnapshot:currentTemplateSnapshot(type)};return {id:null,type,period,title:'',data,status:'draft',version:0}}
 
 function renderAuth(info={}){
+  void state.view?.cache?.logout();
   browserNavigation.suspend();delete state.bootOwner;delete state.reloadStorageOnLeave;
   $('#finance-workspace')?.financeController?.dispose();$('#daily-finance')?.financeController?.dispose();
   $('#date-marks-workspace')?.dateMarksController?.dispose();
@@ -800,6 +801,7 @@ async function saveCurrent(silent=false,completion=null){
     // collectCurrent mutates the editor while the archive must keep the last saved snapshot.
     const saved=clone(record),i=state.records.findIndex(r=>r.id===record.id);
     if(i>=0)state.records[i]=saved;else state.records.push(saved);
+    state.view?.savedData?.save(state);
     state.dirty=false;
     const stamp=beijingTime(record.updated_at);
     $('.save-state')&&($('.save-state').textContent=`${stamp} 草稿已存入纸笺`);
@@ -839,11 +841,13 @@ async function completeCurrent(){
       state.reviewWriteOwner=token;state.saving=true;setReviewBusy(true);
       const {record:completed}=await request(`/api/records/${record.id}/complete`,{method:'POST',body:{version:record.version}},owns);if(!owns())return;
       const i=state.records.findIndex(x=>x.id===completed.id);if(i>=0)state.records[i]=completed;else state.records.push(completed);state.current=completed;
+      state.view?.savedData?.save(state);
       finish();closeModal(true);toast('复盘已完成并锁定');renderReview(completed.type,completed.period,false,completed,{dailySection:completed.type==='daily'?currentDailyPrompts().at(-1).step:'intro',dailyPrompt:completed.type==='daily'?currentDailyPrompts().at(-1).id:null,extendedPrompt});
       const locked=state.current,statsEditor=$('#daily-editor'),statsPage=$('#main-content'),statsModal=$('.modal',root);
       const statsCurrent=()=>state.user===account&&state.current===locked&&statsEditor?.isConnected&&$('#daily-editor')===statsEditor&&statsPage?.isConnected&&root.isConnected&&$('#modal-root')===root&&$('.modal',root)===statsModal;
       void request('/api/stats',{},statsCurrent).then(stats=>{
         if(!statsCurrent())return;state.stats=stats;
+        state.view?.savedData?.save(state);
         const badgeHost=$('[data-header-action-count]');
         if(badgeHost)renderMarkup(badgeHost,pendingBadge(stats.pending));
       }).catch(()=>{});
@@ -933,6 +937,7 @@ function deleteDraftRecord(record){
       if(id)await request(`/api/records/${id}`,{method:'DELETE',body:{version}},()=>task.current()&&current());
       if(!task.current()||!current())return;
       if(id)state.records=state.records.filter(item=>item.id!==id);
+      if(id)state.view?.savedData?.save(state);
       state.current=null;state.dirty=false;
       task.finish();closeModal();toast('草稿已删除');navigate('history');
       const focus=$('[data-open-record]')||$('#history-title');
@@ -975,7 +980,7 @@ function openVerification(id){
   openModal(`<div class="modal-head verification-dialog-head"><div><p class="verification-category">${esc(TYPES[r.type].label)} · ${esc(overviewDateParts(r.period)?.full||formatDate(r.period))}</p><h2>${esc(r.type==='decision'?t.decisionModalTitle:t.modalTitle)}</h2><p>${esc(t.modalIntro)}</p></div><div class="verification-dialog-art" aria-hidden="true"><img src="${esc(art.src)}" alt="" width="1254" height="1254" draggable="false"></div><button type="button" class="modal-close" data-close>×</button></div>
   <section class="verification-original"><p class="verification-original-label">${esc(t.originalActionLabel)}</p><blockquote>${esc(r.data.action||t.missingActionText)}</blockquote><dl><div><dt>${esc(t.expectedDateLabel)}</dt><dd>${esc(r.data.verifyDate?dailyCalendarDateLabel(r.data.verifyDate):t.expectedMissingText)}</dd></div><div><dt>${esc(t.actualDateLabel)}</dt><dd>${esc(t.actualAutoText)}</dd></div></dl></section>
   <form id="verify-form"><div class="field"><label for="verify-result">${esc(t.resultPrompt)}</label><textarea id="verify-result" name="result" required maxlength="6000"></textarea></div>${r.type==='decision'?`<div class="input-grid"><div class="field"><label for="verify-outcome">${esc(t.outcomePrompt)}</label><select id="verify-outcome" name="outcome" required><option value="">请选择</option><option>好</option><option>差</option></select></div><div class="field"><label for="verify-process">${esc(t.processPrompt)}</label><select id="verify-process" name="process" required><option value="">请选择</option><option>好</option><option>差</option></select></div></div><div class="subsection hidden" id="decision-advice" role="status"></div>`:''}<div class="field"><label for="verify-adjustment">${esc(t.adjustmentPrompt)}</label><textarea id="verify-adjustment" name="adjustment" required maxlength="6000"></textarea></div><div class="modal-actions"><button class="btn btn-ghost" type="button" data-close>${esc(t.cancelButton)}</button><button class="btn btn-primary" type="submit">${esc(t.submitButton)}</button></div></form>`,`verification-dialog type-${esc(r.type)}`);
-  if(r.type==='decision'){$('[name=outcome]').addEventListener('change',showAdvice);$('[name=process]').addEventListener('change',showAdvice);function showAdvice(){const advice=decisionAdvice($('[name=outcome]').value,$('[name=process]').value),el=$('#decision-advice');el.textContent=advice;el.classList.toggle('hidden',!advice)}}$('#verify-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,body=Object.fromEntries(new FormData(form)),task=dialogWriteTask(form);if(!task.begin())return;try{const {record}=await request(`/api/records/${id}/verify`,{method:'POST',body:{...body,version:r.version}},task.current);if(!task.current())return;const i=state.records.findIndex(x=>x.id===id);if(i>=0)state.records[i]=record;else state.records.push(record);const stats=await request('/api/stats',{},task.current).catch(()=>null);if(!task.current())return;if(stats)state.stats=stats;task.finish();closeModal();toast('验证结果与实际时间已锁定');renderActions()}catch(err){if(task.current())toast(err.message,'error')}finally{task.finish()}})}
+  if(r.type==='decision'){$('[name=outcome]').addEventListener('change',showAdvice);$('[name=process]').addEventListener('change',showAdvice);function showAdvice(){const advice=decisionAdvice($('[name=outcome]').value,$('[name=process]').value),el=$('#decision-advice');el.textContent=advice;el.classList.toggle('hidden',!advice)}}$('#verify-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,body=Object.fromEntries(new FormData(form)),task=dialogWriteTask(form);if(!task.begin())return;try{const {record}=await request(`/api/records/${id}/verify`,{method:'POST',body:{...body,version:r.version}},task.current);if(!task.current())return;const i=state.records.findIndex(x=>x.id===id);if(i>=0)state.records[i]=record;else state.records.push(record);const stats=await request('/api/stats',{},task.current).catch(()=>null);if(!task.current())return;if(stats)state.stats=stats;state.view?.savedData?.save(state);task.finish();closeModal();toast('验证结果与实际时间已锁定');renderActions()}catch(err){if(task.current())toast(err.message,'error')}finally{task.finish()}})}
 
 
 function siteBackupSection(){return state.user.role==='superadmin'?`<section class="card workspace-panel site-backup-card"><div class="workspace-panel-head"><div><h2>整站迁移备份</h2></div><span class="badge verified">仅超级管理员</span></div><p class="workspace-panel-description">加密打包全部账户、复盘、设置、账户密码摘要与外部备份配置。</p><div class="backup-notice">整站恢复会完整替换当前站点资料并注销所有会话。适合在新服务器搭建完成后直接迁移，无需进入服务器执行命令。</div><div class="button-row workspace-panel-actions"><button class="btn btn-primary" id="site-backup-export">导出整站备份</button><label class="btn btn-ghost">恢复整站备份<input class="hidden" id="site-backup-file" type="file" accept=".shendu-site"></label></div><p class="help">整站文件使用独立密码进行 PBKDF2 + AES-256-GCM 整包加密；不会明文暴露用户名或数据统计。</p></section>`:''}
@@ -1039,6 +1044,8 @@ async function submitRestore(path,body,preview,task){
       ['TypeError','SyntaxError','AbortError','NetworkError','TimeoutError'].includes(error.name);
     if(!uncertain)throw error;
   }
+  // A lost acknowledgement might still mean the import committed.
+  if(task.current()&&state.view?.cache)await state.view.cache.clear().catch(()=>{});
   if(result?.ok!==true)throw Object.assign(new Error('未收到恢复结果，请先重新加载并核对资料，再决定是否重新校验。'),{code:'backup_restore_unconfirmed'});
 }
 function restoreFailed(task,error,button,retryLabel){
@@ -1393,6 +1400,7 @@ function renderActivity(){
 function financeUiOptions(container,extra={}){
   const accountId=state.user?.id,current=()=>Boolean(accountId)&&container.isConnected&&state.user?.id===accountId;
   return {renderMarkup,today,toast,openModal,closeModal,showMonthPicker:showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,...extra,
+    savedData:state.view?.savedData,
     request:(path,args={},guard=()=>true)=>request(path,args,()=>current()&&guard()),
     isCurrent:()=>current()&&(extra.isCurrent?.()??true),
     setDirty:value=>{if(current()&&(!extra.date||value))state.dirty=Boolean(value)},
@@ -1455,7 +1463,7 @@ function bindMotionPreferences(){
     event.preventDefault();if(saving||state.saving||!current())return;
     const values=new FormData(form),theme={...state.theme,reduceMotion:values.get('reduceMotion')==='on',reviewWheelNavigation:values.get('reviewWheelNavigation')==='on',glassOpacity:clampGlass(values.get('glassOpacity'))},fieldset=$('fieldset',form);
     saving=true;state.settingsWriteOwner=form;state.saving=true;form.setAttribute('aria-busy','true');fieldset.disabled=true;
-    try{const result=await request('/api/settings',{method:'PUT',body:{theme,expectedTheme:state.theme}},current);if(!current())return;state.theme=result.theme||theme;state.dirty=false;applyTheme(state.theme);syncUi();toast('偏好已保存')}
+    try{const result=await request('/api/settings',{method:'PUT',body:{theme,expectedTheme:state.theme}},current);if(!current())return;state.theme=result.theme||theme;state.view?.savedData?.save(state);state.dirty=false;applyTheme(state.theme);syncUi();toast('偏好已保存')}
     catch(error){if(current())toast(error.message,'error')}
     finally{saving=false;if(state.settingsWriteOwner===form){state.saving=false;delete state.settingsWriteOwner}if(form.isConnected){form.removeAttribute('aria-busy');fieldset.disabled=false}}
   });
@@ -1530,7 +1538,7 @@ function bindStageSettings(actionTemplate){
     if(!form.checkValidity()){const invalid=$('input:invalid,textarea:invalid,select:invalid',form);for(let parent=invalid?.parentElement;parent&&parent!==form;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;invalid?.focus();form.reportValidity();return}
     const f=new FormData(form),reviewTemplates=Object.fromEntries(Object.keys(TYPES).map(type=>[type,{...Object.fromEntries($$(`[data-review-template="${type}"]`,form).map(input=>[input.dataset.templateKey,input.value.trim()])),questions:readTemplateQuestions($(`[data-template-type="${type}"]`,form)),disabledFields:$$('[data-include-field]',$(`[data-template-type="${type}"]`,form)).filter(input=>!input.checked).map(input=>input.dataset.includeField)}])),actionPrompts=Object.fromEntries($$('[data-action-template]',form).map(input=>[input.dataset.templateKey,input.value.trim()])),savedActionTemplate={...actionTemplate,...actionPrompts},stage={name:f.get('name'),startDate:f.get('startDate'),days:Number(f.get('days')),focus:f.get('focus'),sleepTarget:Number(f.get('sleepTarget')),energyTarget:Number(f.get('energyTarget')),showQuarter:legacyShowQuarter,metrics:$$('[data-stage-metric]',form).map(row=>({id:row.dataset.stageMetric,name:$('[data-metric-name]',row).value,target:$('[data-metric-target]',row).value})),reviewTemplates,actionTemplate:savedActionTemplate};
     pending=true;state.settingsWriteOwner=form;state.saving=true;form.setAttribute('aria-busy','true');$('fieldset',form).disabled=true;
-    try{const result=await request('/api/settings',{method:'PUT',body:{stage,expectedStage:state.stage}},current);if(!current())return;state.stage=result.stage||stage;state.dirty=false;toast('阶段与内容设置已保存');navigate('settings')}
+    try{const result=await request('/api/settings',{method:'PUT',body:{stage,expectedStage:state.stage}},current);if(!current())return;state.stage=result.stage||stage;state.view?.savedData?.save(state);state.dirty=false;toast('阶段与内容设置已保存');navigate('settings')}
     catch(error){if(current())toast(error.message,'error')}
     finally{pending=false;if(state.settingsWriteOwner===form){state.saving=false;delete state.settingsWriteOwner}if(form.isConnected){form.removeAttribute('aria-busy');$('fieldset',form).disabled=false}}
   });
@@ -1546,7 +1554,7 @@ function bindAccountSecurity(){
   form.addEventListener('submit',async event=>{
     event.preventDefault();if(pending||!current())return;
     const body=Object.fromEntries(new FormData(form));busy(true);
-    try{await request('/api/me/password',{method:'POST',body},current);if(!current())return;form.reset();if(typeof browserNavigation!=='undefined')browserNavigation.reset();toast('密码已修改，请重新登录');await init()}
+    try{await request('/api/me/password',{method:'POST',body},current);if(!current())return;if(state.view?.cache)await state.view.cache.logout();if(!current())return;form.reset();if(typeof browserNavigation!=='undefined')browserNavigation.reset();toast('密码已修改，请重新登录');await init()}
     catch(error){if(current())toast(error.message,'error')}
     finally{finish()}
   });
@@ -1554,7 +1562,7 @@ function bindAccountSecurity(){
     if(pending||!current())return;
     if(state.dirty){toast('请先保存或放弃当前修改','error');return}
     busy(true);
-    try{await request('/api/auth/logout',{method:'POST'},current);if(current()){browserNavigation.reset();await init()}}
+    try{if(state.view?.cache)await state.view.cache.logout();if(!current())return;await request('/api/auth/logout',{method:'POST'},current);if(current()){browserNavigation.reset();await init()}}
     catch(error){if(current())toast(error.message,'error')}
     finally{finish()}
   });
@@ -1626,7 +1634,8 @@ function navigate(route){
 }
 
 async function refreshData(isCurrent=()=>true,foreground=false){
-  const account=state.user,owner=Symbol('refresh');
+  const account=state.user,owner=Symbol('refresh'),savedData=state.view?.savedData;
+  const generation=state.view?.cache?.generation;
   state.refreshOwner=owner;
   const current=()=>state.refreshOwner===owner&&state.user===account&&isCurrent();
   const mismatch=()=>{
@@ -1640,12 +1649,18 @@ async function refreshData(isCurrent=()=>true,foreground=false){
   };
   try{
     const [me,rec,stats]=await Promise.all([
-      request(foreground?'/api/me?sync=1':'/api/me',{},current),
+      request(foreground||savedData?'/api/me?sync=1':'/api/me',{},current),
       foreground?null:request('/api/records',{},current),
       request('/api/stats',{},current)
     ]);
     if(!current())return false;
     if(!account?.id||me.user?.id!==account.id)mismatch();
+    // A manual clear retires in-flight cache writes, not the network response.
+    const cacheCurrent=()=>generation===state.view?.cache?.generation;
+    const restored=savedData&&cacheCurrent()&&await savedData.sync(me,current);
+    if(!current())return false;
+    const writeGeneration=restored?state.view.cache.generation:generation;
+    if(savedData&&state.view.cache.generation===writeGeneration)void state.view.cache.warm?.({receiptIndex:me.receiptIndex===true});
     let records=state.records;
     if(foreground){
       // The index avoids downloading the entire journal on every return to the app.
@@ -1654,16 +1669,19 @@ async function refreshData(isCurrent=()=>true,foreground=false){
         const saved=cached.get(row.id);
         return saved&&row.version===saved.version&&row.updated_at===saved.updated_at;
       });
-      if(!unchanged(me.reviewIndex)){
-        const result=await request('/api/records',{},current);
+      if(restored||!unchanged(me.reviewIndex)){
+        const delta=!restored&&savedData&&await savedData.reconcile(me.reviewIndex,state.records,path=>request(path,{},current),current);
         if(!current())return false;
-        const rows=checkedRows(result.records);
-        if(!unchanged(rows))records=rows;
+        const rows=delta||(await request('/api/records',{},current)).records;
+        if(!current())return false;
+        checkedRows(rows);
+        if(restored||!unchanged(rows))records=rows;
       }
       if(records===state.records&&JSON.stringify([me.user,me.stage,me.theme,stats])===JSON.stringify([account,state.stage,state.theme,state.stats]))return false;
     }else records=checkedRows(rec.records);
     state.user=me.user;state.stage=me.stage;state.theme=me.theme;
     state.records=records;state.stats=stats;applyTheme(state.theme);
+    if(savedData&&state.view.cache.generation===writeGeneration)savedData.save(state);
     return true;
   }finally{
     if(state.refreshOwner===owner)delete state.refreshOwner;
@@ -1693,9 +1711,10 @@ function bindForegroundSync(){
         const top=window.scrollY;
         readPages[route]();
         window.scrollTo({top,behavior:'instant'});
+        visit.ready?.();
         return;
       }
-      if(current())pending=null;
+      if(current()){pending=null;visit.ready?.()}
     }catch{
       if(current()){pending=null;toast('同步未完成，已保留当前内容。请检查网络后重试。','info')}
     }
@@ -1705,6 +1724,10 @@ function bindForegroundSync(){
     if(pending&&(state.bootOwner!==pending.boot||state.user?.id!==pending.id))pending=null;
     if(!pending||document.hidden)return;
     clearTimeout(timer);timer=setTimeout(resume,120);
+  };
+  state.queueSavedSync=ready=>{
+    pending={id:state.user.id,boot:state.bootOwner,ready};
+    state.resumeSync();
   };
   const leave=()=>{away=true;pending=null;clearTimeout(timer)};
   const enter=()=>{
@@ -1732,8 +1755,25 @@ function openAccountReminder(current, manual=false) {
     onDates: () => attemptNavigate(() => navigate('date-marks')),
   });
 }
-async function boot(user){browserNavigation.suspend();const owner=Symbol('boot');state.bootOwner=owner;const current=()=>state.bootOwner===owner&&state.user?.id===user.id;cancelDailyTypewriter();setDailyImmersive(false);state.user=user;renderMarkup($('#app'),`<main class="connection-screen"><section class="connection-card" role="status"><div class="connection-brand"><span class="seal header-seal" aria-hidden="true">慎</span><span class="brand-cn header-wordmark">慎獨</span></div><div class="connection-art" aria-hidden="true"><img src="/assets/records/daily-01-morning-window.webp" alt="" width="640" height="640" draggable="false"></div><h1>正在翻开你的记录</h1><p>正在读取复盘与阶段资料。</p><div class="connection-loading" aria-hidden="true"><span></span><span></span><span></span></div></section></main>`);try{if(!await refreshData(current)||!current())return;state.dirty=false;browserNavigation.start();openAccountReminder(current)}catch(e){if(!current())return;if(e.status===401)return init();renderMarkup($('#app'),`<main class="connection-screen"><section class="connection-card"><div class="connection-brand"><span class="seal header-seal" aria-hidden="true">慎</span><span class="brand-cn header-wordmark">慎獨</span></div><div class="connection-art" aria-hidden="true"><img src="/assets/records/daily-28-night-lamp.webp" alt="" width="640" height="640" draggable="false"></div><h1>暂时无法打开复盘室</h1><p>${esc(e.message)}</p><button class="btn btn-primary" id="retry">重试</button></section></main>`);$('#retry').addEventListener('click',()=>boot(user))}}
-async function init(){cancelDailyTypewriter();setDailyImmersive(false);try{const info=await request('/api/auth/state');if(info.user)await boot(info.user);else renderAuth(info)}catch(e){renderMarkup($('#app'),`<main class="connection-screen"><section class="connection-card"><div class="connection-brand"><span class="seal header-seal" aria-hidden="true">慎</span><span class="brand-cn header-wordmark">慎獨</span></div><div class="connection-art" aria-hidden="true"><img src="/assets/records/daily-01-morning-window.webp" alt="" width="640" height="640" draggable="false"></div><h1>服务器连接失败</h1><p>请确认服务已经启动，然后再试一次。</p><button class="btn btn-primary" id="reconnect">重新连接</button></section></main>`);$('#reconnect').addEventListener('click',()=>location.reload())}}
+async function boot(user,info={}){
+  browserNavigation.suspend();const owner=Symbol('boot');state.bootOwner=owner;const current=()=>state.bootOwner===owner&&state.user?.id===user.id;cancelDailyTypewriter();setDailyImmersive(false);state.user=user;
+  renderMarkup($('#app'),`<main class="connection-screen"><section class="connection-card" role="status"><div class="connection-brand"><span class="seal header-seal" aria-hidden="true">慎</span><span class="brand-cn header-wordmark">慎獨</span></div><div class="connection-art" aria-hidden="true"><img src="/assets/records/daily-01-morning-window.webp" alt="" width="640" height="640" draggable="false"></div><h1>正在翻开你的记录</h1><p>正在读取复盘与阶段资料。</p><div class="connection-loading" aria-hidden="true"><span></span><span></span><span></span></div></section></main>`);
+  try{
+    const saved=state.view?.savedData;
+    const snapshot=saved&&await saved.open({user,cacheEpoch:info.cacheEpoch},current);
+    if(!current())return;
+    // Revalidate behind reading pages. Deep links into editable screens always
+    // start from the server so a stale draft cannot become the initial editor.
+    if(snapshot&&state.queueSavedSync&&/^\/(?:overview|history|actions)?\/?$/.test(location.pathname)){
+      Object.assign(state,snapshot);applyTheme(state.theme);state.dirty=false;
+      browserNavigation.start();
+      state.queueSavedSync(()=>openAccountReminder(current));
+      return;
+    }
+    if(!await refreshData(current)||!current())return;
+    state.dirty=false;browserNavigation.start();openAccountReminder(current);
+  }catch(e){if(!current())return;if(e.status===401)return init();renderMarkup($('#app'),`<main class="connection-screen"><section class="connection-card"><div class="connection-brand"><span class="seal header-seal" aria-hidden="true">慎</span><span class="brand-cn header-wordmark">慎獨</span></div><div class="connection-art" aria-hidden="true"><img src="/assets/records/daily-28-night-lamp.webp" alt="" width="640" height="640" draggable="false"></div><h1>暂时无法打开复盘室</h1><p>${esc(e.message)}</p><button class="btn btn-primary" id="retry">重试</button></section></main>`);$('#retry').addEventListener('click',()=>boot(user))}}
+async function init(){cancelDailyTypewriter();setDailyImmersive(false);try{const info=await request(state.view?.savedData?'/api/auth/state?sync=1':'/api/auth/state');if(info.user)await boot(info.user,info);else renderAuth(info)}catch(e){renderMarkup($('#app'),`<main class="connection-screen"><section class="connection-card"><div class="connection-brand"><span class="seal header-seal" aria-hidden="true">慎</span><span class="brand-cn header-wordmark">慎獨</span></div><div class="connection-art" aria-hidden="true"><img src="/assets/records/daily-01-morning-window.webp" alt="" width="640" height="640" draggable="false"></div><h1>服务器连接失败</h1><p>请确认服务已经启动，然后再试一次。</p><button class="btn btn-primary" id="reconnect">重新连接</button></section></main>`);$('#reconnect').addEventListener('click',()=>location.reload())}}
 
 function restoreBrowserRoute(target){
   if(target.route==='review'){
@@ -1757,6 +1797,7 @@ function saveShortcut(event){if((event.ctrlKey||event.metaKey)&&event.key.toLowe
 function startApp(view = null) {
   state.view = view;
   view?.mount?.({
+    request,
     navigate:route=>{closeHeaderMenus();attemptNavigate(()=>navigate(route))},
     getRoute:()=>state.route
   });

@@ -40,8 +40,10 @@ if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == "github-host
   defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
 fi
 xcrun simctl boot "$device"
+# Give the simulator its local application identity for Keychain access.
+# This does not sign the separate arm64 IPA built by build.sh.
 xcodebuild -quiet -project Shendu.xcodeproj -target Shendu -configuration Debug \
-  -sdk iphonesimulator ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
+  -sdk iphonesimulator ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- \
   SYMROOT="$tmp/products" OBJROOT="$tmp/objects" CONFIGURATION_BUILD_DIR="$tmp/sim" build
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$tmp/sim/Shendu.app"

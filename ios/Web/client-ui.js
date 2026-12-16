@@ -23,8 +23,16 @@ function prepareShell(shell) {
   }
 }
 
+// The website already serves versioned assets as immutable. Only version
+// built-in illustrations, never user input, blob previews or signed URLs.
+export function cacheIllustrations(html) {
+  if (typeof html!=='string' || !html.includes('/assets/')) return html;
+  return html.replace(/(<img\b[^<>]*?\bsrc=["']\/assets\/[\w./-]+\.(?:webp|png|jpg|svg))(["'])/gi,'$1?v=iphone-1.1.7$2');
+}
+
 export function renderMarkup(container, html) {
   if (!container) return;
+  html=cacheIllustrations(html);
   if (container.id === 'history-record-grid') {
     ui.disposeUi(container);
     container.innerHTML = html;

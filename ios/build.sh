@@ -10,8 +10,10 @@ trap 'rm -rf "$tmp"' EXIT
 xcodebuild -version
 plutil -lint Shendu/Info.plist
 plutil -lint Shendu.xcodeproj/project.pbxproj
-xcrun swiftc Shendu/SiteURL.swift Shendu/ExportFile.swift Tests/main.swift -o "$tmp/site-tests"
+xcrun swiftc Shendu/SiteURL.swift Shendu/ExportFile.swift Shendu/DeviceCache.swift Tests/main.swift -o "$tmp/site-tests"
 "$tmp/site-tests"
+xcrun swiftc -DRECEIPT_TEST -parse-as-library Shendu/ReceiptVision.swift Tests/ReceiptVisionFixture.swift -o "$tmp/receipt-tests"
+"$tmp/receipt-tests" | node Tests/vision-fixture.mjs
 node build-client.mjs
 node --check build/Client/Client.js
 node --check build/Client/GlassChrome.js

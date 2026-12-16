@@ -77,6 +77,29 @@ function readingSize(node) {
   check(size >= 15 && size <= 16.1, 'Reading text size ' + size);
 }
 
+async function checkNativeCache(firstLaunch) {
+  const bridge = window.webkit?.messageHandlers?.shenduCache;
+  check(bridge && !document.cookie.includes('shendu_session='), 'Cache bridge or HttpOnly isolation missing');
+  const {user} = await (await fetch('/api/auth/state?sync=1')).json();
+  const key = 'image:simulator-probe';
+  const value = 'synthetic UTF-8 round trip 示例';
+  const call = (op, fields = {}) => bridge.postMessage({op, account: user.id, key, ...fields});
+  // The bundled client must have opened the cache on this older server even
+  // though /api/auth/state and /api/me have no optional synchronization fields.
+  const stats = await call('stats');
+  check(stats?.limit === 500 * 1024 * 1024 && typeof stats.wifi === 'boolean', 'Cache did not bind at login');
+  if (firstLaunch) {
+    check(stats.images === 0 && await call('put', {value}), 'Could not write encrypted simulator image');
+  }
+  check(await call('has') && await call('get') === value, 'Cache read failed across app launch');
+  check((await call('stats')).images === 1, 'Incorrect image count');
+  check(await call('get', {account: 'another-account'}) === null, 'Cache returned a different account');
+  if (!firstLaunch) {
+    await fetch('/expire-cache-session');
+    check(await call('get') === null && await call('open') === false, 'Cache accepted an expired cookie');
+  }
+}
+
 async function exercise() {
   const persisted = document.cookie.includes('test_session=local');
   document.cookie = 'test_session=local; Path=/; Max-Age=600; Secure; SameSite=Strict';
@@ -292,6 +315,7 @@ async function exercise() {
   await settle();
   await material('.mobile-ios-tabbar');
   reachable('[data-mobile-tab="history"]');
+  await checkNativeCache(active);
   await fetch('/' + (active ? 'smooth' : 'original') + '?turns=' + times.join(','));
 }
 

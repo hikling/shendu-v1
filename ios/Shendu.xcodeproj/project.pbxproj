@@ -13,6 +13,9 @@
 		A00000000000000000000004 /* SiteURL.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000004 /* SiteURL.swift */; };
 		A00000000000000000000005 /* DownloadPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000005 /* DownloadPresenter.swift */; };
 		A00000000000000000000025 /* ExportFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000025 /* ExportFile.swift */; };
+		A00000000000000000000026 /* DeviceCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000026 /* DeviceCache.swift */; };
+		A00000000000000000000027 /* CacheBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000027 /* CacheBridge.swift */; };
+		A00000000000000000000028 /* ReceiptVision.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000028 /* ReceiptVision.swift */; };
 		A00000000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000006 /* Assets.xcassets */; };
 		A00000000000000000000007 /* Fluid.js in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000007 /* Fluid.js */; };
 		A00000000000000000000090 /* TapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000090 /* TapTests.swift */; };
@@ -37,6 +40,9 @@
 		B00000000000000000000004 /* SiteURL.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteURL.swift; sourceTree = "<group>"; };
 		B00000000000000000000005 /* DownloadPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadPresenter.swift; sourceTree = "<group>"; };
 		B00000000000000000000025 /* ExportFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportFile.swift; sourceTree = "<group>"; };
+		B00000000000000000000026 /* DeviceCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceCache.swift; sourceTree = "<group>"; };
+		B00000000000000000000027 /* CacheBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheBridge.swift; sourceTree = "<group>"; };
+		B00000000000000000000028 /* ReceiptVision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptVision.swift; sourceTree = "<group>"; };
 		B00000000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B00000000000000000000007 /* Fluid.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = Fluid.js; sourceTree = "<group>"; };
 		B00000000000000000000008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -66,6 +72,9 @@
 				B00000000000000000000004 /* SiteURL.swift */,
 				B00000000000000000000005 /* DownloadPresenter.swift */,
 				B00000000000000000000025 /* ExportFile.swift */,
+				B00000000000000000000026 /* DeviceCache.swift */,
+				B00000000000000000000027 /* CacheBridge.swift */,
+				B00000000000000000000028 /* ReceiptVision.swift */,
 				B00000000000000000000006 /* Assets.xcassets */,
 				B00000000000000000000007 /* Fluid.js */,
 				B00000000000000000000010 /* Client */,
@@ -150,6 +159,9 @@
 				A00000000000000000000004 /* SiteURL.swift in Sources */,
 				A00000000000000000000005 /* DownloadPresenter.swift in Sources */,
 				A00000000000000000000025 /* ExportFile.swift in Sources */,
+				A00000000000000000000026 /* DeviceCache.swift in Sources */,
+				A00000000000000000000027 /* CacheBridge.swift in Sources */,
+				A00000000000000000000028 /* ReceiptVision.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -233,11 +245,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Shendu/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
-				MARKETING_VERSION = 1.1.6;
+				MARKETING_VERSION = 1.1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = app.shendu.personal;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -252,11 +264,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Shendu/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
-				MARKETING_VERSION = 1.1.6;
+				MARKETING_VERSION = 1.1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = app.shendu.personal;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

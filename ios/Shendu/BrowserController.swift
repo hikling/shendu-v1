@@ -5,6 +5,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var connection: Connection?
     private var page: WKWebView?
     private var chrome: GlassChrome?
+    private var cache: CacheBridge?
     private var downloads: DownloadPresenter?
     private var setup: ConnectionController?
     private let fluidSource = Bundle.main.url(forResource: "Fluid", withExtension: "js").flatMap {
@@ -99,6 +100,11 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         page?.configuration.userContentController.removeScriptMessageHandler(
             forName: GlassChrome.name, contentWorld: .defaultClient
         )
+        for name in [CacheBridge.name, ReceiptVision.name] {
+            page?.configuration.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
+        }
+        cache?.detach(purge: connection?.origin != choice.origin)
+        cache = nil
         chrome?.detach()
         chrome = nil
         page?.removeFromSuperview()
@@ -118,7 +124,13 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
         config.userContentController.addScriptMessageHandler(material, contentWorld: .defaultClient,
                                                              name: GlassChrome.name)
+        let storage = CacheBridge(origin: choice.origin)
+        let vision = ReceiptVision(origin: choice.origin)
+        config.userContentController.addScriptMessageHandler(storage, contentWorld: .page, name: CacheBridge.name)
+        config.userContentController.addScriptMessageHandler(vision, contentWorld: .page, name: ReceiptVision.name)
         let browser = WKWebView(frame: view.bounds, configuration: config)
+        storage.attach(to: browser)
+        cache = storage
         page = browser
         chrome = material
         downloads = DownloadPresenter(presenter: self, origin: choice.origin)
@@ -245,7 +257,10 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        if webView === page { chrome?.hide() }
+        if webView === page {
+            cache?.resetDocument()
+            chrome?.hide()
+        }
     }
 
     private func clientReady(_ browser: WKWebView) {

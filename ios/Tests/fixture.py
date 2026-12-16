@@ -17,14 +17,14 @@ if not (public / "ui" / "shadcn.js").is_file():
 page = (public / "index.html").read_text(encoding="utf8").replace(
     "</body>", '<script type="module" src="/review-smoke.js"></script></body>'
 ).encode()
-user = {"id": 1, "displayName": "示例"}
+user = {"id": "00000000-0000-4000-8000-000000000201", "displayName": "示例"}
 records = []
 examples = ["绕着公园散步半小时。", "睡前读完一章。", "整理了书桌。"]
 for index in range(75):
     result = examples[index % len(examples)]
     day = (date(2026, 12, 12) - timedelta(days=index)).isoformat()
     records.append({
-        "id": f"00000000-0000-4000-8000-{index+1:012d}", "type": "daily",
+        "id": f"00000000-0000-4000-8000-{index+1:012d}", "user_id": user["id"], "type": "daily",
         "period": day, "status": "verified", "title": day, "version": 1,
         "data": {"action": result, "verifyDate": day, "answers": {}},
         "verification": {"result": result, "adjustment": "继续保持。"},
@@ -33,7 +33,7 @@ for index in range(75):
 # Keep the archive smoke test unchanged. Only the real-tap run needs
 # a pending verification. No fixture endpoint persists a submission.
 pending = {
-    "id": "00000000-0000-4000-8000-000000000101", "type": "daily",
+    "id": "00000000-0000-4000-8000-000000000101", "user_id": user["id"], "type": "daily",
     "period": "2025-04-01", "title": "2025-04-01", "status": "completed", "version": 1,
     "data": {"action": "晚饭后去公园散步二十分钟。", "verifyDate": "2025-04-02", "answers": {}},
     "updated_at": "2025-04-01T10:00:00Z", "completed_at": "2025-04-01T10:00:00Z",
@@ -110,6 +110,8 @@ class Handler(BaseHTTPRequestHandler):
             body, mime = json.dumps(api[path]).encode(), "application/json"
         elif path == "/review-smoke.js":
             body, mime = (tests / "review-smoke.js").read_bytes(), "text/javascript"
+        elif path == "/expire-cache-session":
+            body, mime = b"done", "text/plain"
         elif path == "/tap-probe.js" and (temp / "tap-test").exists():
             body, mime = (tests / "TapTests" / "tap-probe.js").read_bytes(), "text/javascript"
         elif path == "/tap-contact" and (temp / "tap-test").exists():
@@ -163,7 +165,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", mime or "application/octet-stream")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if path == "/expire-cache-session":
+            self.send_header("Set-Cookie", "shendu_session=; Path=/; Secure; HttpOnly; Max-Age=0")
         if path == "/":
+            self.send_header("Set-Cookie", "shendu_session=simulator-only; Path=/; Secure; HttpOnly; Max-Age=3600")
             self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "
                              "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:")
         self.end_headers()

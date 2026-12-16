@@ -2,6 +2,10 @@ import {RECEIPT_NON_AMOUNT_FIELD,normalizeReceiptCurrencyAmount,parseReceiptText
 
 export const RECEIPT_LIMITS=Object.freeze({files:20,fileBytes:20*1024*1024,pixels:32*1024*1024,imageBytes:2*1024*1024,thumbBytes:96*1024});
 const OCR_TIMEOUT=90000;
+// Installed only by the bundled app. A missing/unavailable reader keeps the
+// same on-demand, local OCR path used in the browser.
+let deviceRecognizer;
+export function setDeviceReceiptRecognizer(recognizer){deviceRecognizer=recognizer}
 let worker=null,workerPromise=null,workerGeneration=0,activeBatch=null,ocrProgress=()=>{};
 const cancelled=()=>new DOMException('已取消图片处理','AbortError');
 const assertCurrent=(isCurrent,signal)=>{if(signal?.aborted||!isCurrent())throw cancelled()};
@@ -217,10 +221,18 @@ function currencyRetryRegion(data,{width,height}){
   return {expected:expectedAmount(text),rectangle:{left,top,width:regionWidth,height:regionHeight}};
 }
 
-async function recognize(image,{isCurrent,signal,onProgress}){
+async function recognize(file,image,{isCurrent,signal,onProgress}){
   const generation=workerGeneration;
   const current=()=>generation===workerGeneration&&isCurrent();
   const reportProgress=message=>{if(!signal?.aborted&&current())onProgress({stage:'recognizing',message:'正在本地识别截图',progress:Number(message.progress)||0})};
+  if(deviceRecognizer){
+    assertCurrent(current,signal);reportProgress({progress:0});
+    let result;
+    try{result=await deviceRecognizer(file,image,{signal,isCurrent:current})}
+    catch{assertCurrent(current,signal)}
+    assertCurrent(current,signal);
+    if(result)return result;
+  }
   ocrProgress=reportProgress;
   let timer,abort;
   try{
@@ -267,6 +279,9 @@ const RECEIPT_FAILURE_REASONS=Object.freeze({
   finance_receipt_invalid:'图片上传参数未通过验证，请重新选择截图。'
 });
 
+let receiptCache;
+export function installReceiptCache(adapter){receiptCache=adapter}
+
 async function uploadVariants(compressed,{request,isCurrent,signal,config}){
   let stage='prepare';
   try{
@@ -288,6 +303,7 @@ async function uploadVariants(compressed,{request,isCurrent,signal,config}){
   }
   stage='complete';assertCurrent(isCurrent,signal);const completed=await request(`/api/finance/receipts/${encodeURIComponent(ticket.receiptId)}/complete`,{method:'POST',body:ticket.uploadVersion===undefined?{}:{uploadVersion:ticket.uploadVersion},signal},isCurrent);assertCurrent(isCurrent,signal);
   if(!completed?.receipt?.ready)throw new Error('图片尚未通过存储校验，请重试');
+  receiptCache?.remember(ticket.receiptId,compressed.image);
   return {id:ticket.receiptId,duplicate:false};
   }catch(caught){
     assertCurrent(isCurrent,signal);
@@ -335,7 +351,7 @@ export async function processReceiptFiles(files,{request,isCurrent=()=>true,onPr
       assertCurrent(current,owner.signal);onProgress({stage:'compressing',message:`正在压缩第${index+1}/${list.length}张截图`,index,total:list.length});
       const compressed=await compressReceipt(list[index],{isCurrent:current,signal:owner.signal});
       let recognized={},imageWarning=[];
-      try{recognized=await recognize(compressed.image,{isCurrent:current,signal:owner.signal,onProgress})}
+      try{recognized=await recognize(list[index],compressed.image,{isCurrent:current,signal:owner.signal,onProgress})}
       catch(caught){assertCurrent(current,owner.signal);imageWarning.push('未能自动识别完整账目，请核对并手动补充。')}
       assertCurrent(current,owner.signal);let receiptId=null,duplicate=false;
       if(configured){
@@ -360,12 +376,20 @@ export async function processReceiptFiles(files,{request,isCurrent=()=>true,onPr
 
 export async function loadReceiptUrls(ids,variant,{request,isCurrent=()=>true}={}){
   const unique=[...new Set(ids||[])];if(!unique.length)return {};
+  if(receiptCache&&variant==='image')
+    return receiptCache.load(unique,isCurrent,missing=>resolveReceiptUrls(missing,variant,{request,isCurrent,checksums:true}));
+  return (await resolveReceiptUrls(unique,variant,{request,isCurrent})).urls;
+}
+
+export async function resolveReceiptUrls(unique,variant,{request,isCurrent,checksums=false}){
+  const hashes={};
   if(!['thumb','image'].includes(variant))throw new Error('图片类型无效');const urls={};
   assertCurrent(isCurrent);const storage=await request('/api/finance/storage',{},isCurrent);assertCurrent(isCurrent);
   if(!storage.configured||!storage.config)throw new Error('尚未配置凭证图片存储');
   for(let offset=0;offset<unique.length;offset+=50){
-    assertCurrent(isCurrent);const result=await request('/api/finance/receipts/read',{method:'POST',body:{ids:unique.slice(offset,offset+50),variant}},isCurrent);assertCurrent(isCurrent);
+    assertCurrent(isCurrent);const result=await request('/api/finance/receipts/read',{method:'POST',body:{ids:unique.slice(offset,offset+50),variant,...(checksums?{checksums:true}:{})}},isCurrent);assertCurrent(isCurrent);
+    if(checksums)for(const id of unique)if(result.checksums?.[id])hashes[id]=result.checksums[id];
     for(const [id,raw]of Object.entries(result.urls||{}))if(unique.includes(id))urls[id]=storageTarget(raw,storage.config).href;
   }
-  return urls;
+  return {urls,hashes};
 }

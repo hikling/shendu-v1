@@ -311,6 +311,25 @@ export function createFinanceReceipts(deps){
         if(changed.changes!==1)throw bad('图片资料已更新，请重试','version_conflict',409);
         json(res,200,{receipt:{id:row.id,hash:row.hash,ready:true}});return true;
       }
+      if(path==='/api/finance/receipts/index'&&req.method==='GET'){
+        sessionCurrent(req,user);checkRate(user.id,'receipt-index',120,60000);
+        const days=url.searchParams.get('days')??'30',cursor=url.searchParams.get('cursor');
+        if(!['0','7','30','90'].includes(days))throw bad('缓存范围无效');
+        const anchor=cursor===null?null:owned(user.id,cursor);
+        if(anchor&&!anchor.ready)throw bad('截图分页已变化，请重新下载');
+        const since=days==='0'?'':new Date(Date.parse(now())-Number(days)*86400000).toISOString();
+        // A cursor is a receipt ID scoped to this account. Never return keys,
+        // credentials or signed URLs in the preload manifest.
+        const rows=db.prepare(`SELECT * FROM finance_receipts
+          WHERE user_id=? AND ready=1 AND created_at>=?
+          ${anchor?'AND (created_at,id)<(?,?)':''}
+          ORDER BY created_at DESC,id DESC LIMIT 101`).all(user.id,since,...(anchor?[anchor.created_at,anchor.id]:[]));
+        const receipts=rows.slice(0,100).map(raw=>{
+          const {id,data}=unpack(raw),{sha256,bytes}=data.variants.image;
+          return {id,sha256,bytes};
+        });
+        json(res,200,{receipts,nextCursor:rows.length>100?receipts.at(-1).id:null});return true;
+      }
       if(path==='/api/finance/receipts/read'&&req.method==='POST'){
         const body=await readJson(req);sessionCurrent(req,user);checkRate(user.id,'read',120,60000);
         if(!Array.isArray(body.ids)||body.ids.length<1||body.ids.length>50||!['image','thumb'].includes(body.variant))throw bad('图片读取参数不正确');
@@ -320,7 +339,8 @@ export function createFinanceReceipts(deps){
         sessionCurrent(req,user);
         if(receiptStorageIdentity(requireStorage(user.id))!==receiptStorageIdentity(config)||rows.some(row=>{const current=owned(user.id,row.id);return !current.ready||current.version!==row.version||stable(current.data)!==stable(row.data)}))throw bad('图片资料或存储配置已更新，请重试','version_conflict',409);
         if(rows.some(row=>row.data.storageIdentity!==receiptStorageIdentity(config)))throw bad('图片存储关联不一致');
-        json(res,200,{urls:Object.fromEntries(rows.map(row=>[row.id,presignReceipt(config,row.data.keys[body.variant],{expires:300}).url]))});return true;
+        json(res,200,{urls:Object.fromEntries(rows.map(row=>[row.id,presignReceipt(config,row.data.keys[body.variant],{expires:300}).url])),
+          ...(body.checksums===true?{checksums:Object.fromEntries(rows.map(row=>[row.id,row.data.variants[body.variant].sha256]))}:{})});return true;
       }
       throw bad('图片接口不存在','not_found',404);
     }catch(caught){if(caught.status){error(res,caught.status,caught.message,caught.code);return true}throw caught}

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 let host = "journal.example.invalid"
@@ -58,3 +59,99 @@ let full = Connection(origin: origin, smooth: false)
 full.remember(in: store)
 precondition(Connection.saved(in: store) == full)
 print("Origin, navigation, export and display preference checks passed.")
+
+// No real keychain, account or network access in the macOS build fixture.
+func checkDeviceCache(root: URL, preferences: UserDefaults, site: URL) throws {
+    let owner = "fixture-account"
+    func cookies(_ token: String, httpOnly: Bool = true) -> [HTTPCookie] {
+        let attributes = httpOnly ? "; HttpOnly" : ""
+        return HTTPCookie.cookies(withResponseHeaderFields: [
+            "Set-Cookie": "shendu_session=\(token); Path=/; Max-Age=3600; Secure\(attributes)"
+        ], for: site)
+    }
+    let packet = cookies("fixture-cookie")
+    let a = CacheScope(origin: site, account: owner, cookies: packet)!
+    let b = CacheScope(origin: site, account: "fixture-b", cookies: packet)!
+    let changed = CacheScope(origin: site, account: owner, cookies: cookies("next-cookie"))!
+    let port = CacheScope(origin: URL(string: "https://\(site.host!):8443/")!, account: owner, cookies: packet)!
+    precondition(a != b && a != changed && a != port)
+    precondition(CacheScope(origin: site, account: owner, cookies: []) == nil)
+    precondition(CacheScope(origin: site, account: owner, cookies: packet + packet) == nil)
+    precondition(CacheScope(origin: site, account: owner, cookies: packet, now: .distantFuture) == nil)
+    precondition(CacheScope(origin: site, account: owner, cookies: cookies("js", httpOnly: false)) == nil)
+    precondition(CacheScope(origin: URL(string: "https://other.invalid/")!, account: owner, cookies: packet) == nil)
+    precondition(CacheRequest(["op": "get", "account": owner, "key": String(repeating: "X", count: 251)]) == nil)
+    precondition(CacheRequest(["op": "put", "account": owner, "key": "empty"]) == nil)
+    precondition(CacheRequest(["op": "limit", "account": owner, "limit": true] as [String: Any]) == nil)
+    precondition(CacheRequest(["op": "stats"]) == nil)
+
+    let key = SymmetricKey(size: .bits256)
+    var stamp = Date()
+    func fresh() -> DeviceCache {
+        DeviceCache(root: root, settings: preferences, loadKey: { key }, now: {
+            stamp.addTimeInterval(5)
+            return stamp
+        })
+    }
+    var cache = fresh()
+    precondition(cache.limit == 500 * 1024 * 1024)
+    let read = CacheRequest(["op": "get", "account": owner, "key": "image:../private"])!
+    precondition(read.run(on: cache, owner: a, wifi: false) is NSNull)
+    precondition(cache.open(a))
+    let large = String(repeating: "X", count: 3 * 1024 * 1024)
+    precondition(cache.put(read.id, value: large))
+    precondition(cache.get(read.id) == large)
+    precondition(cache.remove(read.id) && cache.bytes == 0 && cache.images == 0)
+    let note = "fixture-only journal 中文"
+    precondition(cache.put(read.id, value: note))
+    let slot = cache.bytes
+    precondition(cache.put(read.id, value: note) && cache.images == 1 && cache.bytes == slot)
+    let directories = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+    precondition(directories.count == 1 && !directories[0].lastPathComponent.contains(owner))
+    let entries = try FileManager.default.contentsOfDirectory(at: directories[0], includingPropertiesForKeys: nil)
+    precondition(entries.count == 1 && !entries[0].lastPathComponent.contains("private"))
+    let ciphertext = try Data(contentsOf: entries[0])
+    precondition(ciphertext.range(of: Data(note.utf8)) == nil && ciphertext.count == slot)
+
+    cache = fresh()
+    precondition(cache.open(a) && cache.images == 1 && cache.bytes == slot)
+    precondition(read.run(on: cache, owner: a, wifi: false) as? String == note)
+    precondition(read.run(on: cache, owner: changed, wifi: false) is NSNull)
+    let stats = CacheRequest(["op": "stats", "account": owner])!
+    let info = stats.run(on: cache, owner: a, wifi: true) as! [String: Any]
+    precondition(info["wifi"] as? Bool == true && info["images"] as? Int == 1 && info["bytes"] as? Int == slot)
+    precondition(cache.put("ledger", value: note))
+    let ledger = try FileManager.default.contentsOfDirectory(at: directories[0], includingPropertiesForKeys: nil)
+        .first { $0.pathExtension == "data" }!
+    try ciphertext.write(to: ledger)
+    precondition(cache.get("ledger") == nil && cache.bytes == slot) // file substitution
+    var tampered = ciphertext
+    tampered[0] ^= 1
+    try tampered.write(to: entries[0])
+    precondition(cache.get(read.id) == nil && cache.images == 0 && cache.bytes == 0)
+
+    precondition(cache.setLimit(slot * 2))
+    precondition(cache.put("image:1", value: note) && cache.put("image:2", value: note))
+    precondition(cache.get("image:1") == note && cache.has("image:2"))
+    precondition(cache.put("image:3", value: note))
+    precondition(cache.has("image:1") && !cache.has("image:2") && cache.has("image:3"))
+    precondition(!cache.put("too big", value: large) && cache.bytes == slot * 2)
+    precondition(cache.setLimit(slot) && cache.has("image:3") && cache.images == 1)
+    cache = fresh()
+    precondition(cache.limit == slot && cache.open(a) && cache.has("image:3"))
+    precondition(cache.clear() && cache.scope == a && cache.images == 0)
+    for other in [b, changed, port] {
+        precondition(cache.put(read.id, value: note))
+        precondition(cache.open(other) && cache.get(read.id) == nil)
+        precondition(cache.open(a) && cache.get(read.id) == nil)
+    }
+    precondition(cache.put(read.id, value: note))
+    try FileManager.default.removeItem(at: root) // iOS can discard Caches under pressure
+    precondition(!cache.has(read.id) && cache.put(read.id, value: note))
+    precondition(cache.logout() && cache.scope == nil && !FileManager.default.fileExists(atPath: root.path))
+    let unavailable = DeviceCache(root: root, settings: preferences, loadKey: { nil })
+    precondition(!unavailable.open(a) && !unavailable.put(read.id, value: note))
+}
+
+try checkDeviceCache(root: folder.appendingPathComponent("cache"), preferences: store, site: origin)
+print("Encrypted cache checks passed: binding, relaunch, tampering, LRU and logout.")

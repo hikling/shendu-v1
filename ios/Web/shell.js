@@ -99,7 +99,7 @@ function group(page, className, label, field, options, choose) {
   return {el, select};
 }
 
-function mountWorkspace(page, route, navigate) {
+function mountWorkspace(page, route, navigate, mountCache) {
   if (!workspace.some(([key]) => route === key)) return;
   const hero = page.querySelector('.workspace-hero');
   const menu = page.querySelector('.workspace-settings-menu');
@@ -112,6 +112,7 @@ function mountWorkspace(page, route, navigate) {
       <span class="workspace-art workspace-setting-art" aria-hidden="true"><span class="workspace-art-paper"></span>
         <img src="/assets/workspace/settings.webp" alt="" width="800" height="800" draggable="false"></span>`;
     menu.prepend(link);
+    mountCache?.(link);
   }
   const tabs = group(page, 'mobile-workspace-tabs', '我的空间', 'mobileWsNav', workspace, navigate);
   tabs.select(route);
@@ -227,7 +228,7 @@ function observeBadge(shell, bar) {
   return observer;
 }
 
-function observePage(shell, route, navigate) {
+function observePage(shell, route, navigate, mountCache) {
   // The finance and date workspaces can receive their page after the shell.
   // Deeper updates (typing, list refreshes and calendar changes) need no work.
   const host = shell.querySelector('#finance-workspace, #date-marks-workspace');
@@ -240,7 +241,7 @@ function observePage(shell, route, navigate) {
     else if (page.matches('.finance-page:not(.finance-annual-page)')) mountFinance(page);
     else if (page.matches('.actions-page')) mountActions(page);
     else if (page.matches('.history-page')) mountHistory(page);
-    else if (page.matches('.workspace-page')) mountWorkspace(page, route, navigate);
+    else if (page.matches('.workspace-page')) mountWorkspace(page, route, navigate, mountCache);
   }
   update();
   if (!host) return;
@@ -249,7 +250,7 @@ function observePage(shell, route, navigate) {
   return observer;
 }
 
-export function installShell({navigate, getRoute}, doc = document) {
+export function installShell({navigate, getRoute, mountCache}, doc = document) {
   const app = doc.getElementById('app');
   const root = new doc.defaultView.MutationObserver(mount);
   let owner, bar, pageObserver, badgeObserver, previousRoute;
@@ -271,7 +272,7 @@ export function installShell({navigate, getRoute}, doc = document) {
       if (bar?.parentNode !== app) bar = createDock(app, navigate);
       syncDock(bar, shell, route, navigate);
       badgeObserver = observeBadge(shell, bar);
-      pageObserver = observePage(shell, route, navigate);
+      pageObserver = observePage(shell, route, navigate, mountCache);
     } else {
       bar?.remove();
       bar = previousRoute = undefined;

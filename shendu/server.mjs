@@ -114,6 +114,7 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_activity_user_time ON activity_events(user_id,created_at DESC,id DESC);
   CREATE INDEX IF NOT EXISTS idx_activity_time ON activity_events(created_at DESC,id DESC);
+  CREATE INDEX IF NOT EXISTS idx_activity_restore ON activity_events(action,user_id) WHERE action IN ('data_imported','site_imported');
   INSERT OR IGNORE INTO schema_meta(key,value) VALUES ('schema_version','9');
   INSERT OR IGNORE INTO schema_meta(key,value) VALUES ('public_registration','true');
 `);
@@ -578,6 +579,14 @@ const validStoredRecordPeriod = value => typeof value==='string'&&value.length>0
 // Activity stores fixed operation metadata only, never titles, bodies or credentials.
 const ACTIVITY_ACTIONS=new Set(['login','logout','draft_saved','draft_deleted','review_completed','action_verified','stage_updated','preferences_updated','password_updated','backup_password_updated','backup_success','backup_failed','backup_target_created','backup_target_updated','backup_target_deleted','data_exported','data_imported','site_exported','site_imported','finance_entry_created','finance_entry_updated','finance_entry_deleted','finance_entry_restored','finance_category_updated','finance_day_updated','finance_storage_updated','finance_receipt_uploaded']);
 const activityPeriod=value=>typeof value==='string'&&/^\d{4}(?:-\d{2}(?:-\d{2})?|-W\d{2})?$/.test(value)?value:null;
+// Import events commit in the same transaction as restored rows. Use insertion
+// order, not the wall clock or the timestamps carried by a restored backup.
+function cacheEpoch(userId){
+  const latest=db.prepare(`SELECT id FROM activity_events
+    WHERE action IN ('data_imported','site_imported') AND (user_id=? OR action='site_imported')
+    ORDER BY rowid DESC LIMIT 1`).get(userId);
+  return createHash('sha256').update(JSON.stringify([userId,latest?.id])).digest('hex');
+}
 function appendActivity(userId,action,{recordType=null,period=null,targetKind=null}={},stamp=now()){
   if(!ACTIVITY_ACTIONS.has(action))throw new Error('使用日志操作类型无效');
   db.prepare(`INSERT INTO activity_events(id,user_id,action,record_type,period,target_kind,created_at) VALUES(?,?,?,?,?,?,?)`).run(randomUUID(),userId,action,validRecordType(recordType)?recordType:null,activityPeriod(period),['s3','webdav'].includes(targetKind)?targetKind:null,stamp);
@@ -1668,7 +1677,8 @@ async function api(req, res, url) {
   }
   if (path === '/api/auth/state' && method === 'GET') {
     const user = sessionUser(req); const count = db.prepare(`SELECT COUNT(*) AS n FROM users`).get().n;
-    return json(res, 200, { user: cleanUser(user), firstRun: count === 0, registrationOpen: db.prepare(`SELECT value FROM schema_meta WHERE key='public_registration'`).get().value === 'true' });
+    const sync=user&&url.searchParams.get('sync')==='1'?{cacheEpoch:cacheEpoch(user.id),receiptIndex:true}:{};
+    return json(res, 200, { user: cleanUser(user), firstRun: count === 0, registrationOpen: db.prepare(`SELECT value FROM schema_meta WHERE key='public_registration'`).get().value === 'true', ...sync });
   }
   if (path === '/api/auth/register' && method === 'POST') {
     if (limited(req,'register',8,3600000)) return error(res,429,'尝试次数过多，请稍后再试');
@@ -1736,7 +1746,11 @@ async function api(req, res, url) {
   }
   if (path === '/api/me' && method === 'GET') {
     const profile={user:cleanUser(user),stage:normalizeStage(setting(user.id,'stage',defaultStage())),theme:normalizeTheme(setting(user.id,'theme',defaultTheme()))};
-    if(url.searchParams.get('sync')==='1')profile.reviewIndex=db.prepare('SELECT id,version,updated_at FROM records WHERE user_id=? ORDER BY period DESC,updated_at DESC').all(user.id);
+    if(url.searchParams.get('sync')==='1'){
+      profile.reviewIndex=db.prepare('SELECT id,version,updated_at FROM records WHERE user_id=? ORDER BY period DESC,updated_at DESC').all(user.id);
+      profile.cacheEpoch=cacheEpoch(user.id);
+      profile.receiptIndex=true;
+    }
     return json(res,200,profile);
   }
   if (path === '/api/me/password' && method === 'POST') {

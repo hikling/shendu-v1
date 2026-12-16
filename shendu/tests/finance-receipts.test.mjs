@@ -33,6 +33,28 @@ function fixture(){
   return {db,service,owner,other,calls,activity,probes,route,set clock(value){clock=value},set requestHook(value){requestHook=value},set valid(value){valid=value},set wrongHead(value){wrongHead=value},set headChecksum(value){headChecksum=value},set dnsWait(value){dnsWait=value},set networkWait(value){networkWait=value},async configure(user=owner){return route('/api/finance/storage',{method:'PUT',body:{config,version:0},user})},async prepare(user=owner,body={}){return route('/api/finance/receipts/prepare',{user,body:{id:randomUUID(),hash:hash('original'),variants,...body}})},close(){db.close()}};
 }
 
+test('iPhone manifest isolates ready images, ranges and cursors without bucket reads or links',async t=>{
+  const f=fixture();t.after(()=>f.close());
+  await f.configure();
+  const id=(await f.prepare()).value.receiptId;
+  const index=(query='',user=f.owner)=>f.route('/api/finance/receipts/index'+query,{method:'GET',user});
+  assert.deepEqual((await index()).value.receipts,[]);
+  await f.route('/api/finance/receipts/'+id+'/complete');
+  const calls=f.calls.length;
+  const meta={id,sha256:variants.image.sha256,bytes:variants.image.bytes};
+  assert.deepEqual((await index()).value,{receipts:[meta],nextCursor:null});
+  assert.deepEqual((await index('',f.other)).value.receipts,[]);
+  assert.equal((await index('?cursor='+id,f.other)).status,404);
+  assert.deepEqual((await index('?cursor='+id)).value.receipts,[]);
+  assert.equal((await index('?days=-1')).status,400);
+  f.clock='2026-12-25T01:00:00.000Z';
+  assert.deepEqual((await index('?days=30')).value.receipts,[]);
+  assert.deepEqual((await index('?days=0')).value.receipts,[meta]);
+  assert.equal(f.calls.length,calls);
+  const result=await f.route('/api/finance/receipts/read',{body:{ids:[id],variant:'image',checksums:true}});
+  assert.deepEqual(result.value.checksums,{[id]:meta.sha256});
+});
+
 test('presigned PUT binds exact object, MIME, byte length and digest without exposing the secret',()=>{
   const ticket=presignReceipt(config,'receipts/user/path/image.webp',{method:'PUT',variant:variants.image,time:new Date('2026-11-15T01:02:03.000Z')}),url=new URL(ticket.url);
   assert.equal(url.pathname,'/private-receipts/shendu-images/receipts/user/path/image.webp');

@@ -61,7 +61,7 @@ def verify(ipa, client_dir=None):
         source = Path(__file__).resolve().parents[1] / "Shendu" / "Fluid.js"
         require(bundle.read(prefix + "Fluid.js").replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"),
                 "Wrong performance script")
-        require((info["CFBundleShortVersionString"], str(info["CFBundleVersion"])) == ("1.1.6", "8"),
+        require((info["CFBundleShortVersionString"], str(info["CFBundleVersion"])) == ("1.1.7", "9"),
                 "Wrong iPhone client version")
         resources = {item[len(prefix + "Client/"):] for item in names if item.startswith(prefix + "Client/")}
         require(resources == {"Client.js", "Viewport.js", "GlassChrome.js", "Rules.json", "licenses.txt"},
@@ -76,9 +76,11 @@ def verify(ipa, client_dir=None):
                 "Missing bundled mountain artwork")
         for marker in ("data-ios-material", "--review-exit-size", "mobile-ios-tabbar", "phone-chapter-picker", "phone-recaps", "--m-overlay-blur",
                        "/.shendu/iphone-settings", "data-ios-editing", "data-ios-keyboard", "#verify-form", "prefers-color-scheme: dark",
-                       "data:image/svg+xml;base64,", "shenduClient"):
+                       "data:image/svg+xml;base64,", "shenduClient", "shenduCache", "shenduReceiptVision",
+                       "/api/finance/receipts/index", "cacheEpoch", "journal-v1", "ledger-v1:"):
             require(marker in script, "Missing iPhone behavior " + marker)
-        for marker in ("phone-nav-handle", "上滑打开导航", "test_session=local", "tap-probe.js", "review-smoke.js", "/tap-ready", "/capture-verify"):
+        for marker in ("phone-nav-handle", "上滑打开导航", "test_session=local", "tap-probe.js", "review-smoke.js",
+                       "/tap-ready", "/capture-verify", "simulator-only", "image:simulator-probe", "/expire-cache-session"):
             require(marker not in script, "Stale navigation or test code in packaged client")
         rules = json.loads(bundle.read(prefix + "Client/Rules.json"))
         require(rules and all(rule["action"] == {"type": "block"} for rule in rules),

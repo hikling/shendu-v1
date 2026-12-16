@@ -33,6 +33,7 @@ async function conflict(code,...args){
 }
 const login=async username=>(await ok(null,'/api/auth/login',{username,password})).cookie;
 const profile=async auth=>(await ok(auth,'/api/me')).value;
+const epoch=async auth=>(await ok(auth,'/api/auth/state?sync=1')).value.cacheEpoch;
 before(async()=>{
   const listener=net.createServer().listen(0,'127.0.0.1');
   await once(listener,'listening');
@@ -81,6 +82,13 @@ test('cookie switch rejects the old account on both reads and writes, preference
 });
 
 test('foreground index is scoped and omits private fields, stale action verification cannot lock a newer record',async()=>{
+  const sync=(await ok(phone,'/api/me?sync=1')).value;
+  assert.equal(sync.receiptIndex,true);
+  assert.match(sync.cacheEpoch,/^[a-f0-9]{64}$/);
+  assert.equal(await epoch(pc),sync.cacheEpoch);
+  assert.notEqual(await epoch(other),sync.cacheEpoch);
+  assert.equal(await epoch(null),undefined);
+  assert.equal((await ok(phone,'/api/auth/state')).value.cacheEpoch,undefined);
   const data={answers:{today:['进展']},journal:'私人记录',action:'行动',ifCondition:'阻碍',ifThen:'应对',verifyDate:today};
   const draft=(await ok(pc,'/api/records',{type:'daily',period:today,title:'标题',data},'PUT')).value.record;
   const record=(await ok(pc,'/api/records/'+draft.id+'/complete',{version:draft.version})).value.record;
@@ -92,9 +100,11 @@ test('foreground index is scoped and omits private fields, stale action verifica
   await conflict('version_conflict',phone,path,{...body,version:draft.version});
   await ok(pc,path,{...body,version:record.version});
   assert.equal((await index(phone))[0].version,record.version+1);
+  assert.equal(await epoch(phone),sync.cacheEpoch);
 });
 
 test('personal preview covers the chosen file and account changes and rejects stale edits after restore',async()=>{
+  const before=await epoch(phone),unaffected=await epoch(other);
   const id=randomUUID(),category={id,name:'新分类',keywords:[],active:true};
   await ok(pc,'/api/finance/categories',category);
   const day={date:today,state:'zero',version:0};
@@ -116,7 +126,10 @@ test('personal preview covers the chosen file and account changes and rejects st
   await conflict('backup_preview_stale',pc,'/api/data/import',restore(beforeDay));
   const fresh=await inspect();
   await ok(other,'/api/settings',{theme:{glassOpacity:49}},'PUT');
+  assert.equal(await epoch(phone),before);
   await ok(pc,'/api/data/import',restore(fresh));
+  assert.notEqual(await epoch(phone),before);
+  assert.equal(await epoch(other),unaffected);
   assert.deepEqual((await ok(phone,'/api/date-marks')).value.entries,[]);
   await conflict('version_conflict',phone,'/api/finance/categories/'+id,{...category,name:'过期编辑',version:1},'PUT');
   await conflict('version_conflict',phone,'/api/finance/day',{...day,state:'unrecorded',version:2});
@@ -128,6 +141,7 @@ test('personal preview covers the chosen file and account changes and rejects st
 });
 
 test('site restore detects another member’s changes, rolls back cleanly and invalidates both sessions only on success',async()=>{
+  const before=await epoch(other);
   const stage={...(await profile(pc)).stage,name:'整站备份时的目标'};
   const theme={...(await profile(other)).theme,glassOpacity:37};
   await ok(pc,'/api/settings',{stage},'PUT');
@@ -144,6 +158,8 @@ test('site restore detects another member’s changes, rolls back cleanly and in
   await profile(phone);
   await ok(pc,'/api/admin/site-backup/restore',restore(await inspect()));
   for(const auth of [pc,phone,other])assert.equal((await request(auth,'/api/me')).status,401);
-  assert.deepEqual((await profile(await login('sync_member'))).theme,theme);
+  const renewed=await login('sync_member');
+  assert.deepEqual((await profile(renewed)).theme,theme);
+  assert.notEqual(await epoch(renewed),before);
   assert.deepEqual((await profile(await login('sync_owner'))).stage,stage);
 });
