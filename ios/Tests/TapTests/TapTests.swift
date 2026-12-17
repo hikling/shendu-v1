@@ -55,6 +55,12 @@ final class TapTests: XCTestCase {
                     let y = try XCTUnwrap(target.y)
                     XCTAssertTrue((0...1).contains(x) && (0...1).contains(y))
                     if index == 1 { app.pinch(withScale: 2, velocity: 2) }
+                    if index == 17 {
+                        // The read-only chapter starts at its bottom edge.
+                        // Exercise real swipes without measuring a new target.
+                        app.swipeDown()
+                        app.swipeUp()
+                    }
                     print("Single tap \(index): \(steps[index]) at \(x), \(y)")
                     app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
                     if let value = ["result": "20", "adjustment": "30", "type in draft": "42"][steps[index]] {

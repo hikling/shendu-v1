@@ -41,6 +41,9 @@
   /* The header scrolls with the page. The main view owns the original Back
      button so the review's clipped artwork cannot drag its hit area. */
   :root:has(.daily-immersive) {
+    /* Stop at the chapter edges. The native glass stays on screen even
+       when WebKit would otherwise pull the hit target past the edge. */
+    overscroll-behavior-y: none;
     --review-exit-size: 46px;
     --review-exit-inset: 14px;
     --review-exit-top: calc(env(safe-area-inset-top, 0px) + var(--review-exit-inset));

@@ -216,16 +216,33 @@ async function scrollBeforeExit(page) {
   await painted();
   const exit = document.querySelector(reviewExit);
   const start = exit.getBoundingClientRect();
-  const pageHeight = document.documentElement.scrollHeight;
-  const threshold = Math.min(start.bottom, pageHeight - visualViewport.height);
-  scrollTo({top: pageHeight, behavior: 'instant'});
-  await until(() => scrollY > 0 && scrollY >= threshold - 1, 'Review did not scroll');
+  // Request the actual last offset. The full document height is a screen
+  // past it and WebKit can report that unreachable offset during a turn.
+  const root = document.documentElement;
+  const bottom = root.scrollHeight - root.clientHeight;
+  scrollTo({top: bottom, behavior: 'instant'});
+  await until(() => scrollY > 0 && scrollY >= bottom - 1, 'Review did not scroll to the bottom');
   await painted();
   const end = exit.getBoundingClientRect();
-  if (scrollY <= 0 || scrollY < threshold - 1 || !exit.isConnected || !exit.dataset.iosMaterial ||
+  if (scrollY <= 0 || Math.abs(scrollY - bottom) > 1 || !exit.isConnected || !exit.dataset.iosMaterial ||
       end.width < 44 || end.height < 44 || Math.abs(start.left - end.left) > 1 || Math.abs(start.top - end.top) > 1) {
     throw new Error('Review exit after scroll at step ' + index + ': ' +
-      [start.left, start.top, end.left, end.top, scrollY, threshold, exit.dataset.iosMaterial].join('/'));
+      [start.left, start.top, end.left, end.top, scrollY, bottom, exit.dataset.iosMaterial].join('/'));
+  }
+  if (index === 17) {
+    // XCTest swipes the locked chapter both ways before tapping the
+    // originally reported center. Neither gesture can retarget that tap.
+    let lowest = scrollY;
+    const sample = () => { lowest = Math.min(lowest, scrollY); };
+    window.addEventListener('scroll', sample, {passive: true});
+    exit.addEventListener('pointerdown', () => {
+      window.removeEventListener('scroll', sample);
+      const rect = exit.getBoundingClientRect();
+      if (bottom - lowest < 40 || scrollY - lowest < 40 ||
+          Math.abs(start.left - rect.left) > 1 || Math.abs(start.top - rect.top) > 1) {
+        fail('Back after two swipes: ' + [bottom, lowest, scrollY, start.top, rect.top].join('/'));
+      }
+    }, {once: true});
   }
 }
 
@@ -321,7 +338,7 @@ function reportTarget() {
 for (const type of ['pointerdown', 'pointerup', 'pointercancel']) {
   window.addEventListener(type, event => {
     const hit = target?.contains(event.target) ? 'target' : 'other';
-    const returning = type === 'pointerdown' && steps[index]?.[0] === reviewExit;
+    const returning = hit === 'target' && type === 'pointerdown' && steps[index]?.[0] === reviewExit;
     const offset = returning ? '&offset=' + Math.round(scrollY) + '&keyboard=' + hasKeyboard() : '';
     void fetch('/tap-contact?index=' + index + '&event=' + type + '&hit=' + hit + offset);
     if (returning) {

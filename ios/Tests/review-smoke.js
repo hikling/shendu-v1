@@ -55,7 +55,8 @@ async function reviewGlass(exit) {
   return rect;
 }
 async function scrollReview(exit, anchor) {
-  const range = document.documentElement.scrollHeight - innerHeight;
+  const root = document.documentElement;
+  const range = root.scrollHeight - root.clientHeight;
   if (range <= 0) return;
   // Sample in both directions. An end-only comparison misses a drifting
   // control that returns to its original position when scrolling stops.
@@ -286,7 +287,8 @@ async function exercise() {
     await fetch('/capture-editor');
     await appearance(true);
     await scrollReview(exit, start);
-    scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'});
+    const documentRoot = document.documentElement;
+    scrollTo({top: documentRoot.scrollHeight - documentRoot.clientHeight, behavior: 'instant'});
     await settle();
     const scrolled = await reviewGlass(exit);
     check(scrollY > 0 && select('#daily-current-group').getBoundingClientRect().bottom < scrolled.top &&
