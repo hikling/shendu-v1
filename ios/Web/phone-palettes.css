@@ -79,7 +79,11 @@
     --wash-a: #7a99bf; --wash-b: #b7cbdc; --wash-c: #799dac; --wash-d: #d8e1ec; --wash-e: #aebac9;
     --wash-size: 83% 58%; --wash-top: 13%; --wash-center: 47%; --wash-angle: 183deg; --m-tilt: -8deg;
   }
-  body.sd-surface:has(.daily-editor[data-daily-locked="true"])::before { inset: -10% -26%; }
+  body.sd-surface:has(.daily-editor[data-daily-locked="true"])::before {
+    --fold-bleed: calc(var(--ios-page-height, 100vh) * .1);
+    left: -26%;
+    right: -26%;
+  }
 
   :root:has(.auth-paper-shell, .connection-screen) {
     --m-ink: #183e3c; --m-sub: #486260; --m-main: #156962; --m-edge: #187470; --m-deep: #14534f;

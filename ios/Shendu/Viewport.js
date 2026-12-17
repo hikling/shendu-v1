@@ -63,7 +63,7 @@
 
     const root = document.documentElement;
     const visual = window.visualViewport;
-    let frame, revealFrame, editor, checkFocus;
+    let frame, revealFrame, editor, checkFocus, previousViewport;
     const writingTypes = new Set(['text', 'number', 'email', 'url', 'tel', 'password', 'search']);
     function activeField() {
       const field = document.activeElement;
@@ -86,10 +86,27 @@
     function reveal() {
       revealFrame = 0;
       const field = activeField();
-      if (!field || document.hidden) return;
+      if (!field || document.hidden) {
+        previousViewport = null;
+        return;
+      }
       // A keyboard resize can arrive before WebKit publishes the pan. Catch
       // the new offset when measuring the field even without a viewport event.
       syncEditorPan();
+      // The keyboard can resize and pan in separate frames. Let WebKit make
+      // its own correction first. Do not chase the viewport while it moves.
+      if (root.hasAttribute('data-ios-keyboard')) {
+        const height = Math.round(visual?.height || window.innerHeight);
+        const pan = Math.round(visual?.offsetTop || 0);
+        const y = Math.round(window.scrollY);
+        if (previousViewport?.field !== field || previousViewport.height !== height ||
+            previousViewport.pan !== pan || previousViewport.y !== y) {
+          previousViewport = {field, height, pan, y};
+          requestReveal();
+          return;
+        }
+      }
+      previousViewport = null;
       const box = field.getBoundingClientRect();
       if (!box.width || !box.height) return;
       const modal = field.closest('#modal-root .sd-dialog.modal');
@@ -130,17 +147,26 @@
       }
       if (box.top >= start - 1 && bottom <= end + 1) return;
 
-      // Let WebKit scroll inside textareas and preserve its selection/IME.
-      // Keep the prompt for context and leave room after the last line.
-      const inset = Math.max(0, Math.min(60, (space - (bottom - box.top)) * 0.42));
-      const delta = Math.round(box.top - start - inset);
+      // Respect an already visible field. Move only the clipped edge instead
+      // of lifting the entire chapter (including the illustration) to the top.
+      // For an oversized textarea, allow native caret scrolling inside it.
+      const above = box.top - start;
+      const below = bottom - end;
+      let delta = 0;
+      if (above > 0 && below > 0) delta = Math.round(Math.min(above, below));
+      if (above < 0 && below < 0) delta = Math.round(Math.max(above, below));
+      if (modal) {
+        // A short dialog can show the prompt and action row together.
+        const inset = Math.max(0, Math.min(60, (space - (bottom - box.top)) * 0.42));
+        delta = Math.round(above - inset);
+      }
       if (Math.abs(delta) <= 1) return;
       // Never ask scrollIntoView to scroll an inert page behind a dialog.
       if (modal) modal.scrollTop += delta;
       else if (top > 0 && box.top + Math.max(0, window.scrollY) < top) {
         // There is no document scroll left above the field. Ask WebKit to
         // pan its visual viewport instead of requesting a negative offset.
-        field.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+        field.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'});
       } else window.scrollBy({top: delta, behavior: 'instant'});
     }
     function requestReveal() {
@@ -156,11 +182,12 @@
       const display = window.screen;
       if (previousWidth !== width) restingHeight = 0;
       previousWidth = width;
-      // Preserve the last matched height if the display briefly reports
-      // stale dimensions during a keyboard or rotation transition.
-      if (display?.width === width && display.height) restingHeight = display.height;
-      else if (display?.height === width && display.width) restingHeight = display.width;
-      else restingHeight = Math.max(restingHeight, window.innerHeight);
+      // Some keyboard transitions also shrink screen.height. The app is
+      // full-screen at fixed scale, so only a new width can reset this axis.
+      let reported = window.innerHeight;
+      if (display?.width === width && display.height) reported = display.height;
+      else if (display?.height === width && display.width) reported = display.width;
+      restingHeight = Math.max(restingHeight, reported);
       return restingHeight;
     }
     let lastHeight, lastTop, lastCovered;
@@ -170,7 +197,8 @@
       const top = Math.max(0, Math.round(visual?.offsetTop || 0));
       // A keyboard may pan the visual viewport as well as shrink it.
       // The remaining gap below the viewport can be zero while typing.
-      const covered = Math.max(0, Math.round(fullHeight() - height));
+      const pageHeight = fullHeight();
+      const covered = Math.max(0, Math.round(pageHeight - height));
       const keyboard = covered > 80;
       const resized = height !== lastHeight || covered !== lastCovered;
       if (!checkFocus && !resized && top === lastTop) return;
@@ -178,6 +206,7 @@
         const px = value + 'px';
         if (root.style.getPropertyValue(name) !== px) root.style.setProperty(name, px);
       };
+      set('--ios-page-height', pageHeight);
       set('--ios-height', height);
       set('--ios-top', top);
       set('--ios-keyboard', keyboard ? Math.max(0, covered - top) : 0);

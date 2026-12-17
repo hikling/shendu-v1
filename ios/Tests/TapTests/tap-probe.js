@@ -93,6 +93,15 @@ async function checkInput(field, [scene, text]) {
   const footer = document.querySelector('#daily-editor .daily-flow-footer');
   const exit = document.querySelector(reviewExit);
   const before = footer?.dataset.iosMaterial;
+  // Scroll and keyboard pan may translate the page. They must not resize
+  // the illustration or change the distance from the artwork to the field.
+  const art = footer && document.querySelector('.mobile-chapter-art img');
+  const geometry = () => {
+    const picture = art.getBoundingClientRect();
+    const input = field.getBoundingClientRect();
+    return [picture.width, picture.height, input.top - picture.top, input.height];
+  };
+  const restingLayout = art && geometry();
   const metrics = () => new URLSearchParams({
     focused: field === document.activeElement, keyboard: hasKeyboard(), length: field.value.length,
     width: innerWidth, layout: innerHeight, resting: restingHeight, visual: Math.round(visualViewport.height),
@@ -139,6 +148,9 @@ async function checkInput(field, [scene, text]) {
   } else if (!footer || footer.offsetHeight || footer.hasAttribute('data-ios-material')) {
     throw new Error('Chapter bar still showing while writing');
   } else {
+    if (!art?.isConnected || geometry().some((n,i) => Math.abs(n - restingLayout[i]) > 1)) {
+      throw new Error('Keyboard changed review layout ' + restingLayout + ' to ' + (art && geometry()));
+    }
     const back = exit.getBoundingClientRect();
     const glyph = exit.querySelector('svg')?.getBoundingClientRect();
     const style = getComputedStyle(exit);

@@ -13,10 +13,10 @@
     --ink-2: var(--m-sub);
     --muted: var(--m-sub);
     --review-bottom: var(--m-bottom);
-    --review-writing-height: clamp(122px, 16.5svh, 174px);
+    --review-writing-height: clamp(122px, calc(var(--ios-page-height, 100svh) * .165), 174px);
     --review-note: color-mix(in srgb, var(--m-sub) 80%, #76848c);
     --review-clearance: calc(82px + var(--review-bottom));
-    min-height: calc(100dvh - env(safe-area-inset-top));
+    min-height: calc(var(--ios-page-height, 100dvh) - env(safe-area-inset-top));
     padding: 0 max(var(--m-gutter), env(safe-area-inset-right))
       var(--review-bottom) max(var(--m-gutter), env(safe-area-inset-left));
     background: transparent;
@@ -229,7 +229,7 @@
     z-index: 2;
     height: calc(var(--review-exit-top) + var(--review-exit-size) + 18px);
     background: linear-gradient(var(--m-status-base, #fffc), var(--m-status-base, #fffc)), var(--m-field);
-    background-size: 100vw 100vh;
+    background-size: 100vw var(--ios-page-height, 100vh);
     --edge: linear-gradient(black calc(100% - 40px), transparent);
     -webkit-mask-image: var(--edge);
     mask-image: var(--edge);
@@ -680,18 +680,6 @@
     white-space: nowrap;
   }
 
-  /* Fade the last few lines under the controls without filtering the
-     scrolling text or leaving an overlay when the keyboard is up. */
-  :root:not([data-ios-keyboard]) #daily-editor:not([data-ios-editing])::after {
-    content: "";
-    position: fixed;
-    inset: auto 0 0;
-    height: calc(88px + var(--review-bottom));
-    z-index: 2;
-    background: linear-gradient(transparent, color-mix(in srgb, var(--m-main) 4%, var(--night-paper, #fff)) 94%);
-    pointer-events: none;
-  }
-
   /* Keep chapter actions outside the animated question content. */
   #daily-editor .daily-flow-footer {
     position: fixed;
@@ -893,7 +881,9 @@
     }
   }
 
-  @media (max-height: 520px) {
+  /* A portrait keyboard can leave less than 520pt visible. Only a wide
+     landscape layout needs to shrink the page heading and illustration. */
+  @media (min-width: 480px) and (max-height: 520px) {
     .daily-art-flow .daily-flow-head { min-height: 58px; padding-block: 6px; }
     .daily-flow-head #daily-current-group { font-size: 18px; }
     .mobile-chapter-banner {

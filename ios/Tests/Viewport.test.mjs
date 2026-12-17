@@ -67,6 +67,57 @@ test('a late keyboard pan on the review window repositions the back control with
   assert.equal(frames.length, 0);
 });
 
+test('a portrait keyboard cannot shrink the background canvas or pull a visible field upwards', t => {
+  const {window, viewport, frames, ready, style} = page(t, '');
+  const {document, Event, DOMRect} = window;
+  window.innerWidth = 393;
+  Object.defineProperties(window.screen, {width: {value: 393}, height: {value: 852, writable: true}});
+  window.innerHeight = viewport.height = 852;
+  document.getElementById('app').innerHTML = '<div id="daily-editor"><input type="number"></div>';
+  const field = document.querySelector('input');
+  field.getBoundingClientRect = () => new DOMRect(20, 286, 255, 44);
+  window.scrollBy = () => assert.fail('a fully visible field should stay put');
+  ready();
+  field.focus();
+  for (const height of [624, 510, 456, 852]) {
+    window.screen.height = window.innerHeight = viewport.height = height;
+    viewport.dispatchEvent(new Event('resize'));
+    drain(frames);
+    assert.equal(style.getPropertyValue('--ios-page-height'), '852px');
+    assert.equal(style.getPropertyValue('--ios-covered'), 852 - height + 'px');
+  }
+});
+
+test('let WebKit settle first and correct only the remaining obscured edge once', t => {
+  const {window, viewport, frames, ready} = page(t, '');
+  const {document, Event, DOMRect} = window;
+  document.getElementById('app').innerHTML = '<div id="daily-editor"><textarea></textarea></div>';
+  const field = document.querySelector('textarea');
+  let y = 610;
+  const calls = [];
+  field.getBoundingClientRect = () => new DOMRect(20, y, 320, 130);
+  window.scrollBy = ({top}) => {calls.push(top); y -= top};
+  ready();
+  field.focus();
+  viewport.height = 520;
+  viewport.dispatchEvent(new Event('resize'));
+  frames.shift()();
+  frames.shift()();
+  assert.deepEqual(calls, []);
+  // Native keyboard avoidance has moved most of the field into view.
+  viewport.height = 460;
+  y = 335;
+  viewport.dispatchEvent(new Event('resize'));
+  drain(frames);
+  assert.deepEqual(calls, [19]);
+  for (let i = 0; i < 3; i++) {
+    field.dispatchEvent(new Event('input', {bubbles: true}));
+    drain(frames);
+  }
+  assert.deepEqual(calls, [19]);
+  assert.equal(field.getBoundingClientRect().bottom, 446);
+});
+
 test('an older page with a late viewport or no viewport receives exactly one fixed-scale tag', async t => {
   for (const late of [true, false]) {
     const {window, ready} = page(t, '');
@@ -311,7 +362,7 @@ test('a keyboard pan beyond the first line lets WebKit reveal it without negativ
   viewport.offsetTop = 434;
   viewport.dispatchEvent(new window.Event('resize'));
   drain(frames);
-  assert.deepEqual(calls, ['center']);
+  assert.deepEqual(calls, ['nearest']);
   assert.equal(window.document.activeElement, field);
   field.dispatchEvent(new window.Event('input', {bubbles: true}));
   drain(frames);

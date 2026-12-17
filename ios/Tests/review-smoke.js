@@ -25,6 +25,9 @@ function blur(node) {
 async function material(selector) {
   const bar = select(selector);
   check(bar, 'Missing bar ' + selector);
+  const holder = bar.closest('#daily-editor') || select('#app > .app-shell');
+  const bottom = getComputedStyle(holder, '::after');
+  check(bottom.content === 'none' || bottom.position !== 'fixed', 'Unexpected full-width strip behind ' + selector);
   await waitFor(() => bar.dataset.iosMaterial === 'liquid', 'UIKit glass on ' + selector);
   check(blur(bar) === 'none', 'Two simultaneous glass effects on ' + selector);
   await settle();

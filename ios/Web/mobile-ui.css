@@ -315,7 +315,8 @@
   body.sd-surface::after {
     content: "";
     position: fixed;
-    inset: 0;
+    inset: var(--ios-top, 0px) 0 auto;
+    height: var(--ios-page-height, 100vh);
     z-index: -1;
     pointer-events: none;
   }
@@ -341,7 +342,10 @@
   }
 
   body.sd-surface::before {
-    inset: -10% -26%;
+    /* The keyboard changes the visible viewport, not the artwork's canvas. */
+    --fold-bleed: calc(var(--ios-page-height, 100vh) * .1);
+    inset: calc(var(--ios-top, 0px) - var(--fold-bleed)) -26% auto;
+    height: calc(var(--ios-page-height, 100vh) + 2 * var(--fold-bleed));
     background: var(--m-fold);
     opacity: .2;
     filter: none;
@@ -351,7 +355,9 @@
   }
 
   body.sd-surface:has([data-review-type="yearly"], [data-review-type="decision"])::before {
-    inset: 0;
+    --fold-bleed: 0px;
+    left: 0;
+    right: 0;
   }
 
   body.sd-surface::after {
@@ -381,19 +387,6 @@
     padding: 0 var(--m-gutter);
     background: transparent;
   }
-
-  /* Fade scrolling rows into the bottom glass without intercepting touches. */
-  #app > .app-shell:not(.daily-immersive)::after {
-    content: "";
-    position: fixed;
-    z-index: 8;
-    inset: auto 0 var(--ios-keyboard, 0px);
-    height: var(--m-dock-space);
-    background: linear-gradient(transparent 10%, color-mix(in srgb, var(--m-edge) 4%, #fff) 100%);
-    pointer-events: none;
-  }
-
-  :root[data-ios-keyboard="compact"] #app > .app-shell:not(.daily-immersive)::after { display: none; }
 
   #app .app-shell:not(.overview-shell) #site-header { display: none; }
   #app .overview-shell #site-header {
@@ -1017,7 +1010,7 @@
   #app :is(.auth-paper-shell, .connection-screen) {
     --legacy-muted: var(--m-sub);
     --legacy-ink: var(--m-ink);
-    min-height: 100svh;
+    min-height: var(--ios-page-height, 100svh);
     padding: max(21px, env(safe-area-inset-top)) max(var(--m-gutter), env(safe-area-inset-right))
       max(26px, env(safe-area-inset-bottom)) max(var(--m-gutter), env(safe-area-inset-left));
     align-content: start;

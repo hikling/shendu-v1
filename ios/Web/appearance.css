@@ -130,9 +130,6 @@
     caret-color: var(--m-main);
   }
   body.sd-surface::after { background: var(--glass-noise); }
-  #app > .app-shell:not(.daily-immersive)::after {
-    background: linear-gradient(transparent 10%, #0c151df5 100%);
-  }
   .mobile-ios-tab.is-active { box-shadow: inset 0 1px 1px #ffffff15; }
   #app :is(.mobile-actions-seg, .mobile-workspace-tabs) .mobile-ios-seg-btn:not(.is-active) { color: var(--m-sub); }
   #app .overview-page .overview-hero::before { opacity: .76; }

@@ -127,8 +127,9 @@
   }
   .finance-page .finance-studio { display: flex; flex-direction: column; gap: 12px; margin: 0 0 16px; }
   .finance-page .mobile-fin-seg { margin: 0; }
+  .finance-page .finance-day-cards .finance-day-card,
   .finance-page :is(.finance-summary, .finance-writing, .finance-insight, .finance-empty,
-      .finance-day-cards, .finance-day-detail, .finance-annual-card, .finance-annual-spread) {
+      .finance-day-detail, .finance-annual-card, .finance-spread-overview, .finance-spread-day) {
     min-width: 0;
     border: 1px solid var(--m-rim);
     border-top-color: var(--m-highlight, #fffe);
@@ -370,29 +371,24 @@
   .finance-page .finance-empty h3 { font: var(--m-section); color: var(--m-ink); margin-bottom: 5px; }
   .finance-page .finance-empty p { margin: 0 auto; max-width: 26em; font-size: 14px; line-height: 1.75; }
 
-  /* Day buttons share a glass sheet. The whole row remains tappable. */
+  /* Keep the dates independent. The entire day card is the original button. */
   .finance-page .finance-ledger-board,
   .finance-page .finance-ledger-board .finance-day-cards {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+    gap: 14px;
   }
-  .finance-page .finance-ledger-board { gap: 16px; }
-  .finance-page .finance-day-cards { padding-inline: var(--m-pad); }
   .finance-page .finance-day-cards .finance-day-card {
     min-height: 0;
     gap: 12px;
-    padding: 18px 0;
+    padding: var(--m-pad);
     color: var(--m-ink);
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
     transform: none;
   }
-  .finance-page .finance-day-cards .finance-day-card + .finance-day-card { border-top: 1px solid var(--m-line); }
+  .finance-page .finance-day-card[aria-expanded="true"] {
+    border-color: var(--m-edge);
+    background: var(--m-glass-elevated);
+  }
   .finance-page .finance-day-card::before { display: none; }
   .finance-page .finance-day-card-date { align-items: baseline; gap: 0; flex-wrap: wrap; }
   .finance-page .finance-day-card-title,
@@ -795,7 +791,24 @@
     overflow-wrap: anywhere;
   }
   .finance-page .finance-annual-cue { display: none; }
-  .finance-page .finance-spread-head { flex-wrap: wrap; gap: 10px; padding: var(--m-pad); }
+  .finance-page .finance-annual-deck .finance-annual-spread {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .finance-page .finance-spread-head {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 4px 2px 0;
+    border: 0;
+    background: transparent;
+  }
   .finance-page .finance-spread-heading h3 { font: var(--m-section); }
   .finance-page .finance-spread-heading p, .finance-page .finance-spread-year-tag { font: var(--m-label); }
   .finance-page .finance-spread-actions { flex-wrap: wrap; gap: 7px; }
@@ -809,7 +822,7 @@
     border: 0;
   }
   .finance-page .finance-spread-btn.is-primary { background: var(--m-primary); color: white; box-shadow: var(--m-shadow-button); }
-  .finance-page .finance-spread-overview { padding: 14px var(--m-pad); background: var(--m-glass-tray); }
+  .finance-page .finance-spread-overview { padding: 14px var(--m-pad); }
   .finance-page .finance-spread-metrics { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .finance-page .finance-spread-metric {
     padding: 0;
@@ -825,7 +838,9 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .finance-page .finance-spread-body { padding: 0 var(--m-pad) 12px; max-height: none; overflow: visible; }
+  .finance-page .finance-spread-body { padding: 0; max-height: none; overflow: visible; }
+  .finance-page .finance-spread-days { gap: 14px; }
+  .finance-page .finance-spread-day { padding: var(--m-pad); }
   .finance-page .finance-spread-day-rail { flex-wrap: wrap; gap: 10px; border-bottom: 1px solid var(--m-line); }
   .finance-page .finance-spread-day-stamp > strong { font-size: 17px; }
   .finance-page .finance-spread-day-sum {
