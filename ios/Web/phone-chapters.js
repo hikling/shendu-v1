@@ -56,6 +56,9 @@ function mountPhoneChapters(flow, {type, date, currentYear, historical, locked, 
   const save = actions.querySelector('#save-draft');
   const remove = actions.querySelector('#delete-draft');
   const exitLabel = [...exit.childNodes];
+  // Pin the existing target outside the scrolling, clipped review canvas.
+  // Keep it in main so the save lock and the modal inert guard still apply.
+  flow.closest('#main-content').prepend(exit);
   exit.setAttribute('aria-label', '返回');
   exit.innerHTML = backIcon;
   if (save) {
@@ -148,6 +151,7 @@ function mountPhoneChapters(flow, {type, date, currentYear, historical, locked, 
     picker.remove();
     exit.replaceChildren(...exitLabel);
     exit.removeAttribute('aria-label');
+    top.append(exit);
     for (const control of [save, remove]) {
       if (!control) continue;
       control.textContent = control.getAttribute('aria-label');

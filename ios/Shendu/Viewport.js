@@ -190,16 +190,20 @@
       restingHeight = Math.max(restingHeight, reported);
       return restingHeight;
     }
+    // WebKit can still report the last keyboard pan after the full height
+    // returns. Rubber-banding must never translate the fixed page surfaces.
+    const keyboardPan = covered => covered > 80
+      ? Math.min(covered, Math.max(0, Math.round(visual?.offsetTop || 0))) : 0;
     let lastHeight, lastTop, lastCovered;
     function layout() {
       frame = 0;
       const height = Math.round(visual?.height || window.innerHeight);
-      const top = Math.max(0, Math.round(visual?.offsetTop || 0));
       // A keyboard may pan the visual viewport as well as shrink it.
       // The remaining gap below the viewport can be zero while typing.
       const pageHeight = fullHeight();
       const covered = Math.max(0, Math.round(pageHeight - height));
       const keyboard = covered > 80;
+      const top = keyboardPan(covered);
       const resized = height !== lastHeight || covered !== lastCovered;
       if (!checkFocus && !resized && top === lastTop) return;
       const set = (name, value) => {
@@ -231,8 +235,7 @@
       if (!frame) frame = requestAnimationFrame(layout);
     }
     function syncEditorPan() {
-      if (editor && root.hasAttribute('data-ios-keyboard') &&
-          Math.max(0, Math.round(visual?.offsetTop || 0)) !== lastTop) schedule();
+      if (editor && root.hasAttribute('data-ios-keyboard') && keyboardPan(lastCovered) !== lastTop) schedule();
     }
     document.addEventListener('focusin', () => {
       const field = activeField();

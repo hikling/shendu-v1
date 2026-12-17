@@ -115,7 +115,7 @@
     const last = app.lastElementChild;
     const bar = last?.classList.contains('mobile-ios-tabbar') ? last :
       document.getElementById('daily-editor')?.querySelector('.daily-flow-footer');
-    const button = bar?.closest('.daily-flow')?.querySelector('.daily-flow-head [data-daily-exit]');
+    const button = bar?.closest('#main-content')?.querySelector(':scope > [data-daily-exit]');
     const changed = owner !== bar || exit !== button;
     if (changed) {
       barObserver.disconnect();

@@ -77,11 +77,12 @@ test('a single native surface keeps the original hit targets and sends no text o
 });
 
 function mountReview(h, locked = false) {
-  h.app.innerHTML = '<article class="daily-flow"><header class="daily-flow-head">' +
-    '<button data-daily-exit aria-label="返回" style="position:fixed">private label</button></header>' +
+  h.app.innerHTML = '<section id="main-content">' +
+    '<button data-daily-exit aria-label="返回" style="position:fixed">private label</button>' +
+    '<article class="daily-flow"><header class="daily-flow-head"></header>' +
     '<div id="daily-editor"><textarea>private draft</textarea><footer class="daily-flow-footer">' +
     (locked ? '<button data-daily-back disabled>上一章</button>' : '<button id="save-draft">保存</button>') +
-    '<button class="phone-chapter-picker">1 / 4</button><button data-daily-next>下一章</button></footer></div></article>';
+    '<button class="phone-chapter-picker">1 / 4</button><button data-daily-next>下一章</button></footer></div></article></section>';
   const back = h.app.querySelector('[data-daily-exit]');
   const bar = h.app.querySelector('footer');
   h.layout(bar);

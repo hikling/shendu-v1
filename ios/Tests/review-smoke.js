@@ -38,6 +38,12 @@ async function reviewGlass(exit) {
   reachable('[data-daily-exit]');
   const rect = exit.getBoundingClientRect();
   const safeTop = parseFloat(getComputedStyle(select('#app > .app-shell')).paddingTop);
+  const shade = getComputedStyle(select('#daily-editor'), '::before');
+  check(shade.content === 'none' || shade.position !== 'fixed', 'Fixed review shade covers the answers');
+  check(exit.parentElement === select('#main-content'), 'Back must be outside the scrolling review but inside main');
+  for (let layer = exit.parentElement; layer && layer !== document.documentElement; layer = layer.parentElement) {
+    check(getComputedStyle(layer).overflowY === 'visible', 'Unexpected nested scroller at ' + layer.tagName);
+  }
   check(exit.isConnected && document.querySelectorAll('[data-daily-exit]').length === 1 &&
         exit.getAttribute('aria-label') === '返回', 'Expected one original review exit');
   const style = getComputedStyle(exit);
@@ -47,6 +53,21 @@ async function reviewGlass(exit) {
         Math.abs(rect.width - rect.height) < 1 && rect.left >= 0 && rect.left < innerWidth / 4 &&
         rect.top >= safeTop - 1 && rect.top < innerHeight / 4, 'Misplaced glass review exit');
   return rect;
+}
+async function scrollReview(exit, anchor) {
+  const range = document.documentElement.scrollHeight - innerHeight;
+  if (range <= 0) return;
+  // Sample in both directions. An end-only comparison misses a drifting
+  // control that returns to its original position when scrolling stops.
+  for (const part of [.25, .65, 1, .5, .15, 0]) {
+    scrollTo({top: range * part, behavior: 'instant'});
+    await settle();
+    const rect = exit.getBoundingClientRect();
+    check(exit.isConnected && exit.dataset.iosMaterial === 'liquid' &&
+          Math.abs(rect.top - anchor.top) < 1 && Math.abs(rect.left - anchor.left) < 1,
+          'Glass exit moved at scroll ' + scrollY);
+    reachable('[data-daily-exit]');
+  }
 }
 async function dialog() {
   await document.fonts.ready;
@@ -264,6 +285,7 @@ async function exercise() {
     checkEditableControls();
     await fetch('/capture-editor');
     await appearance(true);
+    await scrollReview(exit, start);
     scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'});
     await settle();
     const scrolled = await reviewGlass(exit);
@@ -279,7 +301,7 @@ async function exercise() {
   await waitFor(() => select('.phone-review-meta'), 'chapter editor');
   await ready();
   const exit = select('[data-daily-exit]');
-  await reviewGlass(exit);
+  await scrollReview(exit, await reviewGlass(exit));
   reachable('.phone-chapter-picker');
   reachable('[data-daily-next]');
   check(!select('#save-draft') && select('[data-daily-back]').disabled, 'Incorrect read-only actions');

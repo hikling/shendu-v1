@@ -55,7 +55,7 @@ function fixture(t, type, {template = {}, historical = false, completed = false}
   const modal = new Function(...Object.keys(context),
     `let modalReturnFocus=null;\n${names.map(owner).join('\n')}\nreturn {openModal, closeModal};`
   )(...Object.values(context));
-  ui.renderMarkup($('#app'), `<main id="main-content" class="app-shell"><div class="daily-flow">
+  ui.renderMarkup($('#app'), `<div class="app-shell"><main id="main-content" class="main"><div class="daily-flow">
     <header class="daily-flow-head"><span id="daily-current-group" hidden></span><time>${period}</time>
       <div class="daily-top-actions"><button data-daily-exit>退出复盘</button></div></header>
     <div id="daily-intro"></div><section id="daily-editor">
@@ -66,7 +66,7 @@ function fixture(t, type, {template = {}, historical = false, completed = false}
       ${!completed ? '<button id="delete-draft" hidden>删除草稿</button>' : ''}
       ${locked ? '' : '<button id="save-draft" class="btn toolbar-save">保存草稿</button>'}
       ${locked ? '<button id="daily-finish" hidden>回到历史记录</button>' : '<button id="complete-record" hidden>完成并锁定</button>'}
-      <button data-daily-next>下一题 <span>→</span></button></div></footer></section></div></main>`);
+      <button data-daily-next>下一题 <span>→</span></button></div></footer></section></div></main></div>`);
   const flow = $('.daily-flow');
   const original = {save: $('#save-draft'), exit: $('[data-daily-exit]'), remove: $('#delete-draft')};
   const show = index => syncChapterActions(flow, chapters, index, prompts, {...context, ...modal});
@@ -86,7 +86,8 @@ for (const type of ['daily', ...Object.keys(EXTENDED_FLOW)]) {
     const picker = $('.phone-chapter-picker');
     const field = $('textarea');
     assert.equal($('.mobile-chapter-tabs'), null);
-    assert.equal($('.daily-top-actions [data-daily-exit]'), original.exit);
+    assert.equal($('#main-content > [data-daily-exit]'), original.exit);
+    assert.equal($('.daily-flow [data-daily-exit]'), null);
     assert.equal(original.exit.getAttribute('aria-label'), '返回');
     const glyph = original.exit.querySelector('svg[aria-hidden="true"]');
     assert.ok(glyph?.querySelector('path'));
@@ -107,6 +108,7 @@ for (const type of ['daily', ...Object.keys(EXTENDED_FLOW)]) {
     choices.at(-1).querySelector('strong').click();
     assert.deepEqual(moves, [prompts.find(p => (p.stage ?? p.step) === chapters.at(-1).id).id]);
     show(chapters.length - 1);
+    assert.equal($('#main-content > [data-daily-exit]'), original.exit);
     assert.deepEqual(visibleActions(), [original.save, picker, $('#complete-record')]);
     assert.equal($('.daily-top-actions #delete-draft'), original.remove);
     assert.deepEqual([...original.exit.querySelectorAll('svg')], [glyph]);
@@ -155,7 +157,16 @@ test('a busy save keeps the same button, icon and mounted answer without adding 
   assert.equal(field.value, '保留内容');
 });
 
-test('read-only chapters have a single header exit and previous becomes available on chapter two', t => {
+test('replacing the route releases the original pinned control without a second owner', t => {
+  const {original} = fixture(t, 'daily');
+  assert.equal(original.exit.hasAttribute('data-ui-native'), true);
+  assert.equal(original.exit.hasAttribute('data-slot'), false);
+  ui.renderMarkup($('#app'), '<main class="app-shell">概览</main>');
+  assert.equal(original.exit.isConnected, false);
+  assert.equal($('[data-daily-exit]'), null);
+});
+
+test('read-only chapters have a single pinned exit and previous becomes available on chapter two', t => {
   const {flow, show, chapters, original, prompts, options, moves} = fixture(t, 'daily', {completed: true});
   const layout = createReviewLayout(flow, {...options, label: '每日复盘', setDailyImmersive() {},
     exit: () => assert.fail('previous must not exit a read-only review')});
@@ -237,7 +248,8 @@ test('removed sections, live save states and disposing chapter controls without 
   flow.phoneChapters.dispose();
   assert.equal($('.phone-review-meta,.phone-chapter-picker,.phone-chapter-sheet,.mobile-chapter-chrome'), null);
   assert.equal($('.daily-flow-head > time').textContent, '2026-12-13');
-  assert.equal($('[data-daily-exit]').textContent, '退出复盘');
+  assert.equal($('#main-content > [data-daily-exit]'), null);
+  assert.equal($('.daily-top-actions [data-daily-exit]').textContent, '退出复盘');
   assert.equal($('[data-daily-exit] svg'), null);
   assert.equal($('.save-state').hidden, false);
   assert.equal($('.daily-flow-actions #save-draft').textContent, '保存草稿');

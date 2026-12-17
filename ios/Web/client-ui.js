@@ -11,8 +11,9 @@ function prepareShell(shell) {
     header.setAttribute('data-ui-native', '');
     header.querySelector('#account-menu')?.remove();
   }
-  // The editor skips the desktop intro, and has a native chapter footer.
-  for (const part of shell.querySelectorAll('.daily-flow :is(#daily-intro, .daily-flow-footer)')) {
+  // Keep movable chapter controls out of React roots. The shell owns Back
+  // during a review and must be able to remove it with the whole route.
+  for (const part of shell.querySelectorAll('.daily-flow :is(#daily-intro, .daily-flow-footer, [data-daily-exit])')) {
     part.setAttribute('data-ui-native', '');
   }
   // Archive buttons and status text already use authored iPhone markup.

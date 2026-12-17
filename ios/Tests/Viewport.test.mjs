@@ -42,6 +42,22 @@ test('the iPhone locks the existing desktop viewport and tracks the keyboard wit
   assert.equal(window.document.querySelector('meta[name="viewport"]'), meta);
 });
 
+test('bounce and a lingering keyboard offset never displace the resting page', t => {
+  const {window, viewport, frames, ready, style} = page(t, '');
+  ready();
+  for (const [height, offset, expected] of [
+    [844, 103, 0], [844, -32, 0], [471, 155, 155], [471, 401, 373],
+    [844, 155, 0], [844, 0, 0]
+  ]) {
+    viewport.height = height;
+    viewport.offsetTop = offset;
+    viewport.dispatchEvent(new window.Event('resize'));
+    viewport.dispatchEvent(new window.Event('scroll'));
+    drain(frames);
+    assert.equal(style.getPropertyValue('--ios-top'), expected + 'px');
+  }
+});
+
 test('a late keyboard pan on the review window repositions the back control without a second scroll', t => {
   const {window, viewport, frames, ready, style} = page(t, '');
   const {document, Event, DOMRect} = window;

@@ -1,5 +1,12 @@
 /* Phone chapters keep the mounted questions in reading order. */
 @media screen {
+  /* The compact layout hides horizontal overflow. Using hidden here would
+     also make each wrapper a vertical scroller, trapping swipes on body
+     and separating fixed controls from the document scroll. */
+  :root:has(.daily-immersive) :is(body, #app, .daily-immersive, .workspace, .main) {
+    overflow-x: clip;
+  }
+
   .daily-immersive .main:has(.daily-flow) {
     margin: 0;
     padding: 0;
@@ -31,8 +38,8 @@
   }
   .daily-art-flow .daily-scene-art { display: none; }
 
-  /* The header scrolls normally. Only its original Back button stays
-     pinned, including when the software keyboard pans the page. */
+  /* The header scrolls with the page. The main view owns the original Back
+     button so the review's clipped artwork cannot drag its hit area. */
   :root:has(.daily-immersive) {
     --review-exit-size: 46px;
     --review-exit-inset: 14px;
@@ -138,13 +145,16 @@
     pointer-events: auto;
   }
 
-  .daily-flow-head .daily-top-actions .daily-exit {
+  #main-content > .daily-exit {
     position: fixed;
+    z-index: 58;
     top: var(--review-exit-top);
     left: max(var(--m-gutter), calc(env(safe-area-inset-left, 0px) + 8px));
     width: var(--review-exit-size);
     height: var(--review-exit-size);
     margin: 0;
+    padding: 0;
+    appearance: none;
     box-sizing: border-box;
     border: 1px solid var(--m-floating-rim);
     border-radius: 50%;
@@ -160,11 +170,11 @@
     touch-action: manipulation;
   }
 
-  :root[data-ios-keyboard] .daily-flow-head .daily-exit {
+  :root[data-ios-keyboard] #main-content > .daily-exit {
     top: calc(var(--review-exit-top) + var(--ios-top, 0px));
   }
 
-  .daily-flow-head .daily-exit:focus-visible {
+  #main-content > .daily-exit:focus-visible {
     outline: 2px solid var(--m-main);
     outline-offset: 3px;
   }
@@ -180,7 +190,7 @@
   }
 
   /* Center the fallback independently of button text metrics and flex gaps. */
-  .daily-flow-head .daily-exit > svg {
+  #main-content > .daily-exit > svg {
     position: absolute;
     inset: 0;
     margin: auto;
@@ -218,22 +228,6 @@
     gap: 0;
     margin: 0;
     padding: 0 0 calc(var(--review-clearance) + var(--ios-keyboard, 0px));
-  }
-
-  /* A soft scroll edge under the floating arrow, behind the title at
-     rest. Let the content pass underneath without a sticky header. */
-  #daily-editor::before {
-    content: "";
-    position: fixed;
-    inset: var(--ios-top, 0px) 0 auto;
-    z-index: 2;
-    height: calc(var(--review-exit-top) + var(--review-exit-size) + 18px);
-    background: linear-gradient(var(--m-status-base, #fffc), var(--m-status-base, #fffc)), var(--m-field);
-    background-size: 100vw var(--ios-page-height, 100vh);
-    --edge: linear-gradient(black calc(100% - 40px), transparent);
-    -webkit-mask-image: var(--edge);
-    mask-image: var(--edge);
-    pointer-events: none;
   }
 
   .mobile-chapter-banner {
@@ -720,7 +714,6 @@
     :root[data-ios-keyboard="compact"] #daily-editor:not([hidden]) {
       padding-left: calc(var(--review-exit-size) + 18px);
     }
-    :root[data-ios-keyboard="compact"] #daily-editor::before { display: none; }
   }
 
   #daily-editor .daily-flow-actions {

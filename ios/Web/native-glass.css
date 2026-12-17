@@ -39,7 +39,7 @@
   /* After the native material has acknowledged matching geometry, only
      suppress the paint. The same real buttons keep focus, labels and taps. */
   #app > .mobile-ios-tabbar[data-ios-material],
-  #app .daily-flow-head .daily-exit[data-ios-material],
+  #app #main-content > .daily-exit[data-ios-material],
   #app #daily-editor .daily-flow-footer[data-ios-material] {
     background: transparent !important;
     border-color: transparent !important;
@@ -47,7 +47,7 @@
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
-  #app .daily-flow-head .daily-exit[data-ios-material] > svg { display: none; }
+  #app #main-content > .daily-exit[data-ios-material] > svg { display: none; }
   #app > .mobile-ios-tabbar[data-ios-material] :is(button, span, em),
   #app #daily-editor .daily-flow-footer[data-ios-material] :is(button, span, #daily-finish),
   #app #daily-editor .daily-flow-footer[data-ios-material] button::before {
