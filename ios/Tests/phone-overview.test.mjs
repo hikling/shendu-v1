@@ -66,6 +66,9 @@ test('a single card opens directly, a shared date offers every record and return
   assert.equal(recaps.root.querySelectorAll('.phone-recap-month').length, 2);
   assert.equal(recaps.root.querySelector('[data-overview-type]'), null);
   assert.match(days[0].textContent, /3 篇/);
+  assert.equal(days[0].dataset.recapKind, 'daily');
+  assert.deepEqual([...days[0].querySelectorAll('.phone-recap-kinds [data-recap-kind]')].map(node => node.dataset.recapKind),
+    ['daily', 'weekly']);
   assert.equal(days[0].querySelector('time').dateTime, '2026-12-13');
   assert.equal(days[0].getAttribute('aria-haspopup'), 'dialog');
   recaps.root.setAttribute('inert', '');
@@ -125,6 +128,9 @@ test('daily overview cards match history geometry and defer summary reads to mis
   assert.deepEqual(cards.map(card => card.querySelector('strong').textContent),
     ['散步 半小时', '明天早点出发', '保留原摘要']);
   const first = cards[0], image = first.querySelector('img');
+  assert.equal(first.firstElementChild.tagName, 'TIME');
+  assert.equal(first.querySelector('time span').textContent.trim(), '· 周日');
+  assert.equal(cards[1].querySelector('img'), null);
   assert.equal(image.getAttribute('src'), '/assets/records/daily.webp');
   assert.equal(image.getAttribute('loading'), 'lazy');
   assert.equal(first.querySelector('time').textContent, '12月13日 · 周日');

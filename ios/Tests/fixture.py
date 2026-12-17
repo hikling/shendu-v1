@@ -125,6 +125,7 @@ class Handler(BaseHTTPRequestHandler):
             status = {"passed": (temp / "tap-passed").exists(), "failed": (temp / "failed").exists()}
             body, mime = json.dumps({**status, **self.server.tap_target}).encode(), "application/json"
         elif path in ("/capture-reminder", "/capture-recaps", "/capture-recaps-dark",
+                      "/capture-finance-dark", "/capture-finance",
                       "/capture-history-dark", "/capture-anniversaries", "/capture-anniversaries-dark",
                       "/capture-avatars", "/capture-avatars-dark", "/capture-review-dark",
                       "/capture-editor-dark", "/capture-editor", "/capture-back-scrolled",

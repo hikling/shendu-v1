@@ -818,68 +818,71 @@
   .phone-recap-month {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin: 0 3px;
-    color: var(--m-sub);
-    font: 530 13px/1.4 var(--mobile-sans);
-    letter-spacing: .05em;
+    gap: 12px;
+    margin: 2px 3px -3px;
+    color: var(--m-deep);
+    font: 700 15px/1.45 var(--mobile-sans);
+    letter-spacing: .035em;
     font-variant-numeric: tabular-nums;
   }
-  .phone-recap-month:not(:first-child) { margin-top: 8px; }
+  .phone-recap-month:not(:first-child) { margin-top: 9px; }
   .phone-recap-month::after {
     content: "";
     flex: 1;
     height: 1px;
     background: linear-gradient(to right, var(--m-line), transparent);
   }
-  /* Same frame, inset and illustration column as the history archive. */
+
+  /* Keep a single day-sized target. Pick up the leading review's palette
+     behind its existing illustration without tinting the reading column. */
   #app .overview-page .phone-recap {
+    --recap-ink: var(--m-kind, var(--m-main));
+    position: relative;
+    overflow: hidden;
     display: grid;
-    grid-template-columns: clamp(44px, 14vw, 60px) minmax(0, 1fr) 11px;
-    grid-template-rows: auto minmax(58px, auto);
+    grid-template-columns: minmax(0, 1fr) clamp(68px, 22vw, 100px);
+    grid-template-rows: auto 1fr auto;
+    min-height: clamp(132px, 36vw, 146px);
     align-items: center;
-    gap: 11px clamp(8px, 3.3vw, 13px);
+    gap: 8px 10px;
     text-align: left;
     width: 100%;
     min-width: 0;
     margin: 0;
-    padding: 16px var(--m-pad) 15px;
+    padding: 16px var(--m-pad);
     border-radius: clamp(22px, 6.4vw, 25px);
     color: var(--m-sub);
-    font: 570 clamp(12px, 3.25vw, 13px)/1.5 var(--mobile-sans);
+    font: 600 clamp(12px, 3.25vw, 13px)/1.5 var(--mobile-sans);
     transform: none;
   }
-  #app .overview-page .phone-recap:active { border-color: var(--m-main); }
-  .phone-recap > * { pointer-events: none; }
-  .phone-recap-kinds {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 3px 8px;
-    overflow-wrap: anywhere;
+  @supports (color: color-mix(in srgb, black, white)) {
+    #app .overview-page .phone-recap {
+      background:
+        radial-gradient(ellipse 58% 143% at 102% 100%, color-mix(in srgb, var(--recap-ink) 15%, transparent), transparent 90%),
+        var(--m-glass-surface);
+    }
   }
+  #app .overview-page .phone-recap:not(:has(img)) {
+    grid-template-columns: minmax(0, 1fr) 10px;
+  }
+  .phone-recap:not(:has(time)) .phone-recap-copy { grid-row: 1 / 3; }
+  #app .overview-page .phone-recap:active { border-color: var(--recap-ink); }
+  .phone-recap > *, .phone-recap::before, .phone-recap::after { pointer-events: none; }
   .phone-recap time {
-    color: var(--m-sub);
-    font-weight: 470;
+    grid-column: 1;
+    color: var(--m-ink);
+    font: 730 clamp(17px, 4.7vw, 20px)/1.35 var(--mobile-sans);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  [data-recap-kind] { color: var(--m-kind, var(--m-main)); }
-  .phone-recap-kinds small {
-    font-size: inherit;
-    margin-left: 6px;
-    color: var(--m-main);
-  }
-  .phone-recap img {
-    grid-area: 2 / 1;
-    width: 100%;
-    height: auto;
-    object-fit: contain;
+  .phone-recap time span {
+    margin-left: 3px;
+    color: var(--recap-ink);
+    font-size: .76em;
+    font-weight: 650;
   }
   .phone-recap-copy {
-    grid-area: 2 / 1 / 3 / 3;
+    grid-column: 1;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -890,14 +893,47 @@
     font: var(--m-archive-copy);
     letter-spacing: .01em;
   }
-  .phone-recap img + .phone-recap-copy { grid-column-start: 2; }
+  .phone-recap-kinds {
+    grid-column: 1;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--recap-ink);
+    overflow-wrap: anywhere;
+  }
+  .phone-recap-kinds svg { flex: none; }
+  [data-recap-kind] { color: var(--m-kind, var(--m-main)); }
+  .phone-recap-kinds small {
+    margin-left: 7px;
+    font: inherit;
+    white-space: nowrap;
+    color: var(--m-sub);
+  }
+  .phone-recap:has(img)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle clamp(60px, 18vw, 86px) at right clamp(48px, 14.5vw, 66px) bottom 27px,
+      transparent 25%, var(--m-highlight) 98%, var(--m-line) 99%, transparent 100%);
+  }
+  .phone-recap img {
+    position: relative;
+    grid-area: 1 / 2 / 4 / 3;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+    align-self: end;
+    margin-bottom: -3px;
+  }
   .phone-recap::after {
     content: "";
-    grid-area: 2 / 3;
+    position: absolute;
+    top: 20px;
+    right: var(--m-pad);
     width: 8px;
     height: 8px;
-    border-top: 1.5px solid var(--m-main);
-    border-right: 1.5px solid var(--m-main);
+    border-top: 1.75px solid var(--recap-ink);
+    border-right: 1.75px solid var(--recap-ink);
     transform: rotate(45deg);
   }
 

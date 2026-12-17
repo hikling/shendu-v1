@@ -61,12 +61,16 @@ export function createPhoneRecaps({records, types, artwork, formatDate, summary,
       tags = kinds.slice(0, 2).map(type => kind({type}, shortType(type))).join(' · ') +
         `<small>${kinds.length > 2 ? '等 ' : ''}${items.length} 篇</small>`;
     }
-    const when = date ? `<time datetime="${day}" aria-label="${date.full}">${Number(day.slice(5, 7))}月${Number(day.slice(8))}日 · ${date.weekday.replace('星期', '周')}</time>` : '';
+    const when = date ? `<time datetime="${day}" aria-label="${date.full}">${Number(day.slice(5, 7))}月${Number(day.slice(8))}日<span> · ${date.weekday.replace('星期', '周')}</span></time>` : '';
     const pic = artwork.get(first.id);
-    return header + `<button type="button" class="phone-recap" data-recap-index="${index}"${items.length > 1 ? ' aria-haspopup="dialog"' : ''}>
-      <span class="phone-recap-kinds"><span>${tags}</span>${when}</span>
-      ${pic ? `<img src="${esc(pic.src)}" alt="" width="56" height="56" loading="lazy" decoding="async" draggable="false">` : ''}
+    return header + `<button type="button" class="phone-recap" data-recap-index="${index}" data-recap-kind="${esc(first.type)}"${items.length > 1 ? ' aria-haspopup="dialog"' : ''}>
+      ${when}
       <strong class="phone-recap-copy">${esc(excerpt(first))}</strong>
+      <span class="phone-recap-kinds">
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="m6.5 10 2.3 2.4 4.9-5"/></svg>
+        <span>${tags}</span>
+      </span>
+      ${pic ? `<img src="${esc(pic.src)}" alt="" width="96" height="96" loading="lazy" decoding="async" draggable="false">` : ''}
     </button>`;
   }).join('');
 

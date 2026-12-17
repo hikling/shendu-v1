@@ -102,6 +102,24 @@ function readingSize(node) {
   check(size >= 15 && size <= 16.1, 'Reading text size ' + size);
 }
 
+function checkRecap(card) {
+  reachable('.phone-recap');
+  check(card.matches('button[data-recap-index]') && !card.querySelector('button, a[href], [role="button"]'),
+        'Expected one action per recap');
+  const date = card.querySelector('time');
+  for (const label of [date, select('.phone-recap-month')]) {
+    check(label && parseFloat(getComputedStyle(label).fontWeight) >= 600, 'Missing or thin recap date/month');
+  }
+  const box = card.getBoundingClientRect();
+  check(box.left >= -1 && box.right <= innerWidth + 1 && card.scrollWidth <= card.clientWidth + 1,
+        'Recap extends past the viewport or overflows horizontally');
+  for (const node of [date, card.querySelector('.phone-recap-copy'), card.querySelector('.phone-recap-kinds')]) {
+    const rect = node.getBoundingClientRect();
+    check(rect.width && rect.height && rect.left >= box.left - 1 && rect.right <= box.right + 1 &&
+          rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1, 'Clipped recap ' + node.tagName);
+  }
+}
+
 async function checkNativeCache(firstLaunch) {
   const bridge = window.webkit?.messageHandlers?.shenduCache;
   check(bridge && !document.cookie.includes('shendu_session='), 'Cache bridge or HttpOnly isolation missing');
@@ -182,21 +200,25 @@ async function exercise() {
   // and never mount a separate component for every record in the archive.
   const dock = select('.mobile-ios-tabbar');
   const recap = select('.phone-recap');
+  recap.scrollIntoView({block: 'center', behavior: 'instant'});
+  await ready();
+  checkRecap(recap);
   readingSize(recap.querySelector('.phone-recap-copy'));
   const radius = parseFloat(getComputedStyle(recap).borderTopLeftRadius);
   check(radius > 0 && radius < 30 && radius < recap.offsetHeight / 3, 'Capsule-shaped recap');
   check(document.querySelectorAll('.phone-recap').length === 75, 'Missing verified days');
   if (active) {
-    recap.scrollIntoView({block: 'center', behavior: 'instant'});
-    await ready();
+    // ready() intentionally skips lazy images, including the recap artwork.
+    await waitFor(() => recap.querySelector('img')?.naturalWidth > 0, 'visible recap artwork');
     await fetch('/capture-recaps');
     await appearance(true);
     await material('.mobile-ios-tabbar');
+    checkRecap(recap);
     await fetch('/capture-recaps-dark');
     check(recap.isConnected && dock.isConnected, 'Appearance replaced the overview');
-    scrollTo({top: 0, behavior: 'instant'});
-    await settle();
   }
+  scrollTo({top: 0, behavior: 'instant'});
+  await settle();
   for (const route of ['history', 'actions', 'history', 'overview']) {
     const button = dock.querySelector('[data-mobile-tab="' + route + '"]');
     button.click();
@@ -212,6 +234,21 @@ async function exercise() {
   }
   await settle();
   if (active) {
+    dock.querySelector('[data-mobile-tab="finance"]').click();
+    await waitFor(() => select('.finance-page .finance-summary .finance-stat'), 'loaded finance summary');
+    for (const dark of [true, false]) {
+      await appearance(dark);
+      await ready();
+      await material('.mobile-ios-tabbar');
+      const totals = getComputedStyle(select('.finance-page .finance-summary'));
+      check(parseFloat(totals.borderTopWidth) === 0 && parseFloat(totals.borderLeftWidth) === 0,
+            'Desktop highlight on the finance summary');
+      const inset = getComputedStyle(select('#app'), '::before');
+      check(inset.backgroundImage.includes('radial-gradient') && inset.backgroundSize !== 'auto',
+            'Finance background stops before the clock');
+      await fetch(dark ? '/capture-finance-dark' : '/capture-finance');
+    }
+    await appearance(true);
     dock.querySelector('[data-mobile-tab="history"]').click();
     await waitFor(() => select('.history-record'), 'reading history');
     await ready();

@@ -36,6 +36,15 @@
   /* Keep the fade behind the clock as the keyboard pans a fixed layer. */
   :root[data-ios-keyboard] #app::before { top: var(--ios-top, 0px); }
 
+  /* Continue the ledger's 20% wash through the status inset, even when
+     transparency is reduced. Keep the existing mask and clock protection. */
+  #app:has(.finance-page)::before {
+    --veil: var(--m-status-base, #fffc);
+    background-color: var(--night-paper, #fff);
+    background-image: linear-gradient(var(--veil), var(--veil)), var(--m-field);
+    background-size: 100vw var(--ios-page-height, 100vh);
+  }
+
   /* After the native material has acknowledged matching geometry, only
      suppress the paint. The same real buttons keep focus, labels and taps. */
   #app > .mobile-ios-tabbar[data-ios-material],

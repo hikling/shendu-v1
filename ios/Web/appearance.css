@@ -80,7 +80,7 @@
   :root:has(.history-page) { --night-accent: #c9bcff; --night-glow: #3a5291; }
   :root:has(.actions-page) { --night-accent: #ffbc94; --night-glow: #854658; }
   :root:has(.actions-page[data-mobile-actions-view="verified"]) { --night-accent: #92dfbc; --night-glow: #556739; }
-  :root:has(.finance-page) { --night-accent: #8ad9ff; --night-glow: #217569; }
+  :root:has(.finance-page) { --night-accent: #8ad9ff; --night-glow: #217569; --m-status-base: #0b1218cc; }
   :root:has(.finance-annual-page, .workspace-backup) { --night-accent: #aecaff; --night-glow: #485694; }
   :root:has(.date-marks-page) { --night-accent: #ffb2ce; --night-glow: #954e34; }
   :root:has(.workspace-settings) { --night-accent: #a3deb6; --night-glow: #6c6545; }
@@ -255,7 +255,7 @@
   :is(.finance-page, .finance-image-dialog) :is(.is-income, .kind-income, .finance-stat-income) { --amount-ink: var(--night-ok); }
   :is(.finance-page, .finance-image-dialog) :is(.is-refund, .kind-refund) { --amount-ink: #97deee; }
   .finance-page .finance-stat-balance { --amount-ink: var(--night-info); }
-  .finance-page .finance-summary { background: var(--m-glass-surface); border-top-color: var(--m-rim); }
+  .finance-page .finance-summary { background: var(--m-glass-surface); }
   .finance-page .finance-day-detail-list .finance-entry-dot::before { color: var(--m-ink); }
 
   #app .finance-pie-empty-ring,

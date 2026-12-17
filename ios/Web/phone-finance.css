@@ -168,6 +168,11 @@
     font-variant-numeric: tabular-nums;
     letter-spacing: 0;
   }
+  /* Keep the shared desktop glass bevel off monthly and annual panels. */
+  #app .finance-page :is(.finance-summary, .finance-writing, .finance-insight,
+      .finance-day-detail, .finance-annual-card) {
+    border: 0;
+  }
   .finance-page .finance-summary {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -554,6 +559,7 @@
 
   /* Quick expense entry in both the ledger and the daily review. */
   .finance-page .finance-writing, .finance-page .finance-insight { padding: var(--m-pad); }
+  .finance-page .finance-section-title::after { background: var(--m-line); }
   .finance-page .finance-writing > .finance-writing-head.finance-section-title {
     flex-wrap: wrap;
     gap: 4px 10px;
@@ -740,6 +746,7 @@
   .finance-page .finance-pie-note-pills > span {
     padding: 0;
     border: 0;
+    box-shadow: none;
     background: none;
     color: var(--m-sub);
     font: var(--m-label);
