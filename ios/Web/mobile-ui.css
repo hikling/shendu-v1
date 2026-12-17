@@ -833,45 +833,35 @@
     background: linear-gradient(to right, var(--m-line), transparent);
   }
 
-  /* Keep a single day-sized target. Pick up the leading review's palette
-     behind its existing illustration without tinting the reading column. */
+  /* One button per day. The title row uses the full width, while the
+     excerpt leaves room for the illustration in the lower right. */
   #app .overview-page .phone-recap {
     --recap-ink: var(--m-kind, var(--m-main));
+    --art-size: clamp(78px, 24vw, 108px);
     position: relative;
     overflow: hidden;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(68px, 22vw, 100px);
-    grid-template-rows: auto 1fr auto;
-    min-height: clamp(132px, 36vw, 146px);
+    grid-template-columns: max-content minmax(0, 1fr);
+    grid-template-rows: auto 1fr 11px;
     align-items: center;
-    gap: 8px 10px;
+    gap: 10px 6px;
     text-align: left;
     width: 100%;
     min-width: 0;
+    min-height: clamp(136px, 36vw, 154px);
     margin: 0;
-    padding: 16px var(--m-pad);
+    padding: 15px var(--m-pad) 17px;
     border-radius: clamp(22px, 6.4vw, 25px);
     color: var(--m-sub);
     font: 600 clamp(12px, 3.25vw, 13px)/1.5 var(--mobile-sans);
     transform: none;
   }
-  @supports (color: color-mix(in srgb, black, white)) {
-    #app .overview-page .phone-recap {
-      background:
-        radial-gradient(ellipse 58% 143% at 102% 100%, color-mix(in srgb, var(--recap-ink) 15%, transparent), transparent 90%),
-        var(--m-glass-surface);
-    }
-  }
-  #app .overview-page .phone-recap:not(:has(img)) {
-    grid-template-columns: minmax(0, 1fr) 10px;
-  }
-  .phone-recap:not(:has(time)) .phone-recap-copy { grid-row: 1 / 3; }
   #app .overview-page .phone-recap:active { border-color: var(--recap-ink); }
-  .phone-recap > *, .phone-recap::before, .phone-recap::after { pointer-events: none; }
+  .phone-recap > * { pointer-events: none; }
   .phone-recap time {
-    grid-column: 1;
+    grid-area: 1 / 1;
     color: var(--m-ink);
-    font: 730 clamp(17px, 4.7vw, 20px)/1.35 var(--mobile-sans);
+    font: 750 clamp(17px, 4.9vw, 21px)/1.35 var(--display-songti);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -879,10 +869,37 @@
     margin-left: 3px;
     color: var(--recap-ink);
     font-size: .76em;
-    font-weight: 650;
+    font-weight: 680;
+  }
+  .phone-recap-kinds {
+    grid-area: 1 / 2;
+    display: flex;
+    align-items: center;
+    justify-self: end;
+    min-width: 0;
+    gap: 5px;
+    text-align: right;
+    color: var(--recap-ink);
+    overflow-wrap: anywhere;
+  }
+  .phone-recap:not(:has(time)) .phone-recap-kinds { grid-column: 1 / -1; }
+  .phone-recap-kinds svg { flex: none; }
+  @media (max-width: 360px) {
+    /* Keep the week number together even with a two-digit date. */
+    .phone-recap-kinds svg { display: none; }
+    .phone-recap-kinds { word-spacing: -.05em; }
+  }
+  [data-recap-kind] { color: var(--m-kind, var(--m-main)); }
+  .phone-recap-kinds small {
+    margin-left: 6px;
+    font: inherit;
+    white-space: nowrap;
+    color: var(--m-sub);
   }
   .phone-recap-copy {
-    grid-column: 1;
+    grid-area: 2 / 1 / 3 / -1;
+    position: relative;
+    z-index: 1;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -891,50 +908,78 @@
     min-width: 0;
     color: var(--m-ink);
     font: var(--m-archive-copy);
+    text-wrap: balance;
     letter-spacing: .01em;
   }
-  .phone-recap-kinds {
-    grid-column: 1;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--recap-ink);
-    overflow-wrap: anywhere;
+  .phone-recap:has(img) .phone-recap-copy { margin-right: calc(var(--art-size) + 7px); }
+  .phone-recap-arrows { grid-area: 3 / 1 / 4 / -1; }
+  .phone-recap-arrows path:nth-child(1) { stroke: #27b79a; }
+  .phone-recap-arrows path:nth-child(2) { stroke: #419ae0; }
+  .phone-recap-arrows path:nth-child(3) { stroke: #9b76df; }
+
+  /* The outline and artwork share a frame below the date. The masks scale
+     with that frame, with no overhanging box or extra image request. */
+  .phone-recap-scene {
+    grid-area: 2 / 1 / 4 / -1;
+    position: absolute;
+    inset: 0 calc(0px - var(--m-pad)) -17px auto;
+    width: calc(var(--art-size) + var(--m-pad) + 33px);
   }
-  .phone-recap-kinds svg { flex: none; }
-  [data-recap-kind] { color: var(--m-kind, var(--m-main)); }
-  .phone-recap-kinds small {
-    margin-left: 7px;
-    font: inherit;
-    white-space: nowrap;
-    color: var(--m-sub);
-  }
-  .phone-recap:has(img)::before {
+  .phone-recap-scene::before {
     content: "";
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle clamp(60px, 18vw, 86px) at right clamp(48px, 14.5vw, 66px) bottom 27px,
-      transparent 25%, var(--m-highlight) 98%, var(--m-line) 99%, transparent 100%);
+    background:
+      radial-gradient(ellipse 93% 81% at 105% 129%, transparent 92%, #ffffff4d 99%, #ffffffab 100%, transparent 101%),
+      linear-gradient(122deg, var(--start) 21%, var(--end) 98%);
+    opacity: .66;
+    -webkit-mask: var(--outline) center / 100% 100% no-repeat;
+    mask: var(--outline) center / 100% 100% no-repeat;
   }
-  .phone-recap img {
-    position: relative;
-    grid-area: 1 / 2 / 4 / 3;
-    width: 100%;
-    height: auto;
-    object-fit: contain;
-    align-self: end;
-    margin-bottom: -3px;
-  }
-  .phone-recap::after {
-    content: "";
+  .phone-recap-scene img {
     position: absolute;
-    top: 20px;
-    right: var(--m-pad);
-    width: 8px;
-    height: 8px;
-    border-top: 1.75px solid var(--recap-ink);
-    border-right: 1.75px solid var(--recap-ink);
-    transform: rotate(45deg);
+    right: var(--offset);
+    bottom: 5px;
+    width: var(--art-size);
+    height: 100%;
+    object-fit: contain;
+    object-position: center bottom;
+  }
+  .phone-recap-scene[data-scene="wave"] {
+    --start: #b1f2ca;
+    --end: #45c4da;
+    --offset: 11%;
+    --outline: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100' preserveAspectRatio='none'><path d='M0 100C31 95 18 55 54 50S92 68 118 36Q145 4 160 10V100Z'/></svg>");
+  }
+  .phone-recap-scene[data-scene="petal"] {
+    --start: #fff0a8;
+    --end: #ff91ac;
+    --offset: 9%;
+    --outline: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100' preserveAspectRatio='none'><path d='M14 100Q0 54 47 58C35 18 77 7 97 37C101 0 154 2 151 45L160 41V100Z'/></svg>");
+  }
+  .phone-recap-scene[data-scene="ridge"] {
+    --start: #b7e5ff;
+    --end: #ac88f1;
+    --offset: 10%;
+    --outline: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100' preserveAspectRatio='none'><path d='M2 100L41 48Q48 39 57 47L68 56L100 15Q109 3 119 16L160 63V100Z'/></svg>");
+  }
+  .phone-recap-scene[data-scene="leaf"] {
+    --start: #e3ee91;
+    --end: #62d3b4;
+    --offset: 12%;
+    --outline: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100' preserveAspectRatio='none'><path d='M8 100Q12 55 65 56Q73 14 151 10C151 31 140 46 131 56Q151 49 160 52V100Z'/></svg>");
+  }
+  .phone-recap-scene[data-scene="cloud"] {
+    --start: #a1f0f7;
+    --end: #68a0f7;
+    --offset: 10%;
+    --outline: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100' preserveAspectRatio='none'><path d='M6 100Q1 72 32 70C21 45 45 25 69 36C79 1 129 4 132 44Q149 39 160 56V100Z'/></svg>");
+  }
+  .phone-recap-scene[data-scene="dune"] {
+    --start: #ffe989;
+    --end: #fc8c67;
+    --offset: 9%;
+    --outline: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100' preserveAspectRatio='none'><path d='M0 100C11 66 47 85 63 46C76 14 97 14 116 38Q136 58 160 28V100Z'/></svg>");
   }
 
   /* Short choice lists use the same centering as all other dialogs. */

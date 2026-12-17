@@ -165,6 +165,40 @@ test('workspace choice waits for the guarded destination, including async backup
   assert.equal(find('[aria-current="page"]').dataset.mobileTab, 'overview');
 });
 
+test('ledger hints disappear without suppressing sync, import, loading or error feedback', async t => {
+  const {find, render} = fixture(t);
+  const monthly = '共 6 天记录 · 点击日期卡牌展开明细；上方总计与月度图表按整月计算。';
+  const html = text => `<section class="finance-page"><div class="finance-ledger">
+    <p data-finance-status role="status">${text}</p></div></section>`;
+  await render('finance', '<div id="finance-workspace">' + html(monthly) + '</div>');
+  const status = find('[data-finance-status]');
+  assert.equal(status.hidden, true);
+  for (const [message, hidden] of [
+    ['正在整理账目…', false],
+    ['明细显示 2026-12 整月；上方总计与月度图表按整月计算。', true],
+    ['已显示本机账目，正在同步…', false],
+    [monthly.replace('共', '已加载'), true],
+    ['正在本地识别截图…', false],
+    ['截图已识别，未保存图片。请核对后确认入账。', false]
+  ]) {
+    status.textContent = message;
+    await settle();
+    assert.equal(status.hidden, hidden, message);
+    assert.equal(status.textContent, message);
+  }
+  status.classList.add('is-error');
+  status.textContent = monthly;
+  await settle();
+  assert.equal(status.hidden, false);
+  find('#finance-workspace').innerHTML = html('2026 年共有 3 个月有记录 · 点击月份展开当月收支明细。');
+  await settle();
+  assert.equal(find('[data-finance-status]').hidden, true);
+  status.classList.remove('is-error');
+  status.textContent = monthly;
+  await settle();
+  assert.equal(status.hidden, false, 'detached pages must be released');
+});
+
 test('finance tools and all three views preserve the draft and focus on the first tap', async t => {
   const {doc, find, all, mounts, render} = fixture(t);
   await render('finance', '<div id="finance-workspace"></div>');

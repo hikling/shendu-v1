@@ -97,6 +97,28 @@ test('a single card opens directly, a shared date offers every record and return
   assert.equal(opened.length, 2);
 });
 
+test('six illustrated day cards keep their scenery and one action when a new day arrives', t => {
+  const {window} = new JSDOM('<main></main>');
+  globalThis.document = window.document;
+  t.after(() => { delete globalThis.document; window.close(); });
+  const records = Array.from({length: 7}, (_, i) => make('day-' + i, 'daily', '2026-12-' + (17 - i)));
+  const artwork = new Map(records.map(({id}) => [id, {src: '/records/' + id + '.webp'}]));
+  const cards = days => {
+    const {root} = createPhoneRecaps({records: days, types, artwork, formatDate: String, esc: String, summary: () => '散步'});
+    return [...root.querySelectorAll('button.phone-recap')].map(card => {
+      const scene = card.querySelector('.phone-recap-scene[aria-hidden="true"]');
+      assert.equal(card.querySelectorAll('.phone-recap-arrows[aria-hidden="true"] path').length, 3);
+      assert.equal(card.querySelector('.phone-recap-kinds').textContent.trim(), '每日复盘');
+      assert.equal(scene.querySelector('img').getAttribute('src'), artwork.get(days[Number(card.dataset.recapIndex)].id).src);
+      assert.equal(card.querySelector('a,button,[tabindex]'), null);
+      return scene.dataset.scene;
+    });
+  };
+  const existing = cards(records.slice(1));
+  assert.equal(new Set(existing).size, 6);
+  assert.deepEqual(cards(records).slice(1), existing);
+});
+
 test('daily overview cards match history geometry and defer summary reads to missing verification copy', async t => {
   const {window} = new JSDOM(`<div id="app"><div class="overview-page"></div>
     <div class="history-page"><div class="history-record-grid"><button class="history-record"></button></div></div></div>`);

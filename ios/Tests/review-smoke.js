@@ -113,11 +113,32 @@ function checkRecap(card) {
   const box = card.getBoundingClientRect();
   check(box.left >= -1 && box.right <= innerWidth + 1 && card.scrollWidth <= card.clientWidth + 1,
         'Recap extends past the viewport or overflows horizontally');
-  for (const node of [date, card.querySelector('.phone-recap-copy'), card.querySelector('.phone-recap-kinds')]) {
+  const kinds = card.querySelector('.phone-recap-kinds');
+  const copy = card.querySelector('.phone-recap-copy');
+  const arrows = card.querySelector('.phone-recap-arrows');
+  const art = card.querySelector('.phone-recap-scene img');
+  for (const node of [date, copy, kinds, arrows, art]) {
     const rect = node.getBoundingClientRect();
     check(rect.width && rect.height && rect.left >= box.left - 1 && rect.right <= box.right + 1 &&
           rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1, 'Clipped recap ' + node.tagName);
   }
+  const when = date.getBoundingClientRect(), label = kinds.getBoundingClientRect();
+  const next = arrows.getBoundingClientRect(), picture = art.getBoundingClientRect();
+  const excerpt = copy.getBoundingClientRect();
+  check(getComputedStyle(date).fontFamily.includes('Shendu Songti') &&
+        when.right < label.left && label.bottom < excerpt.top, 'Recap date and type layout');
+  const strokes = [...arrows.querySelectorAll('path')].map(path => getComputedStyle(path).stroke);
+  check(strokes.length === 3 && new Set(strokes).size === 3 &&
+        next.height <= 12 && next.top > excerpt.bottom && Math.abs(next.left - when.left) < 1,
+        'Expected three small differently colored arrows at lower left');
+  check(picture.left > excerpt.right && picture.top >= label.bottom && picture.bottom > next.top,
+        'Illustration overlaps the recap text or misses the bottom corner');
+  const scenes = [...document.querySelectorAll('.phone-recap-scene')].slice(0, 6)
+    .map(scene => getComputedStyle(scene, '::before'));
+  const shapes = scenes.map(style => style.maskImage || style.webkitMaskImage);
+  check(shapes.every(mask => mask && mask !== 'none') && new Set(shapes).size === 6 &&
+        new Set(scenes.map(style => style.backgroundImage)).size === 6,
+        'Missing distinct gradients or outlines for illustrated days');
 }
 
 async function checkNativeCache(firstLaunch) {
@@ -200,7 +221,7 @@ async function exercise() {
   // and never mount a separate component for every record in the archive.
   const dock = select('.mobile-ios-tabbar');
   const recap = select('.phone-recap');
-  recap.scrollIntoView({block: 'center', behavior: 'instant'});
+  scrollTo({top: scrollY + select('.phone-recaps').getBoundingClientRect().top - topInset - 78, behavior: 'instant'});
   await ready();
   checkRecap(recap);
   readingSize(recap.querySelector('.phone-recap-copy'));
@@ -235,7 +256,8 @@ async function exercise() {
   await settle();
   if (active) {
     dock.querySelector('[data-mobile-tab="finance"]').click();
-    await waitFor(() => select('.finance-page .finance-summary .finance-stat'), 'loaded finance summary');
+    await waitFor(() => select('.finance-page .finance-summary .finance-stat') &&
+      select('.finance-day-card.is-income'), 'loaded finance summary and days');
     for (const dark of [true, false]) {
       await appearance(dark);
       await ready();
@@ -246,6 +268,25 @@ async function exercise() {
       const inset = getComputedStyle(select('#app'), '::before');
       check(inset.backgroundImage.includes('radial-gradient') && inset.backgroundSize !== 'auto',
             'Finance background stops before the clock');
+      const status = select('.finance-ledger [data-finance-status]');
+      check(!status?.textContent.trim() || !status.getClientRects().length, 'Desktop instructions in the ledger');
+      const gradients = new Set();
+      for (const [day, share] of [['12', 72], ['11', 60], ['10', 28], ['09', 40]]) {
+        const card = select('[data-finance-day-card$="-' + day + '"]');
+        const track = card.querySelector('.finance-day-card-bar');
+        const fill = track.querySelector('i');
+        const gradient = getComputedStyle(fill).backgroundImage;
+        check(getComputedStyle(card.querySelector('.finance-day-card-title')).color ===
+              getComputedStyle(card.querySelector('.finance-day-card-date-meta > span')).color,
+              'Day and month use different ink on day ' + day);
+        check(track.offsetHeight === 6 && fill.offsetHeight === 6 && fill.offsetWidth > 0 &&
+              gradient.includes('linear-gradient'), 'Missing website share bar for day ' + day);
+        check(Math.abs(fill.offsetWidth - track.offsetWidth * share / 100) <= 1 &&
+              card.querySelector('.finance-day-card-share em').textContent === share.toFixed(1) + '%',
+              'Incorrect share for day ' + day);
+        gradients.add(gradient);
+      }
+      check(gradients.size === 2, 'Expense and income share bars need different gradients');
       await fetch(dark ? '/capture-finance-dark' : '/capture-finance');
     }
     await appearance(true);

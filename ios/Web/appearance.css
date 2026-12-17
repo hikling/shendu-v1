@@ -136,6 +136,11 @@
   #app .overview-page .phone-daily-action { background: #85dfce; color: #092e2c; }
   #toast-root [data-sonner-toast].sd-toast { background: #20313bf7; }
 
+  .phone-recap-scene::before { opacity: .44; }
+  .phone-recap-arrows path:nth-child(1) { stroke: #75e1c4; }
+  .phone-recap-arrows path:nth-child(2) { stroke: #80c8ff; }
+  .phone-recap-arrows path:nth-child(3) { stroke: #c5acff; }
+
   /* The six reading tints are shared by filters, recaps and record cards. */
   :is([data-overview-type="daily"], [data-recap-kind="daily"], [data-mobile-history-type="daily"], .type-daily) { --m-kind: #87e6cd; }
   :is([data-overview-type="weekly"], [data-recap-kind="weekly"], [data-mobile-history-type="weekly"], .type-weekly) { --m-kind: #ffb1c6; }
@@ -275,6 +280,19 @@
   #app .finance-page .finance-day-card :is(.finance-day-card-amount > strong, .finance-day-card-share > em) {
     color: var(--amount-ink, var(--m-main));
   }
+  .finance-page .finance-day-card .finance-day-card-foot {
+    border-color: var(--m-rim);
+    background: linear-gradient(180deg, #06121d59, #17314430);
+    box-shadow: inset 0 1px 3px #040e1838, 0 1px 0 #ffffff0a;
+  }
+  .finance-page .finance-day-card:is(.is-income, .is-refund) .finance-day-card-foot {
+    background: linear-gradient(180deg, #071e2566, #228a701f);
+  }
+  .finance-page .finance-day-card-bar {
+    box-shadow: inset 0 1px 2px #06142155, 0 1px 0 #ffffff0d;
+  }
+  .finance-page .finance-day-card-bar > i { box-shadow: inset 0 1px 0 #ffffff45; }
+  .finance-page .finance-day-card-date-meta em { color: var(--night-ok); }
   #app .finance-page .finance-day-card .finance-day-card-amount-label,
   #modal-root .finance-dialog :is(.help, output):not(.is-error) { color: var(--m-sub) !important; }
   #modal-root .finance-dialog :is(.is-error, [role="alert"]) { color: var(--night-alert); }

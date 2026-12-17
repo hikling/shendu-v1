@@ -57,6 +57,27 @@ api = {
 }
 
 
+def month_ledger(month):
+    # Match the simulator's requested month even after the test dates roll over.
+    entries = [
+        {"id": f"00000000-0000-4000-8000-{300 + day:012d}", "date": f"{month}-{day:02d}",
+         "kind": kind, "categoryId": category, "purpose": purpose, "amountCents": cents,
+         "version": 1, "receiptIds": []}
+        for day, kind, category, purpose, cents in [
+            (12, "expense", "food", "晚餐", 7200),
+            (11, "income", "other-income", "稿费", 60000),
+            (10, "expense", "food", "午餐", 2800),
+            (9, "income", "other-income", "稿费", 40000),
+        ]
+    ]
+    return {**api["/api/finance"], "entries": entries,
+            "categories": [{"id": "food", "kind": "expense", "name": "餐饮"},
+                           {"id": "other-income", "kind": "income", "name": "其他收入"}],
+            "expenseCategoryTotals": [{"categoryId": "food", "name": "餐饮", "cents": 10000}],
+            "summary": {"count": len(entries), "expenseCents": 10000, "netExpenseCents": 10000,
+                        "incomeCents": 100000, "refundCents": 0, "balanceCents": 90000}}
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 45
@@ -106,6 +127,9 @@ class Handler(BaseHTTPRequestHandler):
                 ).replace(b"</head>", b'<link rel="stylesheet" href="/mobile-ui.css?v=old"></head>')
         elif path == "/api/records" and (temp / "tap-test").exists():
             body, mime = json.dumps({"records": [*records, pending]}).encode(), "application/json"
+        elif path == "/api/finance" and not (temp / "tap-test").exists():
+            month = parse_qs(urlsplit(self.path).query).get("month")
+            body, mime = json.dumps(month_ledger(month[0]) if month else api[path]).encode(), "application/json"
         elif path in api:
             body, mime = json.dumps(api[path]).encode(), "application/json"
         elif path == "/review-smoke.js":

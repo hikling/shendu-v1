@@ -37,6 +37,14 @@ export function phoneRecapGroups(records) {
 
 const chevron = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>';
 
+// Assign from the oldest end so a new day at the top doesn't restyle every
+// illustration. Each silhouette supplies its own palette and image placement.
+const scenes = ['wave', 'petal', 'ridge', 'leaf', 'cloud', 'dune'];
+const arrows = `<svg class="phone-recap-arrows" aria-hidden="true" width="29" height="11" viewBox="0 0 29 11"
+  fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M2 2l4 3.5L2 9"/><path d="M12 2l4 3.5L12 9"/><path d="M22 2l4 3.5L22 9"/>
+</svg>`;
+
 export function createPhoneRecaps({records, types, artwork, formatDate, summary, esc, openModal, closeModal, openRecord}) {
   const groups = phoneRecapGroups(records);
   const root = document.createElement('div');
@@ -63,14 +71,18 @@ export function createPhoneRecaps({records, types, artwork, formatDate, summary,
     }
     const when = date ? `<time datetime="${day}" aria-label="${date.full}">${Number(day.slice(5, 7))}月${Number(day.slice(8))}日<span> · ${date.weekday.replace('星期', '周')}</span></time>` : '';
     const pic = artwork.get(first.id);
+    const scene = scenes[(groups.length - 1 - index) % scenes.length];
     return header + `<button type="button" class="phone-recap" data-recap-index="${index}" data-recap-kind="${esc(first.type)}"${items.length > 1 ? ' aria-haspopup="dialog"' : ''}>
       ${when}
-      <strong class="phone-recap-copy">${esc(excerpt(first))}</strong>
       <span class="phone-recap-kinds">
         <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="m6.5 10 2.3 2.4 4.9-5"/></svg>
         <span>${tags}</span>
       </span>
-      ${pic ? `<img src="${esc(pic.src)}" alt="" width="96" height="96" loading="lazy" decoding="async" draggable="false">` : ''}
+      <strong class="phone-recap-copy">${esc(excerpt(first))}</strong>
+      ${arrows}
+      ${pic ? `<span class="phone-recap-scene" data-scene="${scene}" aria-hidden="true">
+        <img src="${esc(pic.src)}" alt="" width="96" height="96" loading="lazy" decoding="async" draggable="false">
+      </span>` : ''}
     </button>`;
   }).join('');
 

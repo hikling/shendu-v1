@@ -230,13 +230,32 @@ function observeBadge(shell, bar) {
 
 function observePage(shell, route, navigate, mountCache) {
   // The finance and date workspaces can receive their page after the shell.
-  // Deeper updates (typing, list refreshes and calendar changes) need no work.
   const host = shell.querySelector('#finance-workspace, #date-marks-workspace');
-  let mounted;
-  function update() {
+  const observer = host && new shell.ownerDocument.defaultView.MutationObserver(update);
+  let mounted, status;
+  function updateStatus() {
+    // The shared ledger reuses this live region for progress, sync, errors
+    // and the static desktop instructions. Leave all operational messages intact.
+    status.hidden = !status.classList.contains('is-error') &&
+      /(?:上方总计与月度图表按整月计算|点击月份展开当月收支明细)。$/.test(status.textContent);
+  }
+  function update(changes) {
+    if (status && changes?.every(change => change.target === status)) return updateStatus();
     const page = (host || shell).querySelector('.workspace-page, .finance-page, .actions-page, .history-page, .date-marks-page');
-    if (!page || page === mounted) return;
+    if (page && page === mounted) return;
     mounted = page;
+    // Only watch direct replacements and the one paragraph written by status().
+    // Never observe the transaction list, form fields or calendar subtree.
+    if (observer) {
+      observer.disconnect();
+      observer.observe(host, {childList: true});
+      status = page?.querySelector('.finance-ledger [data-finance-status]');
+      if (status) {
+        updateStatus();
+        observer.observe(status, {childList: true});
+      }
+    }
+    if (!page) return;
     if (page.matches('.date-marks-page')) mountDateMarks(page);
     else if (page.matches('.finance-page:not(.finance-annual-page)')) mountFinance(page);
     else if (page.matches('.actions-page')) mountActions(page);
@@ -244,9 +263,6 @@ function observePage(shell, route, navigate, mountCache) {
     else if (page.matches('.workspace-page')) mountWorkspace(page, route, navigate, mountCache);
   }
   update();
-  if (!host) return;
-  const observer = new shell.ownerDocument.defaultView.MutationObserver(update);
-  observer.observe(host, {childList: true});
   return observer;
 }
 
