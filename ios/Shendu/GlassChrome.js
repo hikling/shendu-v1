@@ -38,13 +38,13 @@
 
   // Read resolved fixed insets, not a content rect sampled during a fling.
   // UIKit checks them against its own safe area before taking over the paint.
-  function backCircle(button) {
+  function backCircle(button, pageHeight) {
     if (!button || button.hidden || button.matches(':focus-visible')) return;
     const style = getComputedStyle(button);
     if (style.position !== 'fixed' || style.display === 'none' || style.visibility === 'hidden') return;
     const [x, y, size, height] = [style.left, style.top, style.width, style.height].map(parseFloat);
     if (![x, y, size, height].every(Number.isFinite) || (size !== 44 && size !== 46) || size !== height ||
-        x < 0 || x > innerWidth / 4 || y < 0 || y > innerHeight / 3) return;
+        x < 0 || x > innerWidth / 4 || y < 0 || y > pageHeight / 3) return;
     return {x, y, size, disabled: button.disabled};
   }
 
@@ -77,15 +77,25 @@
     return {x: box.left, y: box.top, width: box.width, height: box.height, items};
   }
 
+  // A keyboard can shrink both viewport heights and pan them independently.
+  // Only the bottom bar belongs to the reduced viewport. The safe-area disc
+  // and the clock fade stay with the full-size native view.
+  function writing() {
+    return root.hasAttribute('data-ios-keyboard') ||
+      document.getElementById('daily-editor')?.hasAttribute('data-ios-editing') ||
+      innerHeight - window.visualViewport?.height > 80;
+  }
+
   function measure(bar) {
     const screen = window.visualViewport;
     waitingForPan = screen?.offsetTop > 1;
-    if (screen && (innerHeight - screen.height > 80 || screen.scale !== 1)) return;
-    const height = screen?.height || innerHeight;
-    const footer = !waitingForPan && measureBar(bar, height);
-    const back = backCircle(exit);
-    // A temporarily clipped or keyboard-focused footer is painted by WebKit.
-    // Keep the independent safe-area circle instead of dropping both layers.
+    if (screen && screen.scale !== 1) return;
+    const typing = writing();
+    if (typing && !exit) return;
+    const visible = screen?.height || innerHeight;
+    const height = typing ? parseFloat(root.style.getPropertyValue('--ios-page-height')) || innerHeight : visible;
+    const footer = !typing && !waitingForPan && measureBar(bar, height);
+    const back = backCircle(exit, height);
     if (!footer && !back) return;
     const tint = getComputedStyle(root).getPropertyValue('--m-main').trim();
     return {w: innerWidth, h: height,
@@ -110,9 +120,7 @@
       modal = document.getElementById('modal-root');
       if (modal) modalObserver.observe(modal, {childList: true});
     }
-    return root.hasAttribute('data-ios-keyboard') ||
-      document.getElementById('daily-editor')?.hasAttribute('data-ios-editing') ||
-      app.inert || app.getAttribute('aria-hidden') === 'true' ||
+    return app.inert || app.getAttribute('aria-hidden') === 'true' ||
       document.body.style.pointerEvents === 'none' || document.hidden ||
       modal?.querySelector('.modal') || document.body.querySelector(':scope > [data-radix-popper-content-wrapper]');
   }
@@ -131,6 +139,8 @@
       exit?.removeAttribute(marker);
       owner = bar;
       exit = button;
+      const editor = bar?.closest('#daily-editor');
+      if (editor) barObserver.observe(editor, {attributes: true, attributeFilter: ['data-ios-editing']});
       if (exit) {
         barObserver.observe(exit, {attributes: true, attributeFilter: ['disabled', 'hidden']});
         resizeObserver.observe(exit);
@@ -151,12 +161,25 @@
       if (revision !== token) return;
       if (!bar.isConnected || (info.back && !button.isConnected) || blocked() ||
           (material !== 'liquid' && material !== 'blur')) return hide();
+      // Focus can change between dispatch and the next rendered frame.
+      // Never reinstate stale chapter controls over an active keyboard.
+      if (info.items.length && writing()) {
+        signature = 'pending-focus';
+        return schedule();
+      }
       if (info.items.length) bar.setAttribute(marker, material);
       if (info.back) button.setAttribute(marker, material);
     }).catch(() => { if (revision === token) hide(); });
   }
   function schedule() {
     if (blocked()) hide();
+    else if (writing()) {
+      if (!exit) hide();
+      else if (owner?.hasAttribute(marker)) {
+        owner.removeAttribute(marker);
+        signature = 'pending-focus';
+      }
+    }
     if (!frame) frame = requestAnimationFrame(draw);
   }
   const observer = new MutationObserver(schedule);

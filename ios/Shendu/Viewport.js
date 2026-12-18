@@ -258,8 +258,8 @@
     document.addEventListener('compositionend', requestReveal);
     visual?.addEventListener('resize', schedule, {passive: true});
     visual?.addEventListener('scroll', schedule, {passive: true});
-    // Some keyboard adjustments only scroll the window. Reposition the
-    // fixed glass control, without scrolling the input again on a manual pan.
+    // Some keyboard adjustments only scroll the window. Match the web
+    // hit target to the stationary disc without scrolling the field again.
     window.addEventListener('scroll', syncEditorPan, {passive: true});
     window.addEventListener('resize', schedule, {passive: true});
     window.addEventListener('pageshow', schedule);

@@ -269,39 +269,43 @@
     --m-tilt: 0deg;
   }
 
-  /* Reading surfaces pick up the page tint at the saved opacity. Stronger
-     highlights and blur belong to floating controls and the active sheet. */
+  /* A curved reflection catches the upper left, with a cooler return at
+     the lower right. The centre keeps the user's chosen transparency.
+     All reflections are static, including on long lists in smooth mode. */
   :root {
     --m-gutter: clamp(16px, 5.1vw, 22px);
     --m-pad: clamp(16px, 4.8vw, 21px);
     --m-radius: 22px;
     --m-radius-sm: 14px;
-    --m-highlight: rgb(255 255 255 / .76);
-    --m-rim: rgb(255 255 255 / .5);
-    --m-floating-rim: rgb(255 255 255 / .85);
+    --m-highlight: rgb(255 255 255 / .98);
+    --m-rim: rgb(255 255 255 / .62);
+    --m-floating-rim: rgb(255 255 255 / .96);
     --m-line: color-mix(in srgb, var(--m-ink) 11%, transparent);
     --m-primary: linear-gradient(132deg, var(--m-edge), var(--m-deep));
-    --m-glass-blur: blur(14px) saturate(122%);
-    --m-glass-blur-heavy: blur(24px) saturate(136%);
-    --m-overlay-blur: blur(14px) saturate(112%);
-    --m-dock-blur: blur(17px) saturate(154%);
-    --m-dock-surface: linear-gradient(123deg, #ffffffce, #ffffff94 46%, #f8fcffa3 76%, #ffffffd4);
-    --m-dialog-surface: var(--m-sheen), linear-gradient(146deg, #ffffffcb, #f9fcffac 65%, #ffffffc0);
-    --m-overlay-bg: rgb(24 39 52 / .14);
-    /* The page already carries the texture. Don't repeat it on every row. */
-    --m-reflection: #37778808;
-    --m-sheen: radial-gradient(ellipse 84% 115% at 0 0, #ffffff69, transparent 64%),
-      linear-gradient(132deg, transparent 46%, var(--m-reflection) 81%, #ffffff4d);
+    --m-glass-blur: blur(15px) saturate(155%);
+    --m-glass-blur-heavy: blur(24px) saturate(168%);
+    --m-overlay-blur: blur(14px) saturate(124%);
+    --m-dock-blur: blur(18px) saturate(175%);
+    --m-reflection: #37778813;
+    --m-sheen:
+      radial-gradient(ellipse 87% 102% at -10% -70%, #ffffffed 64%, #ffffff63 86%, #ffffff09 87%, transparent 98%),
+      radial-gradient(ellipse 72% 90% at 106% 135%, #ffffffd9 24%, #ffffff49 57%, transparent 78%),
+      linear-gradient(121deg, #ffffff91, transparent 38%, var(--m-reflection) 72%, #caecff21 92%, #ffffffab);
+    --m-dock-surface: var(--m-sheen), linear-gradient(132deg, #ffffffcf, #ffffff94 50%, #edf9ffb5);
+    --m-dialog-surface: var(--m-sheen), linear-gradient(147deg, #ffffffc7, #f8fbffad 62%, #ffffffc4);
+    --m-overlay-bg: rgb(20 36 53 / .18);
     --m-glass-surface: var(--m-sheen), var(--glass-bg);
     --m-glass-elevated: var(--m-sheen), var(--glass-bg-strong);
     --m-glass-tray: var(--m-sheen), var(--glass-bg-subtle);
-    --m-glass-well: linear-gradient(150deg, #ffffff99, #ffffff59);
-    --m-shadow-glass: 0 1px 3px #102b4007, 0 8px 22px -12px #10304a1a;
-    --m-shadow-floating: inset .5px 1px 1px #ffffffb8, inset -.5px -1px 1px #ffffff70,
-      0 2px 5px -2px #102b401a, 0 14px 34px -12px #102b403d;
-    --m-shadow-well: inset 0 1px 2px #17314208, 0 1px 0 #ffffff59;
-    --m-shadow-button: inset 0 1px 1px #ffffff45,
-      0 4px 10px -5px color-mix(in srgb, var(--m-deep) 30%, transparent);
+    --m-glass-well: linear-gradient(155deg, #edf6f96b, #ffffffb0 63%, #ffffff78);
+    --m-bevel: inset 1px 1.5px 1px #fff, inset -1px -1.5px 1px #fffffffa,
+      inset 2.5px 3px 5px #5789a02e, inset -3px -5px 8px #29618121;
+    --m-shadow-glass: var(--m-bevel), 0 1px 3px #183b501f, 0 11px 22px -12px #16395538;
+    --m-shadow-floating: var(--m-bevel), inset 0 0 0 2px #ffffff70,
+      0 3px 8px -2px #102b4024, 0 20px 42px -13px #102b405c;
+    --m-shadow-well: inset 0 2px 4px #17314219, inset -1px -1px 1px #ffffffe6, 0 1px 1px #ffffffcc;
+    --m-shadow-button: inset 0 1.5px 1px #ffffff70, inset 0 -2px 3px #051c2824,
+      0 4px 10px -5px color-mix(in srgb, var(--m-deep) 38%, transparent);
     --m-bottom: max(12px, env(safe-area-inset-bottom));
     --m-control-bottom: max(var(--m-bottom), calc(var(--ios-keyboard, 0px) + 8px));
     --m-dock-space: calc(90px + var(--m-bottom));
@@ -322,7 +326,7 @@
   }
 
   @supports (color: color-mix(in srgb, black, white)) {
-    :root { --m-reflection: color-mix(in srgb, var(--m-edge) 3%, transparent); }
+    :root { --m-reflection: color-mix(in srgb, var(--m-edge) 9%, transparent); }
   }
 
   :root::before {
@@ -569,6 +573,9 @@
     --m-dialog-surface: #fff;
     --m-overlay-blur: none;
     --m-overlay-bg: #e9eff3;
+    --m-shadow-glass: 0 1px 4px #102b401a;
+    --m-shadow-floating: 0 4px 14px #102b4024;
+    --m-shadow-well: none;
   }
 }
 
@@ -681,7 +688,7 @@
     border: 1px solid var(--m-rim);
     border-radius: 36%;
     background: var(--m-glass-tray);
-    box-shadow: none;
+    box-shadow: var(--m-shadow-glass);
   }
   .overview-page .type-daily .overview-type-trigger {
     border-radius: 26px;
@@ -876,17 +883,49 @@
     align-items: center;
     justify-self: end;
     min-width: 0;
-    gap: 5px;
-    text-align: right;
+    max-width: 100%;
+    box-sizing: border-box;
+    gap: 4px;
+    padding: 4px 9px 4px 7px;
+    border-radius: 14px;
+    /* Keep the bevel and category ink on WebKit without color-mix. */
+    border: 1px solid var(--m-floating-rim);
     color: var(--recap-ink);
+    background: linear-gradient(118deg, var(--m-highlight), transparent 66%, var(--m-rim));
+    box-shadow: inset 0 1px 1px var(--m-highlight), inset 0 -1px 1px var(--m-rim), 0 2px 5px -3px #1731424d;
+    line-height: 1.3;
+    text-align: center;
+    text-wrap: balance;
     overflow-wrap: anywhere;
+  }
+  @supports (color: color-mix(in srgb, red, transparent)) {
+    .phone-recap-kinds {
+      border-color: color-mix(in srgb, var(--recap-ink) 21%, transparent);
+      border-top-color: var(--m-floating-rim);
+      background:
+        radial-gradient(ellipse 85% 115% at 24% -45%, var(--m-highlight) 48%, transparent 85%),
+        linear-gradient(118deg, transparent, color-mix(in srgb, var(--recap-ink) 8%, transparent) 66%, transparent),
+        color-mix(in srgb, var(--recap-ink) 7%, transparent);
+    }
   }
   .phone-recap:not(:has(time)) .phone-recap-kinds { grid-column: 1 / -1; }
   .phone-recap-kinds svg { flex: none; }
   @media (max-width: 360px) {
-    /* Keep the week number together even with a two-digit date. */
-    .phone-recap-kinds svg { display: none; }
-    .phone-recap-kinds { word-spacing: -.05em; }
+    /* Tighten the rim without dropping the checkmark on long weeks. */
+    .phone-recap-kinds {
+      gap: 3px;
+      padding-inline: 5px 7px;
+      font-size: clamp(11.5px, 3.5vw, 12px);
+      word-spacing: -.08em;
+    }
+    .phone-recap-kinds svg { width: 14px; height: 14px; }
+  }
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    .phone-recap-kinds {
+      background: var(--m-glass-elevated);
+      border-color: currentColor;
+      box-shadow: none;
+    }
   }
   [data-recap-kind] { color: var(--m-kind, var(--m-main)); }
   .phone-recap-kinds small {

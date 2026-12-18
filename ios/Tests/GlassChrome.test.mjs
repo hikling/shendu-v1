@@ -201,7 +201,7 @@ test('a read-only review leaves Back to WebKit for focus or unsuitable geometry'
   assert.equal(bar.dataset.iosMaterial, 'blur');
 });
 
-test('an old glass receipt cannot hide the keyboard fallback or cover a dialog', async t => {
+test('an old full receipt cannot cover typing or a later dialog', async t => {
   let accept;
   const h = fixture(t, info => info.back ? new Promise(resolve => { accept = resolve; }) : Promise.resolve(false));
   const {back, bar, editor} = mountReview(h);
@@ -212,8 +212,13 @@ test('an old glass receipt cannot hide the keyboard fallback or cover a dialog',
   await h.flush();
   first('liquid');
   await h.flush();
-  assert.deepEqual(h.posts.at(-1), {});
+  assert.deepEqual(h.posts.at(-1).items, []);
+  assert.deepEqual(h.posts.at(-1).back, h.posts[0].back);
   assert.equal(back.hasAttribute('data-ios-material'), false);
+  assert.equal(bar.hasAttribute('data-ios-material'), false);
+  accept('liquid');
+  await h.flush();
+  assert.equal(back.dataset.iosMaterial, 'liquid');
   assert.equal(bar.hasAttribute('data-ios-material'), false);
   delete editor.dataset.iosEditing;
   delete h.document.documentElement.dataset.iosKeyboard;
@@ -235,6 +240,62 @@ test('an old glass receipt cannot hide the keyboard fallback or cover a dialog',
   await h.flush();
   assert.equal(back.hasAttribute('data-ios-material'), false);
   assert.equal(bar.hasAttribute('data-ios-material'), false);
+});
+
+test('editing keeps only the native review header through pan, a shorter viewport, dialog and dismissal', async t => {
+  const h = fixture(t);
+  const {back, bar, editor} = mountReview(h);
+  const root = h.document.documentElement;
+  const viewport = h.window.visualViewport;
+  const height = h.window.innerHeight;
+  root.style.setProperty('--ios-page-height', height + 'px');
+  await h.flush();
+  const initial = h.posts[0];
+  editor.dataset.iosEditing = '';
+  editor.querySelector('textarea').focus();
+  assert.equal(back.dataset.iosMaterial, 'liquid');
+  assert.equal(bar.hasAttribute('data-ios-material'), false);
+  await h.flush();
+  const header = {...initial, x: 0, y: 0, width: 0, height: 0, items: []};
+  assert.deepEqual(h.posts, [initial, header]);
+  root.dataset.iosKeyboard = 'open';
+  for (const size of [467, 390, 194, 422]) {
+    viewport.height = h.window.innerHeight = size;
+    root.dataset.iosKeyboard = size < 300 ? 'compact' : 'open';
+    viewport.dispatchEvent(new h.Event('resize'));
+    for (const pan of [0, 116, 233, 261, 47, 0]) {
+      viewport.offsetTop = pan;
+      root.style.setProperty('--ios-top', pan + 'px');
+      back.style.marginTop = pan + 'px';
+      back.getBoundingClientRect = () => new h.window.DOMRect(20, 73 + pan, 46, 46);
+      viewport.dispatchEvent(new h.Event('scroll'));
+      h.window.dispatchEvent(new h.Event('scroll'));
+      await h.flush();
+      assert.equal(back.dataset.iosMaterial, 'liquid');
+      assert.equal(bar.hasAttribute('data-ios-material'), false);
+    }
+  }
+  assert.deepEqual(h.posts, [initial, header], 'no keyboard height or scroll traffic');
+  const modal = h.document.getElementById('modal-root');
+  modal.innerHTML = '<section class="modal"></section>';
+  await h.flush();
+  assert.deepEqual(h.posts.at(-1), {});
+  assert.ok(!back.hasAttribute('data-ios-material'));
+  modal.replaceChildren();
+  await h.flush();
+  assert.deepEqual(h.posts.at(-1), header);
+  assert.equal(back.dataset.iosMaterial, 'liquid');
+  delete editor.dataset.iosEditing;
+  await h.flush();
+  assert.equal(h.posts.length, 4);
+  viewport.height = h.window.innerHeight = height;
+  delete root.dataset.iosKeyboard;
+  viewport.dispatchEvent(new h.Event('resize'));
+  await h.flush();
+  assert.deepEqual(h.posts.at(-1), initial);
+  assert.equal(bar.dataset.iosMaterial, 'liquid');
+  assert.equal(back.dataset.iosMaterial, 'liquid');
+  assert.ok(!JSON.stringify(h.posts).includes('private'));
 });
 
 test('a live system appearance change sends the new native tint just once with unchanged hit targets', async t => {

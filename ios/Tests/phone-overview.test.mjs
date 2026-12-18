@@ -69,13 +69,14 @@ test('a single card opens directly, a shared date offers every record and return
   assert.equal(days[0].dataset.recapKind, 'daily');
   assert.deepEqual([...days[0].querySelectorAll('.phone-recap-kinds [data-recap-kind]')].map(node => node.dataset.recapKind),
     ['daily', 'weekly']);
+  assert.equal(days[0].querySelector('.phone-recap-kinds small').textContent, '等 3 篇');
   assert.equal(days[0].querySelector('time').dateTime, '2026-12-13');
   assert.equal(days[0].getAttribute('aria-haspopup'), 'dialog');
   recaps.root.setAttribute('inert', '');
   days[1].click();
   assert.equal(opened.length, 0);
   recaps.root.removeAttribute('inert');
-  days[1].click();
+  days[1].querySelector('.phone-recap-kinds').click();
   assert.strictEqual(opened[0], records[3]);
   assert.equal(modal.children.length, 0);
   days[0].querySelector('strong').click();
@@ -164,6 +165,14 @@ test('daily overview cards match history geometry and defer summary reads to mis
   assert.equal(image.getAttribute('loading'), 'lazy');
   assert.equal(first.querySelector('time').textContent, '12月13日 · 周日');
   assert.equal(first.querySelector('time').getAttribute('aria-label'), '2026年12月13日星期日');
+  const badge = first.querySelector('.phone-recap-kinds');
+  const checkmark = badge.querySelector('svg[aria-hidden="true"]');
+  const badgeStyle = window.getComputedStyle(badge);
+  assert.equal(badge.querySelector('[data-recap-kind="daily"]').textContent, '每日复盘');
+  assert.notEqual(window.getComputedStyle(checkmark).display, 'none');
+  assert.equal(badgeStyle.alignItems, 'center');
+  assert.ok(parseFloat(badgeStyle.borderRadius) > 0 && parseFloat(badgeStyle.padding) > 0);
+  assert.match(badgeStyle.boxShadow, /inset/);
   image.click();
   assert.deepEqual(opened, [records[0]]);
   const history = document.querySelector('.history-record');

@@ -40,6 +40,8 @@ async function reviewGlass(exit) {
   const safeTop = parseFloat(getComputedStyle(select('#app > .app-shell')).paddingTop);
   const shade = getComputedStyle(select('#daily-editor'), '::before');
   check(shade.content === 'none' || shade.position !== 'fixed', 'Fixed review shade covers the answers');
+  check(getComputedStyle(select('#app'), '::before').content === 'none',
+        'Duplicate web shade below native clock fade');
   check(exit.parentElement === select('#main-content'), 'Back must be outside the scrolling review but inside main');
   for (let layer = exit.parentElement; layer && layer !== document.documentElement; layer = layer.parentElement) {
     check(getComputedStyle(layer).overflowY === 'visible', 'Unexpected nested scroller at ' + layer.tagName);
@@ -123,6 +125,15 @@ function checkRecap(card) {
           rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1, 'Clipped recap ' + node.tagName);
   }
   const when = date.getBoundingClientRect(), label = kinds.getBoundingClientRect();
+  const checkmark = kinds.querySelector('svg').getBoundingClientRect();
+  const badge = getComputedStyle(kinds);
+  check(checkmark.width >= 13 && checkmark.left > label.left && checkmark.right < label.right &&
+        checkmark.top > label.top && checkmark.bottom < label.bottom &&
+        parseFloat(badge.borderRadius) > 0 && parseFloat(badge.borderTopWidth) > 0 &&
+        badge.backgroundImage !== 'none', 'Review type has lost its icon or its enclosing tag');
+  const surface = getComputedStyle(card);
+  check(surface.backgroundImage.includes('radial-gradient') && surface.backgroundImage.includes('linear-gradient') &&
+        surface.boxShadow.includes('inset'), 'Flat recap without reflections or a raised edge');
   const next = arrows.getBoundingClientRect(), picture = art.getBoundingClientRect();
   const excerpt = copy.getBoundingClientRect();
   const dateType = getComputedStyle(date);

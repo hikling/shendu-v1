@@ -64,6 +64,19 @@ final class TapTests: XCTestCase {
                         let speed = XCUIGestureVelocity(rawValue: 360)
                         high.press(forDuration: 0.05, thenDragTo: low, withVelocity: speed, thenHoldForDuration: 0)
                         low.press(forDuration: 0.05, thenDragTo: high, withVelocity: speed, thenHoldForDuration: 0)
+                    } else if steps[index] == "back while typing" {
+                        // Start beside the first answer. Stay above the keyboard
+                        // accessory strip and below the fixed return button. The
+                        // final tap still uses the pre-keyboard screen point.
+                        let keyboard = app.keyboards.firstMatch
+                        XCTAssertTrue(keyboard.exists)
+                        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.43))
+                        let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.22))
+                        let speed = XCUIGestureVelocity(rawValue: 300)
+                        low.press(forDuration: 0.05, thenDragTo: high, withVelocity: speed, thenHoldForDuration: 0)
+                        XCTAssertTrue(keyboard.exists)
+                        high.press(forDuration: 0.05, thenDragTo: low, withVelocity: speed, thenHoldForDuration: 0)
+                        XCTAssertTrue(keyboard.exists)
                     }
                     print("Single tap \(index): \(steps[index]) at \(x), \(y)")
                     app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()

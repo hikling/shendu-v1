@@ -33,7 +33,11 @@
     mask-image: var(--status-fade);
   }
 
-  /* Keep the fade behind the clock as the keyboard pans a fixed layer. */
+  /* The review disc and clock fade share the same stationary native host.
+     Suppress the web fade only after that host has accepted this review. */
+  #app:has(#main-content > .daily-exit[data-ios-material])::before { content: none; }
+
+  /* Other pages and the unacknowledged fallback still follow keyboard pan. */
   :root[data-ios-keyboard] #app::before { top: var(--ios-top, 0px); }
 
   /* Continue the ledger's 20% wash through the status inset, even when

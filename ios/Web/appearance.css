@@ -24,9 +24,9 @@
     --night-caution: #f2c28a;
     --night-info: #adceff;
     --night-well: rgb(6 14 23 / .46);
-    --m-highlight: rgb(211 239 255 / .16);
-    --m-rim: rgb(214 238 255 / .085);
-    --m-floating-rim: rgb(224 244 255 / .22);
+    --m-highlight: rgb(222 245 255 / .44);
+    --m-rim: rgb(186 225 255 / .22);
+    --m-floating-rim: rgb(221 244 255 / .45);
     --m-line: rgb(192 226 243 / .16);
     --m-status-base: #0b1218ef;
     --m-status-surface: linear-gradient(#0b1218e6, #0b1218cb);
@@ -43,20 +43,24 @@
     --night-pane: rgb(38 53 64 / .48);
     --night-raised: rgb(45 61 73 / .63);
     --night-tray: rgb(39 55 70 / .36);
-    --m-sheen: radial-gradient(ellipse 78% 124% at 0 0, #ceedff10, transparent 67%),
-      linear-gradient(124deg, transparent 54%, #b0e6ff09);
+    --m-sheen:
+      radial-gradient(ellipse 89% 100% at -10% -70%, #ecfaff49 60%, #eafaff15 86%, #d5f2ff04 88%, transparent 99%),
+      radial-gradient(ellipse 70% 90% at 106% 135%, #c7efff52 22%, #a9e6ff10 56%, transparent 77%),
+      linear-gradient(121deg, #bde7ff18, transparent 35%, #020a1314 70%, #b5edff1d);
     --m-glass-surface: var(--m-sheen), var(--night-pane);
     --m-glass-elevated: var(--m-sheen), var(--night-raised);
     --m-glass-tray: var(--m-sheen), var(--night-tray);
-    --m-glass-well: linear-gradient(137deg, #07121b80, #0b172056);
-    --m-dock-surface: linear-gradient(123deg, #2b3d4acd, #101d2abf 50%, #223341ca);
+    --m-glass-well: linear-gradient(142deg, #030d178f, #13202b87 72%, #21384959);
+    --m-dock-surface: var(--m-sheen), linear-gradient(123deg, #2b3d4acd, #101d2abf 50%, #223341ca);
     --m-dialog-surface: var(--m-sheen), linear-gradient(146deg, #21313dd9, #101b26c9 66%, #202f3bda);
     --m-overlay-bg: rgb(2 7 14 / .43);
-    --m-shadow-glass: 0 6px 20px -12px #0004;
-    --m-shadow-floating: inset .5px 1px 1px #edfbff21, inset -.5px -1px 1px #dbf6ff0d,
-      0 2px 5px -2px #0004, 0 12px 32px -12px #0008;
-    --m-shadow-well: inset 0 1px 3px #02070c45, 0 1px 0 #ffffff0a;
-    --m-shadow-button: inset 0 1px 1px #ffffff38, 0 4px 10px -6px #000a;
+    --m-bevel: inset 1px 1.5px 1px #f1feff52, inset -1px -1.5px 1px #c9edff45,
+      inset 2px 3px 5px #10243a54, inset -2px -4px 8px #02112161;
+    --m-shadow-glass: var(--m-bevel), 0 1px 4px #0003, 0 12px 26px -12px #0009;
+    --m-shadow-floating: var(--m-bevel), inset 0 0 0 2px #e4f8ff12,
+      0 3px 8px -2px #0006, 0 20px 42px -12px #000a;
+    --m-shadow-well: inset 0 2px 5px #02071061, inset -1px -1px 1px #9bd1e414, 0 1px 1px #ffffff25;
+    --m-shadow-button: inset 0 1.5px 1px #ffffff55, inset 0 -2px 3px #07122433, 0 5px 11px -6px #000a;
     background: var(--night-paper);
   }
   @supports (color: color-mix(in srgb, black, white)) {
@@ -388,6 +392,9 @@
     --m-dialog-surface: #202d36;
     --m-overlay-bg: #090f16;
     --m-overlay-blur: none;
+    --m-shadow-glass: 0 1px 4px #0004;
+    --m-shadow-floating: 0 4px 14px #0008;
+    --m-shadow-well: none;
   }
   html #app::before { background: var(--night-paper); }
 }

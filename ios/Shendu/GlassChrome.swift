@@ -1,6 +1,83 @@
 import UIKit
 import WebKit
 
+/// A single, static reflection below the text. The bright lip follows the
+/// radius instead of whitening the whole material or blurring it twice.
+private final class CrystalFinish: UIView {
+    private let radius: CGFloat?
+    private let light = CAGradientLayer()
+    private let edge = CAGradientLayer()
+    private let outline = CAShapeLayer()
+
+    init(radius: CGFloat?) {
+        self.radius = radius
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        accessibilityElementsHidden = true
+        for gradient in [light, edge] {
+            gradient.startPoint = CGPoint(x: 0.12, y: 0)
+            gradient.endPoint = CGPoint(x: 0.82, y: 1)
+            layer.addSublayer(gradient)
+        }
+        let white = UIColor.white
+        let cool = UIColor(red: 0.42, green: 0.78, blue: 0.98, alpha: 1)
+        light.colors = [white.withAlphaComponent(0.18).cgColor, white.withAlphaComponent(0).cgColor,
+                        cool.withAlphaComponent(0.035).cgColor, white.withAlphaComponent(0.09).cgColor]
+        light.locations = [0, 0.32, 0.84, 1]
+        edge.colors = [white.withAlphaComponent(0.86).cgColor, white.withAlphaComponent(0.16).cgColor,
+                       cool.withAlphaComponent(0.10).cgColor, white.withAlphaComponent(0.53).cgColor]
+        edge.locations = [0, 0.28, 0.67, 1]
+        outline.fillColor = nil
+        outline.strokeColor = UIColor.black.cgColor
+        outline.lineWidth = 1.2
+        edge.mask = outline
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width > 2, bounds.height > 2 else { return }
+        let curve = radius ?? min(bounds.width, bounds.height) / 2
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        light.frame = bounds
+        light.cornerRadius = curve
+        edge.frame = bounds
+        outline.frame = bounds
+        let inset = outline.lineWidth / 2
+        outline.path = UIBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset),
+                                    cornerRadius: curve - inset).cgPath
+        CATransaction.commit()
+    }
+}
+
+/// Only the safe-area strip behind the clock, never a full review header.
+/// Its parent is the controller's screen. Keyboard panning, scroll bounce
+/// and WebKit's changing viewport cannot translate its bottom edge.
+private final class ReviewStatusShade: UIView {
+    private let fade = CAGradientLayer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = Palette.paper
+        fade.colors = [UIColor.black.cgColor, UIColor.black.withAlphaComponent(0.95).cgColor,
+                       UIColor.black.withAlphaComponent(0.68).cgColor, UIColor.clear.cgColor]
+        fade.locations = [0, 0.50, 0.73, 1]
+        layer.mask = fade
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fade.frame = bounds.height > 12 ? bounds : .zero
+        CATransaction.commit()
+    }
+}
+
 @MainActor
 enum PhoneMaterial {
     static func panel(radius: CGFloat? = nil) -> UIVisualEffectView {
@@ -20,6 +97,15 @@ enum PhoneMaterial {
             panel.layer.borderWidth = 0.5
             panel.layer.borderColor = UIColor.white.withAlphaComponent(0.32).cgColor
         }
+        let finish = CrystalFinish(radius: radius)
+        finish.translatesAutoresizingMaskIntoConstraints = false
+        panel.contentView.addSubview(finish)
+        NSLayoutConstraint.activate([
+            finish.leadingAnchor.constraint(equalTo: panel.contentView.leadingAnchor),
+            finish.trailingAnchor.constraint(equalTo: panel.contentView.trailingAnchor),
+            finish.topAnchor.constraint(equalTo: panel.contentView.topAnchor),
+            finish.bottomAnchor.constraint(equalTo: panel.contentView.bottomAnchor)
+        ])
         return panel
     }
 }
@@ -30,6 +116,7 @@ enum PhoneMaterial {
 final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
     static let name = "shenduGlass"
     private let panel = PhoneMaterial.panel()
+    private let statusShade = ReviewStatusShade(frame: .zero)
     // The scroll view owns the document, never the disc or its glyph.
     // Keeping the glyph outside the refracting material makes its position
     // independent of whatever answers are moving behind it.
@@ -50,14 +137,15 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         self.origin = origin
         self.onReady = onReady
         super.init()
-        for material in [panel, back] {
+        for material in [panel, back, statusShade] {
             material.isUserInteractionEnabled = false
             material.accessibilityElementsHidden = true
             material.isHidden = true
         }
         back.translatesAutoresizingMaskIntoConstraints = false
+        statusShade.translatesAutoresizingMaskIntoConstraints = false
         backMaterial.translatesAutoresizingMaskIntoConstraints = false
-        back.backgroundColor = UIColor.systemBackground.withAlphaComponent(0.48)
+        back.backgroundColor = UIColor.systemBackground.withAlphaComponent(0.30)
         back.addSubview(backMaterial)
         chevron.contentMode = .center
         chevron.translatesAutoresizingMaskIntoConstraints = false
@@ -78,11 +166,18 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         guard let screen = browser.superview else { return }
         self.browser = browser
         screen.insertSubview(panel, aboveSubview: browser)
+        screen.insertSubview(statusShade, aboveSubview: browser)
         screen.insertSubview(back, aboveSubview: browser)
         let top = back.topAnchor.constraint(equalTo: screen.safeAreaLayoutGuide.topAnchor)
         let left = back.leftAnchor.constraint(equalTo: screen.leftAnchor)
         let size = back.widthAnchor.constraint(equalToConstant: 46)
-        NSLayoutConstraint.activate([top, left, size, back.heightAnchor.constraint(equalTo: back.widthAnchor)])
+        NSLayoutConstraint.activate([
+            top, left, size, back.heightAnchor.constraint(equalTo: back.widthAnchor),
+            statusShade.topAnchor.constraint(equalTo: screen.topAnchor),
+            statusShade.leadingAnchor.constraint(equalTo: screen.leadingAnchor),
+            statusShade.trailingAnchor.constraint(equalTo: screen.trailingAnchor),
+            statusShade.bottomAnchor.constraint(equalTo: screen.safeAreaLayoutGuide.topAnchor, constant: 12)
+        ])
         backTop = top
         backLeft = left
         backSize = size
@@ -91,12 +186,14 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
     func hide() {
         panel.isHidden = true
         back.isHidden = true
+        statusShade.isHidden = true
     }
 
     func detach() {
         hide()
         panel.removeFromSuperview()
         back.removeFromSuperview()
+        statusShade.removeFromSuperview()
         browser = nil
     }
 
@@ -236,6 +333,7 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
                            blue: CGFloat(layout.tint & 255) / 255, alpha: 1)
         // A footer refresh cannot move the circle. These constraints only
         // change on a different screen layout, never with the scroll offset.
+        statusShade.isHidden = layout.back == nil
         if let circle = layout.back {
             if backSize?.constant != circle.size { backSize?.constant = circle.size }
             if backTop?.constant != circle.inset { backTop?.constant = circle.inset }
@@ -259,7 +357,9 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         if layout.tabs, let tab = layout.items.first(where: \.selected) {
             selection.isHidden = false
             selection.layer.cornerRadius = tab.h / 2
-            selection.backgroundColor = tint.withAlphaComponent(0.115)
+            selection.backgroundColor = tint.withAlphaComponent(0.15)
+            selection.layer.borderWidth = 0.8
+            selection.layer.borderColor = UIColor.white.withAlphaComponent(0.42).cgColor
             if wasVisible && !layout.reduceMotion && !UIAccessibility.isReduceMotionEnabled {
                 UIView.animate(withDuration: 0.25, delay: 0, usingSpringWithDamping: 0.85,
                                initialSpringVelocity: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
@@ -295,17 +395,11 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         if primary {
             cell.backgroundColor = item.key == .complete ? UIColor(red: 0.64, green: 0.21, blue: 0.17, alpha: 1) : tint
             cell.layer.cornerRadius = item.h / 2
-            // A single soft edge separates the action from the surrounding
-            // glass. Avoid nesting a second live material inside the dock.
+            // Use the same static lip as the dock, never a nested live blur.
             if !UIAccessibility.isReduceTransparencyEnabled {
-                let sheen = CAGradientLayer()
-                sheen.frame = cell.bounds
-                sheen.cornerRadius = cell.layer.cornerRadius
-                sheen.colors = [UIColor.white.withAlphaComponent(0.14).cgColor,
-                                UIColor.white.withAlphaComponent(0).cgColor,
-                                UIColor.black.withAlphaComponent(0.055).cgColor]
-                sheen.locations = [0, 0.48, 1]
-                cell.layer.addSublayer(sheen)
+                let finish = CrystalFinish(radius: nil)
+                finish.frame = cell.bounds
+                cell.addSubview(finish)
             }
         }
         if item.key == .chapters, let index = item.index, let count = item.count {

@@ -11,11 +11,12 @@ if [[ "$origin" != "https://127.0.0.1:$port/" || -e "$tmp/tap-passed" || -e "$tm
 fi
 touch "$tmp/tap-test"
 
-# The keyboard probes wait for stable layout. The two drag probes signal
+# The keyboard probes wait for stable layout. The drag probes signal
 # mid-gesture without pausing the swipe for the host to save the image.
 out=$4
 capture_inputs() {
-  for scene in verification verify-input verify-next drag-locked writing restored keep-editing drag-editable; do
+  for scene in verification verify-input verify-next drag-locked writing restored \
+               drag-writing-up drag-writing-down keep-editing drag-editable; do
     marker="$tmp/capture-$scene"
     until [[ -f "$marker" ]]; do
       if [[ -e "$tmp/failed" || -e "$tmp/tap-passed" ]]; then return 1; fi

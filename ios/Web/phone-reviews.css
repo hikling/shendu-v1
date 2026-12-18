@@ -176,8 +176,10 @@
     touch-action: manipulation;
   }
 
+  /* Leave the fixed top inset constant for the native disc. Only the
+     underlying WebKit hit target needs the visual viewport translation. */
   :root[data-ios-keyboard] #main-content > .daily-exit {
-    top: calc(var(--review-exit-top) + var(--ios-top, 0px));
+    margin-top: var(--ios-top, 0px);
   }
 
   #main-content > .daily-exit:focus-visible {

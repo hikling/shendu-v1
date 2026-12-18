@@ -44,6 +44,7 @@ let index = 0;
 let failed = false;
 let target;
 let draftField;
+let restingExit;
 function fail(reason) {
   if (!failed) void fetch('/failed?reason=' + encodeURIComponent(reason));
   failed = true;
@@ -88,6 +89,12 @@ function checkActions() {
       submit.width < cancel.width * 1.8 || Math.min(cancel.height, submit.height) < 44) {
     throw new Error('Verification actions are offset, stacked or too small');
   }
+}
+function hasWritingChrome(exit, footer) {
+  return exit?.isConnected && !exit.disabled && exit.dataset.iosMaterial === 'liquid' &&
+    exit.querySelector('svg')?.getClientRects().length === 0 &&
+    getComputedStyle(document.getElementById('app'), '::before').content === 'none' &&
+    footer?.isConnected && !footer.offsetHeight && !footer.hasAttribute('data-ios-material');
 }
 async function checkInput(field, [scene, text]) {
   const footer = document.querySelector('#daily-editor .daily-flow-footer');
@@ -145,32 +152,26 @@ async function checkInput(field, [scene, text]) {
     const row = document.querySelector('#verify-form .modal-actions').getBoundingClientRect();
     if (field.id === 'verify-adjustment' && row.bottom - box.top <= area.height - 28 &&
         row.bottom > area.bottom + 1) throw new Error('Clipped final verification actions');
-  } else if (!footer || footer.offsetHeight || footer.hasAttribute('data-ios-material')) {
-    throw new Error('Chapter bar still showing while writing');
+  } else if (!hasWritingChrome(exit, footer)) {
+    throw new Error('Expected one native exit and clock fade with no chapter bar while writing');
   } else {
     if (!art?.isConnected || geometry().some((n,i) => Math.abs(n - restingLayout[i]) > 1)) {
       throw new Error('Keyboard changed review layout ' + restingLayout + ' to ' + (art && geometry()));
     }
     const back = exit.getBoundingClientRect();
-    const glyph = exit.querySelector('svg')?.getBoundingClientRect();
     const style = getComputedStyle(exit);
     const safeTop = parseFloat(getComputedStyle(document.querySelector('#app > .app-shell')).paddingTop);
     // Use a single coordinate space for both controls. WebKit may have
     // included the keyboard pan in its client rects already.
     const visible = [0, top].some(origin => fits(origin) && back.top >= origin + safeTop - 1 &&
       back.top < origin + height / 3 && back.bottom <= box.top + 1);
-    if (!visible || exit.hasAttribute('data-ios-material') || style.position !== 'fixed' ||
-        !glyph || glyph.width < 18 || glyph.height < 18 ||
-        Math.abs((glyph.left + glyph.right - back.left - back.right) / 2) > 1 ||
-        Math.abs((glyph.top + glyph.bottom - back.top - back.bottom) / 2) > 1 ||
+    if (!visible || style.position !== 'fixed' ||
         style.visibility !== 'visible' || Number(style.opacity) === 0 || style.pointerEvents === 'none' ||
         back.width < 44 || back.height < 44 || back.left < 0 || back.right > innerWidth / 3) {
       throw new Error('Missing or overlapping WebKit exit ' +
         [back.top, back.bottom, box.top, top, height].map(Math.round).join('/'));
     }
   }
-  const fade = parseFloat(getComputedStyle(document.getElementById('app'), '::before').top);
-  if (!area && Math.abs(fade - top) > 1) throw new Error('Status fade did not follow keyboard pan');
   checkScale();
   const position = metrics();
   position.set('pan', Math.round(top));
@@ -203,6 +204,60 @@ async function checkInput(field, [scene, text]) {
     throw new Error('Expected save, chapters, next after editing');
   }
   await fetch('/capture-restored?' + barState());
+  // Save the physical point before reopening the keyboard. Do not follow a
+  // moving hit target by recalculating the tap from a panned client rect.
+  const rect = exit.getBoundingClientRect();
+  restingExit = {node: exit, rect, x: (rect.left + rect.width / 2) / innerWidth,
+    y: (rect.top + rect.height / 2) / restingHeight};
+}
+
+function observeWritingSwipes() {
+  const {node: exit, rect} = restingExit;
+  const footer = document.querySelector('#daily-editor .daily-flow-footer');
+  // The page and visual viewport can pan separately with a keyboard. Only
+  // their combined position measures what was actually scrolled on screen.
+  const start = visualViewport.pageTop;
+  let previous = start, peak = start, towardBottom = 0, towardTop = 0, frame;
+  function check() {
+    const style = getComputedStyle(exit);
+    // The margin compensates the underlying web button for keyboard pan.
+    // Native paint uses the unchanged fixed insets, never the margin.
+    if (!hasKeyboard() || restingHeight - visualViewport.height <= 80 ||
+        draftField !== document.activeElement || draftField.value !== '42' ||
+        !hasWritingChrome(exit, footer) || style.position !== 'fixed' ||
+        !['top', 'left', 'width', 'height'].every(key => Math.abs(parseFloat(style[key]) - rect[key]) <= 1)) {
+      fail('Lost typing chrome during drag ' + new URLSearchParams({
+        offset: visualViewport.pageTop, pan: visualViewport.offsetTop, keyboard: hasKeyboard(),
+        focused: draftField === document.activeElement, glass: exit.dataset.iosMaterial, top: style.top
+      }));
+    }
+  }
+  function observe() {
+    check();
+    if (failed) return;
+    const offset = visualViewport.pageTop;
+    peak = Math.max(peak, offset);
+    if (offset > previous) {
+      towardBottom++;
+      if (towardBottom === 1) void fetch('/capture-drag-writing-up');
+    } else if (offset < previous && peak - start >= 40) {
+      towardTop++;
+      if (towardTop === 1) void fetch('/capture-drag-writing-down');
+    }
+    previous = offset;
+    frame = requestAnimationFrame(observe);
+  }
+  frame = requestAnimationFrame(observe);
+  exit.addEventListener('pointerdown', () => {
+    cancelAnimationFrame(frame);
+    check();
+    const offset = visualViewport.pageTop;
+    const report = new URLSearchParams({index, event: 'writing-swipes', start, peak, offset, towardBottom, towardTop});
+    if (towardBottom < 2 || towardTop < 2 || peak - start < 40 || peak - offset < 40) {
+      return fail('Missing two-way motion while typing ' + report);
+    }
+    if (!failed) void fetch('/tap-contact?' + report);
+  }, {once: true});
 }
 
 // A chapter change scrolls to its heading. WebKit can report the new scrollY
@@ -314,7 +369,8 @@ async function advance(node, selector) {
     }
     await fetch('/capture-keep-editing');
   }
-  if (steps[index][0] === reviewExit && steps[index][2] !== 'typing') await scrollBeforeExit(steps[index][1]);
+  if (steps[index][2] === 'typing') observeWritingSwipes();
+  else if (steps[index][0] === reviewExit) await scrollBeforeExit(steps[index][1]);
   reportTarget();
 }
 
@@ -323,18 +379,11 @@ function center() {
   if (!document.querySelector(page)) return;
   const node = Array.from(document.querySelectorAll(selector)).find(el => el.getClientRects().length);
   if (!node || node.disabled || node.closest('[inert]')) return;
+  if (steps[index][2] === 'typing') return restingExit;
   const rect = node.getBoundingClientRect();
   const x = rect.x + rect.width / 2;
   const y = rect.y + rect.height / 2;
   if (!rect.width || !rect.height) return;
-  if (steps[index][2] === 'typing') {
-    // XCTest targets the entire screen even when WebKit pans client rects
-    // or shrinks innerHeight. A fixed top is relative to the layout viewport.
-    const top = parseFloat(getComputedStyle(node).top) - visualViewport.offsetTop;
-    const centerY = top + rect.height / 2;
-    if (!hasKeyboard() || ![centerY, y].some(py => node.contains(document.elementFromPoint(x, py)))) return;
-    return {node, x: x / innerWidth, y: centerY / restingHeight};
-  }
   if (!node.contains(document.elementFromPoint(x, y))) {
     if (!hasKeyboard() && [reviewInput, '[data-open-action]', '.phone-recap'].includes(selector)) {
       node.scrollIntoView({block: 'center', behavior: 'instant'});
@@ -372,7 +421,7 @@ for (const type of ['pointerdown', 'pointerup', 'pointercancel']) {
     void fetch('/tap-contact?index=' + index + '&event=' + type + '&hit=' + hit + offset);
     if (returning) {
       const native = !!target?.dataset.iosMaterial;
-      const valid = steps[index][2] === 'typing' ? hasKeyboard() && !native : scrollY > 0 && native;
+      const valid = native && (steps[index][2] === 'typing' ? hasKeyboard() : scrollY > 0);
       if (!valid) return fail('Exit lost scroll, keyboard or glass at step ' + index);
     }
     // A text field can begin editing without a synthesized click. Require
