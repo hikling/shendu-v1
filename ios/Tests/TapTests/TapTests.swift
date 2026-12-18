@@ -7,6 +7,7 @@ final class TapTests: XCTestCase {
         let y: CGFloat?
         let passed: Bool
         let failed: Bool
+        let completedDrags: Set<String>
     }
 
     @MainActor
@@ -18,6 +19,27 @@ final class TapTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ShenduOrigin", origin, "-ShenduFullEffects", "NO"]
         app.launch()
+
+        func readTarget() async throws -> Target {
+            let (data, _) = try await URLSession.shared.data(from: status)
+            return try JSONDecoder().decode(Target.self, from: data)
+        }
+
+        // WebKit signals each capture on a moving frame. Finish that gesture
+        // normally, then keep its page in place until the host saves the PNG.
+        // A slow screenshot must never capture the next gesture or the dialog.
+        func waitForDrag(_ scene: String, step: Int) async throws {
+            let deadline = Date().addingTimeInterval(60)
+            while true {
+                let state = try await readTarget()
+                guard !state.failed, state.index == step, Date() < deadline else {
+                    XCTFail("Missing \(scene) capture at step \(step)")
+                    return
+                }
+                if state.completedDrags.contains(scene) { return }
+                try await Task.sleep(nanoseconds: 150_000_000)
+            }
+        }
 
         // WKWebView can group button labels differently across OS versions.
         // Wait for the fixture to measure the center of each visible, uncovered
@@ -31,8 +53,7 @@ final class TapTests: XCTestCase {
         for index in 0...steps.count {
             let deadline = Date().addingTimeInterval(index == 0 ? 50 : 65)
             while true {
-                let (data, _) = try await URLSession.shared.data(from: status)
-                let target = try JSONDecoder().decode(Target.self, from: data)
+                let target = try await readTarget()
                 if target.failed || Date() > deadline {
                     let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                     shot.name = "tap-failure"
@@ -63,6 +84,7 @@ final class TapTests: XCTestCase {
                         let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.58))
                         let speed = XCUIGestureVelocity(rawValue: 360)
                         high.press(forDuration: 0.05, thenDragTo: low, withVelocity: speed, thenHoldForDuration: 0)
+                        try await waitForDrag(index == 17 ? "drag-locked" : "drag-editable", step: index)
                         low.press(forDuration: 0.05, thenDragTo: high, withVelocity: speed, thenHoldForDuration: 0)
                     } else if steps[index] == "back while typing" {
                         // Start beside the first answer. Stay above the keyboard
@@ -74,8 +96,10 @@ final class TapTests: XCTestCase {
                         let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.22))
                         let speed = XCUIGestureVelocity(rawValue: 300)
                         low.press(forDuration: 0.05, thenDragTo: high, withVelocity: speed, thenHoldForDuration: 0)
+                        try await waitForDrag("drag-writing-up", step: index)
                         XCTAssertTrue(keyboard.exists)
                         high.press(forDuration: 0.05, thenDragTo: low, withVelocity: speed, thenHoldForDuration: 0)
+                        try await waitForDrag("drag-writing-down", step: index)
                         XCTAssertTrue(keyboard.exists)
                     }
                     print("Single tap \(index): \(steps[index]) at \(x), \(y)")

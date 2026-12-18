@@ -146,7 +146,10 @@ class Handler(BaseHTTPRequestHandler):
                                       "y": float(query["y"][0])}
             body, mime = b"done", "text/plain"
         elif path == "/tap-target" and (temp / "tap-test").exists():
-            status = {"passed": (temp / "tap-passed").exists(), "failed": (temp / "failed").exists()}
+            # Only the host writes .done after simctl has saved the PNG.
+            # The first moving frame can be much earlier than that on CI.
+            status = {"passed": (temp / "tap-passed").exists(), "failed": (temp / "failed").exists(),
+                      "completedDrags": [p.stem.removeprefix("capture-") for p in temp.glob("capture-drag-*.done")]}
             body, mime = json.dumps({**status, **self.server.tap_target}).encode(), "application/json"
         elif path in ("/capture-reminder", "/capture-recaps", "/capture-recaps-dark",
                       "/capture-finance-dark", "/capture-finance",
