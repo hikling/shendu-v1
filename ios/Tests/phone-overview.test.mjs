@@ -97,16 +97,22 @@ test('a single card opens directly, a shared date offers every record and return
   assert.equal(opened.length, 2);
 });
 
-test('six illustrated day cards keep their scenery and one action when a new day arrives', t => {
+test('twelve illustrated day cards keep their palette, scenery and action when a new day arrives', t => {
   const {window} = new JSDOM('<main></main>');
   globalThis.document = window.document;
   t.after(() => { delete globalThis.document; window.close(); });
-  const records = Array.from({length: 7}, (_, i) => make('day-' + i, 'daily', '2026-12-' + (17 - i)));
+  const records = Array.from({length: 13}, (_, i) => make('day-' + i, 'daily', '2026-12-' + (25 - i)));
   const artwork = new Map(records.map(({id}) => [id, {src: '/records/' + id + '.webp'}]));
   const cards = days => {
     const {root} = createPhoneRecaps({records: days, types, artwork, formatDate: String, esc: String, summary: () => '散步'});
+    assert.equal(root.querySelectorAll('filter').length, Math.min(days.length, 12));
     return [...root.querySelectorAll('button.phone-recap')].map(card => {
       const scene = card.querySelector('.phone-recap-scene[aria-hidden="true"]');
+      const name = scene.dataset.scene;
+      assert.equal(scene.querySelector('use').getAttribute('href'), '#land-' + name);
+      assert.equal(scene.querySelector('img').style.filter.replaceAll('"', ''), 'url(#ink-' + name + ')');
+      assert.equal(root.querySelector('#land-' + name + ' path').getAttribute('fill'), 'url(#wash-' + name + ')');
+      assert.equal(root.querySelectorAll('#ink-' + name + ' feComponentTransfer > *').length, 3);
       assert.equal(card.querySelectorAll('.phone-recap-arrows[aria-hidden="true"] path').length, 3);
       assert.equal(card.querySelector('.phone-recap-kinds').textContent.trim(), '每日复盘');
       assert.equal(scene.querySelector('img').getAttribute('src'), artwork.get(days[Number(card.dataset.recapIndex)].id).src);
@@ -115,8 +121,9 @@ test('six illustrated day cards keep their scenery and one action when a new day
     });
   };
   const existing = cards(records.slice(1));
-  assert.equal(new Set(existing).size, 6);
+  assert.equal(new Set(existing).size, 12);
   assert.deepEqual(cards(records).slice(1), existing);
+  assert.deepEqual(cards(records.slice(-2)), existing.slice(-2));
 });
 
 test('daily overview cards match history geometry and defer summary reads to missing verification copy', async t => {

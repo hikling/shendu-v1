@@ -11,15 +11,15 @@ if [[ "$origin" != "https://127.0.0.1:$port/" || -e "$tmp/tap-passed" || -e "$tm
 fi
 touch "$tmp/tap-test"
 
-# Capture only after the page reports stable geometry. Do not scroll the
-# field into view from the test or cover up a broken keyboard transition.
+# The keyboard probes wait for stable layout. The two drag probes signal
+# mid-gesture without pausing the swipe for the host to save the image.
 out=$4
 capture_inputs() {
-  for scene in verification verify-input verify-next writing restored keep-editing; do
+  for scene in verification verify-input verify-next drag-locked writing restored keep-editing drag-editable; do
     marker="$tmp/capture-$scene"
     until [[ -f "$marker" ]]; do
       if [[ -e "$tmp/failed" || -e "$tmp/tap-passed" ]]; then return 1; fi
-      sleep 0.2
+      sleep 0.08
     done
     xcrun simctl io "$device" screenshot "$out/$scene.png"
     touch "$marker.done"

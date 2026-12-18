@@ -30,7 +30,14 @@ enum PhoneMaterial {
 final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
     static let name = "shenduGlass"
     private let panel = PhoneMaterial.panel()
-    private let back = PhoneMaterial.panel()
+    // The scroll view owns the document, never the disc or its glyph.
+    // Keeping the glyph outside the refracting material makes its position
+    // independent of whatever answers are moving behind it.
+    private let back = UIView()
+    private let backMaterial = PhoneMaterial.panel()
+    private var backTop: NSLayoutConstraint?
+    private var backLeft: NSLayoutConstraint?
+    private var backSize: NSLayoutConstraint?
     private let chevron = UIImageView(image: UIImage(systemName: "chevron.left",
         withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)))
     private weak var browser: WKWebView?
@@ -48,21 +55,37 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
             material.accessibilityElementsHidden = true
             material.isHidden = true
         }
+        back.translatesAutoresizingMaskIntoConstraints = false
+        backMaterial.translatesAutoresizingMaskIntoConstraints = false
+        back.backgroundColor = UIColor.systemBackground.withAlphaComponent(0.48)
+        back.addSubview(backMaterial)
         chevron.contentMode = .center
         chevron.translatesAutoresizingMaskIntoConstraints = false
-        back.contentView.addSubview(chevron)
+        back.addSubview(chevron)
         NSLayoutConstraint.activate([
-            chevron.centerXAnchor.constraint(equalTo: back.contentView.centerXAnchor),
-            chevron.centerYAnchor.constraint(equalTo: back.contentView.centerYAnchor)
+            backMaterial.topAnchor.constraint(equalTo: back.topAnchor),
+            backMaterial.bottomAnchor.constraint(equalTo: back.bottomAnchor),
+            backMaterial.leftAnchor.constraint(equalTo: back.leftAnchor),
+            backMaterial.rightAnchor.constraint(equalTo: back.rightAnchor),
+            chevron.centerXAnchor.constraint(equalTo: back.centerXAnchor),
+            chevron.centerYAnchor.constraint(equalTo: back.centerYAnchor)
         ])
         selection.isHidden = true
         panel.contentView.addSubview(selection)
     }
 
     func attach(above browser: WKWebView) {
+        guard let screen = browser.superview else { return }
         self.browser = browser
-        browser.superview?.insertSubview(panel, aboveSubview: browser)
-        browser.superview?.insertSubview(back, aboveSubview: browser)
+        screen.insertSubview(panel, aboveSubview: browser)
+        screen.insertSubview(back, aboveSubview: browser)
+        let top = back.topAnchor.constraint(equalTo: screen.safeAreaLayoutGuide.topAnchor)
+        let left = back.leftAnchor.constraint(equalTo: screen.leftAnchor)
+        let size = back.widthAnchor.constraint(equalToConstant: 46)
+        NSLayoutConstraint.activate([top, left, size, back.heightAnchor.constraint(equalTo: back.widthAnchor)])
+        backTop = top
+        backLeft = left
+        backSize = size
     }
 
     func hide() {
@@ -125,6 +148,14 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         let x, y, size: CGFloat
         let disabled: Bool
         var frame: CGRect { CGRect(x: x, y: y, width: size, height: size) }
+
+        // Match the two safe-area layouts in phone-reviews.css. The web
+        // coordinates validate alignment, but never drive vertical placement.
+        var inset: CGFloat { size == 44 ? 7 : 14 }
+        func fits(_ viewport: CGRect, safeTop: CGFloat) -> Bool {
+            (size == 44 || size == 46) && x <= viewport.width / 4 &&
+                abs(y - safeTop - inset) <= 1 && viewport.contains(frame)
+        }
     }
 
     private struct Layout: Decodable {
@@ -136,19 +167,18 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         var tabs: Bool { items.first?.key == .overview }
         var frame: CGRect { CGRect(x: x, y: y, width: width, height: height) }
 
-        func fits(_ viewport: CGRect) -> Bool {
+        func fits(_ viewport: CGRect, safeTop: CGFloat) -> Bool {
             guard abs(w - viewport.width) <= 2, abs(h - viewport.height) <= 2,
-                  (44...100).contains(height), width >= 200, y >= h * 0.5,
-                  viewport.insetBy(dx: -1, dy: -1).contains(frame),
                   (0...0xffffff).contains(tint) else { return false }
+            if let back, !back.fits(viewport, safeTop: safeTop) { return false }
+            if items.isEmpty { return back != nil && frame == .zero }
+            guard (44...100).contains(height), width >= 200, y >= h * 0.5,
+                  viewport.insetBy(dx: -1, dy: -1).contains(frame) else { return false }
             let keys = items.map(\.key)
             if tabs {
                 guard back == nil, keys == [.overview, .finance, .actions, .history, .dates] else { return false }
             } else {
-                if let back {
-                    guard (44...56).contains(back.size), back.x <= w / 4, back.y <= h / 3,
-                          viewport.contains(back.frame), back.frame.maxY < y else { return false }
-                }
+                if let back, back.frame.maxY >= y { return false }
                 guard items.count == 3, keys[0] == .save || keys[0] == .previous,
                       keys[1] == .chapters,
                       let index = items[1].index, let count = items[1].count,
@@ -189,7 +219,8 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         guard let object = message.body as? [String: Any], !object.isEmpty,
               let data = try? JSONSerialization.data(withJSONObject: object),
               let layout = try? JSONDecoder().decode(Layout.self, from: data),
-              layout.fits(browser.bounds) else {
+              let screen = browser.superview,
+              layout.fits(browser.bounds, safeTop: screen.safeAreaInsets.top) else {
             hide()
             replyHandler(false, nil)
             return
@@ -203,16 +234,23 @@ final class GlassChrome: NSObject, WKScriptMessageHandlerWithReply {
         let tint = UIColor(red: CGFloat(layout.tint >> 16) / 255,
                            green: CGFloat((layout.tint >> 8) & 255) / 255,
                            blue: CGFloat(layout.tint & 255) / 255, alpha: 1)
-        // Both surfaces share one validated layout and one acknowledgement.
-        // UIKit supplies only the material and glyph. WebKit still owns Back.
+        // A footer refresh cannot move the circle. These constraints only
+        // change on a different screen layout, never with the scroll offset.
         if let circle = layout.back {
-            back.frame = browser.convert(circle.frame, to: back.superview)
-            if #unavailable(iOS 26.0) { back.layer.cornerRadius = circle.size / 2 }
+            if backSize?.constant != circle.size { backSize?.constant = circle.size }
+            if backTop?.constant != circle.inset { backTop?.constant = circle.inset }
+            if backLeft?.constant != circle.x { backLeft?.constant = circle.x }
+            back.layer.cornerRadius = circle.size / 2
+            if #unavailable(iOS 26.0) { backMaterial.layer.cornerRadius = circle.size / 2 }
             chevron.tintColor = tint
             chevron.alpha = circle.disabled ? 0.5 : 1
             back.isHidden = false
         } else {
             back.isHidden = true
+        }
+        guard !layout.items.isEmpty else {
+            panel.isHidden = true
+            return
         }
         let wasVisible = !panel.isHidden && !selection.isHidden && panel.bounds.size == layout.frame.size
         panel.frame = browser.convert(layout.frame, to: panel.superview)

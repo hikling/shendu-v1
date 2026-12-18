@@ -78,7 +78,7 @@ test('a single native surface keeps the original hit targets and sends no text o
 
 function mountReview(h, locked = false) {
   h.app.innerHTML = '<section id="main-content">' +
-    '<button data-daily-exit aria-label="返回" style="position:fixed">private label</button>' +
+    '<button data-daily-exit aria-label="返回" style="position:fixed;left:20px;top:73px;width:46px;height:46px">private label</button>' +
     '<article class="daily-flow"><header class="daily-flow-head"></header>' +
     '<div id="daily-editor"><textarea>private draft</textarea><footer class="daily-flow-footer">' +
     (locked ? '<button data-daily-back disabled>上一章</button>' : '<button id="save-draft">保存</button>') +
@@ -86,7 +86,6 @@ function mountReview(h, locked = false) {
   const back = h.app.querySelector('[data-daily-exit]');
   const bar = h.app.querySelector('footer');
   h.layout(bar);
-  back.getBoundingClientRect = () => new h.window.DOMRect(20, 73, 46, 46);
   return {back, bar, editor: h.document.getElementById('daily-editor')};
 }
 
@@ -120,6 +119,64 @@ test('the fixed exit and the chapter bar share one receipt, no scroll work and o
   assert.ok(!Object.hasOwn(h.posts.at(-1), 'back'));
 });
 
+test('a moving viewport and a temporarily unavailable footer keep the same safe-area exit', async t => {
+  const h = fixture(t);
+  const {back, bar} = mountReview(h, true);
+  await h.flush();
+  const anchor = h.posts.at(-1).back;
+  const box = bar.getBoundingClientRect;
+  for (const y of [18, 0, 118, 32]) {
+    back.getBoundingClientRect = () => new h.window.DOMRect(20, y, 46, 46);
+    h.window.dispatchEvent(new h.Event('resize'));
+    await h.flush();
+  }
+  assert.equal(h.posts.length, 1);
+  bar.getBoundingClientRect = () => new h.window.DOMRect(20, 724, 350, 68);
+  h.window.dispatchEvent(new h.Event('resize'));
+  await h.flush();
+  assert.deepEqual(h.posts.at(-1).items, []);
+  assert.deepEqual(h.posts.at(-1).back, anchor);
+  assert.equal(back.dataset.iosMaterial, 'liquid');
+  assert.equal(bar.hasAttribute('data-ios-material'), false);
+  bar.getBoundingClientRect = box;
+  h.window.visualViewport.offsetTop = 6;
+  h.window.visualViewport.dispatchEvent(new h.Event('resize'));
+  await h.flush();
+  assert.equal(h.posts.length, 2);
+  h.window.visualViewport.offsetTop = 0;
+  h.window.visualViewport.dispatchEvent(new h.Event('scroll'));
+  await h.flush();
+  assert.deepEqual(h.posts.at(-1).back, anchor);
+  assert.equal(bar.dataset.iosMaterial, 'liquid');
+  assert.equal(h.posts.length, 3);
+  h.app.inert = true;
+  h.app.setAttribute('aria-hidden', 'true');
+  await h.flush();
+  assert.deepEqual(h.posts.at(-1), {});
+  assert.equal(back.hasAttribute('data-ios-material'), false);
+});
+
+test('a partial or empty chapter bar sends only the anchored circle until its buttons return', async t => {
+  const h = fixture(t);
+  const {back, bar} = mountReview(h);
+  await h.flush();
+  const initial = h.posts.at(-1);
+  const buttons = [...bar.querySelectorAll('button')];
+  for (const count of [1, 3]) {
+    buttons.slice(0, count).forEach(button => { button.hidden = true; });
+    await h.flush();
+    // Native Layout.fits accepts a standalone circle only with a zero bar.
+    assert.deepEqual(h.posts.at(-1), {...initial, x: 0, y: 0, width: 0, height: 0, items: []});
+    assert.equal(back.dataset.iosMaterial, 'liquid');
+    assert.equal(bar.hasAttribute('data-ios-material'), false);
+  }
+  buttons.forEach(button => { button.hidden = false; });
+  await h.flush();
+  assert.deepEqual(h.posts.at(-1), initial);
+  assert.equal(bar.dataset.iosMaterial, 'liquid');
+  assert.equal(h.posts.length, 3);
+});
+
 test('a read-only review leaves Back to WebKit for focus or unsuitable geometry', async t => {
   const h = fixture(t, async () => 'blur');
   const {back, bar} = mountReview(h, true);
@@ -135,7 +192,7 @@ test('a read-only review leaves Back to WebKit for focus or unsuitable geometry'
   await h.flush();
   assert.equal(back.dataset.iosMaterial, 'blur');
   for (const [x, y, w, height] of [[20, 73, 44, 50], [20, 73, 40, 40], [300, 73, 46, 46], [20, 520, 46, 46]]) {
-    back.getBoundingClientRect = () => new h.window.DOMRect(x, y, w, height);
+    Object.assign(back.style, {left: x+'px', top: y+'px', width: w+'px', height: height+'px'});
     h.window.dispatchEvent(new h.Event('resize'));
     await h.flush();
     assert.equal(back.hasAttribute('data-ios-material'), false);

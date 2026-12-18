@@ -155,7 +155,7 @@ class Handler(BaseHTTPRequestHandler):
                       "/capture-editor-dark", "/capture-editor", "/capture-back-scrolled",
                       "/capture-review", "/capture-chapters", "/capture-verification",
                       "/capture-verify-input", "/capture-verify-next", "/capture-writing", "/capture-restored",
-                      "/capture-keep-editing"):
+                      "/capture-keep-editing", "/capture-drag-locked", "/capture-drag-editable"):
             if (temp / "screenshots").exists():
                 stage = temp / path[1:]
                 stage.touch()

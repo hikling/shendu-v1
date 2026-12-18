@@ -55,11 +55,15 @@ final class TapTests: XCTestCase {
                     let y = try XCTUnwrap(target.y)
                     XCTAssertTrue((0...1).contains(x) && (0...1).contains(y))
                     if index == 1 { app.pinch(withScale: 2, velocity: 2) }
-                    if index == 17 {
-                        // The read-only chapter starts at its bottom edge.
-                        // Exercise real swipes without measuring a new target.
-                        app.swipeDown()
-                        app.swipeUp()
+                    if steps[index] == "back" {
+                        // Both locked and saved chapters start at the bottom. Drag in
+                        // the gutter, clear of fields. A fast flick can traverse an
+                        // entire short chapter between rendered frames.
+                        let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.36))
+                        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.58))
+                        let speed = XCUIGestureVelocity(rawValue: 360)
+                        high.press(forDuration: 0.05, thenDragTo: low, withVelocity: speed, thenHoldForDuration: 0)
+                        low.press(forDuration: 0.05, thenDragTo: high, withVelocity: speed, thenHoldForDuration: 0)
                     }
                     print("Single tap \(index): \(steps[index]) at \(x), \(y)")
                     app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()

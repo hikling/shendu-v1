@@ -125,7 +125,9 @@ function checkRecap(card) {
   const when = date.getBoundingClientRect(), label = kinds.getBoundingClientRect();
   const next = arrows.getBoundingClientRect(), picture = art.getBoundingClientRect();
   const excerpt = copy.getBoundingClientRect();
-  check(getComputedStyle(date).fontFamily.includes('Shendu Songti') &&
+  const dateType = getComputedStyle(date);
+  check(dateType.fontFamily.includes('Shendu Songti') && parseFloat(dateType.fontSize) <= 16 &&
+        dateType.fontSize === getComputedStyle(date.querySelector('span')).fontSize &&
         when.right < label.left && label.bottom < excerpt.top, 'Recap date and type layout');
   const strokes = [...arrows.querySelectorAll('path')].map(path => getComputedStyle(path).stroke);
   check(strokes.length === 3 && new Set(strokes).size === 3 &&
@@ -133,12 +135,19 @@ function checkRecap(card) {
         'Expected three small differently colored arrows at lower left');
   check(picture.left > excerpt.right && picture.top >= label.bottom && picture.bottom > next.top,
         'Illustration overlaps the recap text or misses the bottom corner');
-  const scenes = [...document.querySelectorAll('.phone-recap-scene')].slice(0, 6)
-    .map(scene => getComputedStyle(scene, '::before'));
-  const shapes = scenes.map(style => style.maskImage || style.webkitMaskImage);
-  check(shapes.every(mask => mask && mask !== 'none') && new Set(shapes).size === 6 &&
-        new Set(scenes.map(style => style.backgroundImage)).size === 6,
-        'Missing distinct gradients or outlines for illustrated days');
+  const scenes = [...document.querySelectorAll('.phone-recap-scene')].slice(0, 12);
+  const outlines = new Set(), filters = new Set(), colors = new Set();
+  for (const scene of scenes) {
+    const name = scene.dataset.scene;
+    const filter = getComputedStyle(scene.querySelector('img')).filter;
+    check(filter.includes('#ink-' + name) && scene.querySelector('use').getAttribute('href') === '#land-' + name,
+          'Illustration and landscape no longer share a palette');
+    filters.add(document.getElementById('ink-' + name).innerHTML);
+    outlines.add(document.getElementById('land-' + name).querySelector('path').getAttribute('d'));
+    colors.add(document.getElementById('wash-' + name).innerHTML);
+  }
+  check(outlines.size === 12 && filters.size === 12 && colors.size === 12,
+        'Missing distinct scenery or inks for illustrated days');
 }
 
 async function checkNativeCache(firstLaunch) {

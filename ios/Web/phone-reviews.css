@@ -167,8 +167,11 @@
     -webkit-backdrop-filter: var(--m-dock-blur);
     backdrop-filter: var(--m-dock-blur);
     box-shadow: var(--m-shadow-floating);
-    /* Coordinates and paint must settle in the same frame as the bridge.
-       The shared button transition would otherwise animate the keyboard pan. */
+    /* Keep the original touch target on its own fixed layer, including
+       during inertial scrolling and when WebKit paints the fallback. */
+    will-change: transform;
+    transform: none;
+    animation: none;
     transition: none;
     touch-action: manipulation;
   }

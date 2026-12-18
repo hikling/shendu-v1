@@ -36,28 +36,19 @@
     return tabs.includes(button.dataset.mobileTab) ? button.dataset.mobileTab : null;
   }
 
-  // The exit belongs to the current chapter bar, never to a tab layout.
-  // Send only a fixed, square target. A keyboard pan, external keyboard
-  // focus ring or unexpected layout leaves the original glass in WebKit.
+  // Read resolved fixed insets, not a content rect sampled during a fling.
+  // UIKit checks them against its own safe area before taking over the paint.
   function backCircle(button) {
-    if (!button || button.hidden || button.matches(':focus-visible') ||
-        getComputedStyle(button).position !== 'fixed') return;
-    const {left: x, top: y, width: size, height} = button.getBoundingClientRect();
-    if (size < 44 || size > 56 || Math.abs(size - height) > .5 ||
+    if (!button || button.hidden || button.matches(':focus-visible')) return;
+    const style = getComputedStyle(button);
+    if (style.position !== 'fixed' || style.display === 'none' || style.visibility === 'hidden') return;
+    const [x, y, size, height] = [style.left, style.top, style.width, style.height].map(parseFloat);
+    if (![x, y, size, height].every(Number.isFinite) || (size !== 44 && size !== 46) || size !== height ||
         x < 0 || x > innerWidth / 4 || y < 0 || y > innerHeight / 3) return;
     return {x, y, size, disabled: button.disabled};
   }
 
-  function measure(bar) {
-    const screen = window.visualViewport;
-    // The keyboard can pan the document independently of the native view.
-    // The review footer is hidden while typing. Other screens retain
-    // their own WebKit controls when the keyboard displaces the viewport.
-    waitingForPan = screen?.offsetTop > 1;
-    if (screen && (waitingForPan || innerHeight - screen.height > 80 || screen.scale !== 1)) return;
-    // innerHeight can still reflect a partially covered layout on the
-    // frame where the visual viewport has already returned to full size.
-    const height = screen?.height || innerHeight;
+  function measureBar(bar, height) {
     const box = bar.getBoundingClientRect();
     if (box.width < 200 || box.height < 44 || box.bottom > height + 1 || box.top < height / 2) return;
     const items = [];
@@ -80,12 +71,28 @@
       }
       items.push(item);
     }
-    const tint = getComputedStyle(document.documentElement).getPropertyValue('--m-main').trim();
+    // A mounted footer can temporarily lack an action during a chapter
+    // change. Do not let an incomplete three-button layout reject Back too.
+    if (bar.classList.contains('daily-flow-footer') && items.length !== 3) return;
+    return {x: box.left, y: box.top, width: box.width, height: box.height, items};
+  }
+
+  function measure(bar) {
+    const screen = window.visualViewport;
+    waitingForPan = screen?.offsetTop > 1;
+    if (screen && (innerHeight - screen.height > 80 || screen.scale !== 1)) return;
+    const height = screen?.height || innerHeight;
+    const footer = !waitingForPan && measureBar(bar, height);
     const back = backCircle(exit);
-    return {w: innerWidth, h: height, x: box.left, y: box.top, width: box.width, height: box.height,
+    // A temporarily clipped or keyboard-focused footer is painted by WebKit.
+    // Keep the independent safe-area circle instead of dropping both layers.
+    if (!footer && !back) return;
+    const tint = getComputedStyle(root).getPropertyValue('--m-main').trim();
+    return {w: innerWidth, h: height,
+      ...(footer || {x: 0, y: 0, width: 0, height: 0, items: []}),
       ...(back && {back}),
       reduceMotion: document.body.classList.contains('reduce-motion'),
-      tint: /^#[0-9a-f]{6}$/i.test(tint) ? parseInt(tint.slice(1), 16) : 0x12615c, items};
+      tint: /^#[0-9a-f]{6}$/i.test(tint) ? parseInt(tint.slice(1), 16) : 0x12615c};
   }
 
   function hide() {
@@ -136,6 +143,7 @@
     if (!info) return hide();
     const next = JSON.stringify(info);
     if (!changed && next === signature) return;
+    if (!info.items.length) bar.removeAttribute(marker);
     if (!info.back) exit?.removeAttribute(marker);
     signature = next;
     const token = ++revision;
@@ -143,7 +151,7 @@
       if (revision !== token) return;
       if (!bar.isConnected || (info.back && !button.isConnected) || blocked() ||
           (material !== 'liquid' && material !== 'blur')) return hide();
-      bar.setAttribute(marker, material);
+      if (info.items.length) bar.setAttribute(marker, material);
       if (info.back) button.setAttribute(marker, material);
     }).catch(() => { if (revision === token) hide(); });
   }

@@ -229,21 +229,50 @@ async function scrollBeforeExit(page) {
     throw new Error('Review exit after scroll at step ' + index + ': ' +
       [start.left, start.top, end.left, end.top, scrollY, bottom, exit.dataset.iosMaterial].join('/'));
   }
-  if (index === 17) {
-    // XCTest swipes the locked chapter both ways before tapping the
-    // originally reported center. Neither gesture can retarget that tap.
-    let lowest = scrollY;
-    const sample = () => { lowest = Math.min(lowest, scrollY); };
-    window.addEventListener('scroll', sample, {passive: true});
-    exit.addEventListener('pointerdown', () => {
-      window.removeEventListener('scroll', sample);
-      const rect = exit.getBoundingClientRect();
-      if (bottom - lowest < 40 || scrollY - lowest < 40 ||
-          Math.abs(start.left - rect.left) > 1 || Math.abs(start.top - rect.top) > 1) {
-        fail('Back after two swipes: ' + [bottom, lowest, scrollY, start.top, rect.top].join('/'));
-      }
-    }, {once: true});
+
+  // Observe the actual XCTest drags through deceleration. An end-only
+  // comparison misses an arrow that moves and snaps back on release.
+  const x = start.left + start.width / 2, y = start.top + start.height / 2;
+  function checkExit() {
+    const rect = exit.getBoundingClientRect();
+    const hit = exit.contains(document.elementFromPoint(x, y));
+    if (!hit || !exit.isConnected || exit.disabled || hasKeyboard() || exit.dataset.iosMaterial !== 'liquid' ||
+        ['left', 'top', 'width', 'height'].some(key => Math.abs(rect[key] - start[key]) > 1)) {
+      fail('Back drift during drag at step ' + index + ': ' +
+        [scrollY, start.left, start.top, rect.left, rect.top, rect.width, rect.height].join('/') +
+        ' ' + new URLSearchParams({hit, disabled: exit.disabled, keyboard: hasKeyboard(), glass: exit.dataset.iosMaterial}));
+    }
   }
+  let frame, previous = scrollY, lowest = scrollY, towardTop = 0, towardBottom = 0;
+  function observe() {
+    checkExit();
+    if (failed) return;
+    const offset = scrollY;
+    // Require intermediate offsets in both directions, independent of refresh rate.
+    if (offset > 1 && offset < bottom - 1) {
+      if (offset < previous) {
+        towardTop++;
+        // Signal the host on the first moving frame without delaying the gesture.
+        if (towardTop === 1 && !towardBottom) {
+          void fetch(index === 17 ? '/capture-drag-locked' : '/capture-drag-editable');
+        }
+      }
+      if (offset > previous) towardBottom++;
+    }
+    previous = offset;
+    lowest = Math.min(lowest, offset);
+    frame = requestAnimationFrame(observe);
+  }
+  frame = requestAnimationFrame(observe);
+  exit.addEventListener('pointerdown', () => {
+    cancelAnimationFrame(frame);
+    checkExit();
+    const report = new URLSearchParams({index, event: 'swipes', bottom, lowest, offset: scrollY, towardTop, towardBottom});
+    if (!towardTop || !towardBottom || bottom - lowest < 40 || scrollY - lowest < 40) {
+      return fail('Missing two-way chapter movement ' + report);
+    }
+    if (!failed) void fetch('/tap-contact?' + report);
+  }, {once: true});
 }
 
 async function advance(node, selector) {
