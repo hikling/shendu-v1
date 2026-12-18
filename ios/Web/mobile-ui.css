@@ -899,6 +899,12 @@
     overflow-wrap: anywhere;
   }
   @supports (color: color-mix(in srgb, red, transparent)) {
+    /* A tinted badge needs a little more contrast than bare type. Keep
+       each category's own hue when several records share the same day. */
+    .phone-recap-kinds,
+    .phone-recap-kinds [data-recap-kind] {
+      color: color-mix(in srgb, var(--m-kind, var(--m-main)) 80%, var(--m-ink));
+    }
     .phone-recap-kinds {
       border-color: color-mix(in srgb, var(--recap-ink) 21%, transparent);
       border-top-color: var(--m-floating-rim);
