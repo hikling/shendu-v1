@@ -168,8 +168,12 @@ function checkRecap(card) {
     outlines.add(document.getElementById('land-' + name).querySelector('path').getAttribute('d'));
     colors.add(document.getElementById('wash-' + name).innerHTML);
   }
-  check(outlines.size === 12 && filters.size === 12 && colors.size === 12 && surfaces.size === 12,
+  check(outlines.size === 12 && filters.size === 12 && colors.size === 12,
         'Missing distinct scenery or inks for illustrated days');
+  check(surfaces.size === 12,
+        'Expected 12 recap backgrounds, got ' + surfaces.size +
+        ' (tint ' + surface.getPropertyValue('--card-left').trim() +
+        ', opaque ' + Boolean(surface.getPropertyValue('--card-opaque')) + ')');
 }
 
 async function checkNativeCache(firstLaunch) {

@@ -66,7 +66,9 @@
 /* No per-row filters or scroll work. Older WebKit keeps its original glass.
    The two colour pools fade before the text, even on tall finance prompts. */
 @supports (color: color-mix(in srgb, red, transparent)) {
-  @media screen and (not (prefers-reduced-transparency: reduce)) and (not (forced-colors: active)) {
+  /* WebKit can treat a negated, unsupported media feature as unknown.
+     Paint on screen by default and opt out only on a positive match. */
+  @media screen {
     :root {
       --card-base: linear-gradient(138deg, #fffffff0, #ffffffad 48%, #ffffffc9);
       --card-sheen: linear-gradient(154deg, #ffffff42, transparent 19%, transparent 60%, #ffffff21 84%, transparent 94%);
@@ -106,12 +108,13 @@
     #app #main-content :is(.type-daily .overview-type-trigger, .overview-type-card:not(.type-daily) .phone-entry img,
         .phone-recap, .daily-prompt, .history-record, .action-archive-card, .date-marks-upcoming,
         .finance-summary, .finance-day-card, .finance-spread-day, .finance-spread-overview) {
-      background: var(--glass-noise, none), var(--card-sheen), var(--card-mist),
+      --card-glass: var(--glass-noise, none), var(--card-sheen), var(--card-mist),
         radial-gradient(ellipse var(--card-first, 94% 105% at 5% -12%),
           color-mix(in srgb, var(--card-start) var(--card-left), transparent), transparent 78%),
         radial-gradient(ellipse var(--card-second, 100% 135% at 106% 96%),
           color-mix(in srgb, var(--card-end) var(--card-right), transparent), transparent var(--card-fade, 73%)),
         var(--card-base);
+      background: var(--card-opaque, var(--card-glass));
       background-clip: padding-box;
       box-shadow: var(--card-shadow);
       border-color: var(--card-edge);
@@ -144,6 +147,13 @@
         --card-base: inherit;
         --card-left: 19%;
         --card-right: 24%;
+      }
+    }
+    @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+      body.sd-surface {
+        --card-opaque: var(--m-glass-surface);
+        --card-shadow: var(--m-shadow-glass);
+        --card-edge: var(--m-rim);
       }
     }
   }

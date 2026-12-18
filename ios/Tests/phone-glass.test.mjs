@@ -64,6 +64,27 @@ test('anniversary covers use the original desktop highlights, rings and palette 
   assert.equal(rules.find(rule => rule.selectorText?.endsWith('.date-mark-cover h3')).style.textShadow, 'none');
 });
 
+test('the screen palette works even if WebKit does not recognize a transparency or forced-colors query', t => {
+  const {doc, add} = fixture(t, '<div id="app"><main id="main-content"><button class="phone-recap"></button></main></div>');
+  const sheet = add(css('../Web/card-glass.css')).sheet;
+  const modern = [...sheet.cssRules].find(rule => rule.conditionText?.includes('color-mix'));
+  // A browser that only matches "screen" still needs the complete tint.
+  const screen = [...modern.cssRules].find(rule => rule.conditionText === 'screen');
+  assert.ok(screen, 'An unknown media feature must not suppress all card backgrounds');
+  const rules = [...screen.cssRules];
+  const card = doc.querySelector('.phone-recap');
+  const fill = rules.find(rule => rule.selectorText && card.matches(rule.selectorText) &&
+    rule.style.getPropertyValue('--card-glass'));
+  for (const stop of ['--card-start', '--card-end']) {
+    assert.ok(fill.style.getPropertyValue('--card-glass').includes(stop));
+  }
+  assert.equal(fill.style.background, 'var(--card-opaque, var(--card-glass))');
+  const solid = rules.find(rule => rule.conditionText?.includes('prefers-reduced-transparency: reduce'));
+  assert.ok(solid.conditionText.includes('forced-colors: active'));
+  const override = [...solid.cssRules].find(rule => doc.body.matches(rule.selectorText));
+  assert.equal(override.style.getPropertyValue('--card-opaque'), 'var(--m-glass-surface)');
+});
+
 test('iPhone date totals share a baseline and reserve the accent for digits at 320pt', t => {
   const {add, applyPhone, style} = fixture(t, '<main id="app"><div class="date-marks-page">' +
     '<article class="date-mark-card" data-palette="1"><div class="date-mark-metric">' +
