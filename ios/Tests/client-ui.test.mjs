@@ -6,6 +6,24 @@ import {installShell} from '../Web/shell.js';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
+test('date list refreshes keep formatted counts, ordinary dates and user text intact', t => {
+  const {doc} = page(t);
+  const dates = doc.createElement('section');
+  dates.setAttribute('data-date-contents', '');
+  doc.body.append(dates);
+  for (const count of ['93', '1,234']) {
+    const text = '下次周年 · 还有 ' + count + ' 天';
+    renderMarkup(dates, '<ul class="date-mark-list"><li><p class="date-mark-subline">' + text + '</p>' +
+      '<p class="date-mark-subline">原定于 2026年12月19日</p><p class="date-mark-subline">今日生日</p>' +
+      '<p class="date-mark-note">&lt;家人&gt; 还有 15 天</p></li></ul>');
+    assert.equal(dates.querySelector('.date-mark-subline').textContent, text);
+    assert.equal(dates.querySelectorAll('b').length, 1);
+    assert.equal(dates.querySelector('.date-mark-subline > b').textContent, count);
+    assert.equal(dates.querySelector('.date-mark-note').textContent, '<家人> 还有 15 天');
+    assert.equal(dates.querySelectorAll('[data-ui-mount]').length, 0);
+  }
+});
+
 function page(t) {
   const {window} = new JSDOM('<div id="app"></div>');
   t.after(() => window.close());

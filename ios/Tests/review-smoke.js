@@ -125,12 +125,19 @@ function checkRecap(card) {
           rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1, 'Clipped recap ' + node.tagName);
   }
   const when = date.getBoundingClientRect(), label = kinds.getBoundingClientRect();
-  const checkmark = kinds.querySelector('svg').getBoundingClientRect();
-  const badge = getComputedStyle(kinds);
-  check(checkmark.width >= 13 && checkmark.left > label.left && checkmark.right < label.right &&
-        checkmark.top > label.top && checkmark.bottom < label.bottom &&
-        parseFloat(badge.borderRadius) > 0 && parseFloat(badge.borderTopWidth) > 0 &&
-        badge.backgroundImage !== 'none', 'Review type has lost its icon or its enclosing tag');
+  const icon = kinds.querySelector('svg');
+  const disc = icon.getBoundingClientRect();
+  const ribbon = getComputedStyle(kinds, '::before');
+  const scene = document.getElementById('horizon-' + card.dataset.recapScene);
+  const night = matchMedia('(prefers-color-scheme: dark)').matches;
+  check(disc.width >= 18 && disc.width === disc.height && disc.left >= label.left - 1 &&
+        disc.right <= kinds.querySelector('span').getBoundingClientRect().left &&
+        disc.top >= label.top && disc.bottom <= label.bottom &&
+        parseFloat(getComputedStyle(icon).borderRadius) > 0 && ribbon.backgroundImage.includes('gradient') &&
+        scene && icon.querySelector('use').getAttribute('href') === '#' + scene.id &&
+        (getComputedStyle(scene.querySelector('.recap-sun')).display === 'none') === night &&
+        (getComputedStyle(scene.querySelector('.recap-night')).display !== 'none') === night,
+        'Missing or clipped horizon label or wrong sun/moon');
   const surface = getComputedStyle(card);
   check(surface.backgroundImage.includes('radial-gradient') && surface.backgroundImage.includes('linear-gradient') &&
         surface.boxShadow.includes('inset'), 'Flat recap without reflections or a raised edge');
@@ -147,9 +154,13 @@ function checkRecap(card) {
   check(picture.left > excerpt.right && picture.top >= label.bottom && picture.bottom > next.top,
         'Illustration overlaps the recap text or misses the bottom corner');
   const scenes = [...document.querySelectorAll('.phone-recap-scene')].slice(0, 12);
-  const outlines = new Set(), filters = new Set(), colors = new Set();
+  const outlines = new Set(), filters = new Set(), colors = new Set(), surfaces = new Set();
   for (const scene of scenes) {
     const name = scene.dataset.scene;
+    const owner = scene.closest('.phone-recap');
+    check(owner.dataset.recapScene === name && owner.querySelector('.phone-recap-kinds use')
+      .getAttribute('href') === '#horizon-' + name, 'Mismatched horizon and illustration');
+    surfaces.add(getComputedStyle(owner).backgroundImage);
     const filter = getComputedStyle(scene.querySelector('img')).filter;
     check(filter.includes('#ink-' + name) && scene.querySelector('use').getAttribute('href') === '#land-' + name,
           'Illustration and landscape no longer share a palette');
@@ -157,7 +168,7 @@ function checkRecap(card) {
     outlines.add(document.getElementById('land-' + name).querySelector('path').getAttribute('d'));
     colors.add(document.getElementById('wash-' + name).innerHTML);
   }
-  check(outlines.size === 12 && filters.size === 12 && colors.size === 12,
+  check(outlines.size === 12 && filters.size === 12 && colors.size === 12 && surfaces.size === 12,
         'Missing distinct scenery or inks for illustrated days');
 }
 
@@ -329,6 +340,19 @@ async function exercise() {
   check(gradient.includes('radial-gradient(') && gradient.includes('linear-gradient(') &&
         ['::before', '::after'].every(p => !['none', 'normal'].includes(getComputedStyle(cover, p).content)) &&
         getComputedStyle(cover.querySelector('h3')).color === 'rgb(255, 255, 255)', 'Missing website cover');
+  const cards = [...document.querySelectorAll('.date-mark-card')];
+  const washes = () => new Set(cards.map(item => getComputedStyle(item).backgroundImage));
+  const wash = getComputedStyle(card).backgroundImage;
+  const metric = card.querySelector('.date-mark-metric');
+  const number = metric.querySelector('strong');
+  const pill = getComputedStyle(metric.querySelector('.date-mark-metric-pill'));
+  check(cards.length >= 2 && washes().size === cards.length && wash.includes('linear-gradient'),
+        'Date cards lost their individual washes');
+  check(getComputedStyle(metric).alignItems === 'baseline' && pill.boxShadow === 'none' &&
+        pill.backgroundImage === 'none' && parseFloat(pill.borderTopWidth) === 0 &&
+        getComputedStyle(number).color !== getComputedStyle(number.querySelector('small')).color &&
+        getComputedStyle(metric.querySelector('.date-mark-period')).color === getComputedStyle(number.querySelector('small')).color,
+        'Date metrics should be baseline-aligned with only the digits accented');
   if (active) {
     card.scrollIntoView({block: 'center', behavior: 'instant'});
     await ready();
@@ -337,6 +361,8 @@ async function exercise() {
     await material('.mobile-ios-tabbar');
     await fetch('/capture-anniversaries');
     check(card.isConnected && getComputedStyle(cover).backgroundImage === gradient, 'System recolored the cover');
+    check(washes().size === cards.length && getComputedStyle(card).backgroundImage !== wash,
+          'Date card glass did not follow the system appearance');
     select('[data-date-action="create"][data-mark-kind="anniversary"]').click();
     await waitFor(() => select('.date-mark-avatar-option img'), 'illustration form');
     const group = select('.date-mark-avatar-options');

@@ -64,6 +64,22 @@ test('anniversary covers use the original desktop highlights, rings and palette 
   assert.equal(rules.find(rule => rule.selectorText?.endsWith('.date-mark-cover h3')).style.textShadow, 'none');
 });
 
+test('iPhone date totals share a baseline and reserve the accent for digits at 320pt', t => {
+  const {add, applyPhone, style} = fixture(t, '<main id="app"><div class="date-marks-page">' +
+    '<article class="date-mark-card" data-palette="1"><div class="date-mark-metric">' +
+    '<span class="date-mark-period">已经</span><span class="date-mark-metric-pill">' +
+    '<strong>2,463<small>天</small></strong></span></div></article></div></main>');
+  add(web);
+  applyPhone(phone, 320);
+  assert.equal(style('.date-mark-metric').alignItems, 'baseline');
+  const pill = style('.date-mark-metric-pill');
+  assert.equal(pill.padding, '0px');
+  assert.equal(pill.boxShadow, 'none');
+  assert.equal(pill.borderTopWidth, '0px');
+  assert.equal(style('small').color, style('.date-mark-period').color);
+  assert.notEqual(pill.color, style('small').color);
+});
+
 test('new and edited date illustrations have square hit targets independent of image loading', t => {
   const {add, applyPhone, style} = fixture(t, '<div id="modal-root"><div class="sd-dialog modal date-marks-dialog">' +
     '<div class="date-mark-avatar-options"><span class="sd-ui-host" style="display:contents">' +

@@ -816,20 +816,43 @@
   #app .date-marks-page .date-mark-list { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   #app .date-marks-page .date-mark-empty { padding: var(--m-pad); line-height: 1.6; font-size: 14px; color: var(--m-sub); }
 
-  /* Keep the shared date-marks.css cover, highlights and rings intact.
-     Only the spacing and shadow treatment change on the phone. */
+  /* The opaque web cover stays intact, including when a long title makes
+     it taller. Its own palette supplies a much fainter wash below it. */
   #app .date-marks-page .date-mark-card {
     --stamp: clamp(55px, 16.7vw, 65px);
     --inset: clamp(13px, 4.35vw, 17px);
+    --cover-height: 92px;
+    --date-ink: #000;
+    --date-caption: #343c4b;
+    --date-number: var(--c-ink);
+    --date-edge: #4f629023;
+    --date-paper: linear-gradient(154deg, #fefefff5, #ffffffdf 48%, #fcfdffeb);
+    --date-wash: linear-gradient(112deg, var(--c-tint), transparent 48%, var(--c-tint));
+    --date-left: 8%;
+    --date-center: 1.35%;
+    --date-right: 9.5%;
     border-radius: 24px;
+    border-color: #fffffff2 #5769971b #66719c24 #ffffffdc;
     padding: 0;
     transform: none;
     box-shadow: none;
+    background-image: var(--glass-noise, none), var(--date-wash), var(--date-paper);
+    background-position: top, bottom, top;
+    background-size: auto, 100% calc(100% - var(--cover-height)), auto;
+    background-repeat: repeat, no-repeat, no-repeat;
+  }
+  @supports (color: color-mix(in srgb, red, transparent)) {
+    #app .date-marks-page .date-mark-card {
+      --date-wash: linear-gradient(112deg,
+        color-mix(in srgb, var(--c-a) var(--date-left), transparent),
+        color-mix(in srgb, var(--c-b) var(--date-center), transparent) 45% 52%,
+        color-mix(in srgb, color-mix(in srgb, var(--c-c) 64%, var(--c-b)) var(--date-right), transparent));
+    }
   }
   #app .date-mark-card .date-mark-hero-wrap { grid-template-columns: minmax(0, 1fr); }
   #app .date-marks-page .date-mark-cover {
     padding: 12px 15px 11px calc(var(--inset) + var(--stamp) + 13px);
-    min-height: 92px;
+    min-height: var(--cover-height);
     gap: 9px;
     box-shadow: none;
   }
@@ -876,21 +899,30 @@
   #app .date-mark-card .date-mark-summary { gap: 6px; }
   #app .date-mark-card .date-mark-focus-col { flex: 1 1 126px; }
   #app .date-mark-card .date-mark-focus { color: #2c3c54; font: 580 15px/1.5 var(--mobile-sans); }
-  #app .date-mark-card .date-mark-subline { font-size: 13px; color: var(--c-ink); }
-  #app .date-mark-card .date-mark-period { font-size: 12px; color: #48596a; }
-  #app .date-mark-card .date-mark-metric { gap: 6px; }
+  #app .date-mark-card .date-mark-subline { font-size: 13px; color: var(--date-caption); }
+  #app .date-mark-card .date-mark-subline:has(> b) { color: var(--date-ink); }
+  #app .date-mark-card .date-mark-subline > b { color: var(--date-number); font-variant-numeric: tabular-nums; }
+  #app .date-mark-card .date-mark-metric { align-items: baseline; gap: 5px; white-space: nowrap; }
   #app .date-mark-card .date-mark-metric-pill {
-    padding: 4px 9px;
-    border-radius: 12px;
-    color: var(--c-ink);
-    background: var(--m-glass-well);
+    padding: 0;
+    border: 0;
+    color: var(--date-number);
+    background: none;
     box-shadow: none;
   }
   #app .date-mark-card .date-mark-metric-pill strong:not(.date-mark-today-value) {
-    font: 620 21px/1.32 var(--display-songti);
+    font: 800 clamp(21px, 5.82vw, 25px)/1.24 var(--display-songti);
     font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: -.02em;
   }
-  #app .date-mark-card .date-mark-metric-pill strong small { font: 530 13px/1.4 var(--mobile-sans); margin-left: 3px; }
+  #app .date-mark-card :is(.date-mark-period, .date-mark-metric-pill small) {
+    color: var(--date-ink);
+    font: 500 13px/1.2 var(--mobile-sans);
+    letter-spacing: .005em;
+    position: relative;
+    top: -.5px;
+  }
+  #app .date-mark-card .date-mark-metric-pill small { margin-left: 4px; }
   #app .date-mark-card .date-mark-note {
     font: 400 14px/1.75 var(--mobile-sans);
     color: #324858;
@@ -898,21 +930,29 @@
     box-shadow: none;
   }
   #app .date-mark-card .date-mark-actions { margin: 0 var(--inset); padding: 10px 0 12px; border-color: var(--m-line); }
+  #app .date-mark-card :is(.date-mark-body, .date-mark-actions) {
+    border-image: linear-gradient(to right, transparent, var(--date-edge) 12% 88%, transparent) 1;
+  }
   #app .date-mark-card .date-card-action {
     min-height: 44px;
     border-radius: 13px;
     font: 550 13px/1.4 var(--mobile-sans);
-    color: var(--c-ink);
-    background: var(--m-glass-well);
-    box-shadow: none;
+    color: var(--date-number);
+    border-color: #ffffffbe #8398be21 #7189b424 #ffffffbe;
+    background: linear-gradient(166deg, #ffffffbe, #ffffff50 65%, #ffffff62);
+    box-shadow: inset 0 1px #ffffffa1, 0 1px 2px #263d6109;
   }
   #app .date-mark-card .date-card-action.is-delete { color: #465b6b; }
   @media (max-width: 365px) {
     #app .date-mark-card .date-mark-subline { font-size: 12px; }
     #app .date-mark-card .date-mark-focus { font-size: 14px; }
     #app .date-mark-card .date-mark-metric { gap: 4px; }
-    #app .date-mark-card .date-mark-metric-pill { padding: 3px 6px; }
-    #app .date-mark-card .date-mark-metric-pill strong:not(.date-mark-today-value) { font-size: 18px; }
+    #app .date-mark-card .date-mark-focus-col { flex-basis: 120px; }
+    #app .date-mark-card .date-mark-metric-pill strong:not(.date-mark-today-value) { font-size: 20px; }
+  }
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    #app .date-marks-page .date-mark-card { background: var(--m-glass-surface); }
+    #app .date-mark-card .date-card-action { background: var(--m-glass-well); box-shadow: none; }
   }
 
   /* Use natural document order except for the injected workspace switcher. */

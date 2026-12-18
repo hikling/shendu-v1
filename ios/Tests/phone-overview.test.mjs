@@ -63,6 +63,12 @@ test('a single card opens directly, a shared date offers every record and return
   document.querySelector('main').append(recaps.root);
   const days = recaps.root.querySelectorAll('.phone-recap');
   assert.equal(days.length, 3);
+  assert.equal(recaps.root.querySelectorAll('filter, .phone-recap-scene').length, 0);
+  for (const card of days) {
+    const icon = card.querySelector('.phone-recap-kinds use');
+    assert.equal(icon.getAttribute('href'), '#horizon-' + card.dataset.recapScene);
+    assert.ok(recaps.root.querySelector(icon.getAttribute('href')));
+  }
   assert.equal(recaps.root.querySelectorAll('.phone-recap-month').length, 2);
   assert.equal(recaps.root.querySelector('[data-overview-type]'), null);
   assert.match(days[0].textContent, /3 篇/);
@@ -76,7 +82,7 @@ test('a single card opens directly, a shared date offers every record and return
   days[1].click();
   assert.equal(opened.length, 0);
   recaps.root.removeAttribute('inert');
-  days[1].querySelector('.phone-recap-kinds').click();
+  days[1].querySelector('.phone-recap-kinds svg').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
   assert.strictEqual(opened[0], records[3]);
   assert.equal(modal.children.length, 0);
   days[0].querySelector('strong').click();
@@ -107,9 +113,25 @@ test('twelve illustrated day cards keep their palette, scenery and action when a
   const cards = days => {
     const {root} = createPhoneRecaps({records: days, types, artwork, formatDate: String, esc: String, summary: () => '散步'});
     assert.equal(root.querySelectorAll('filter').length, Math.min(days.length, 12));
+    const ids = [...root.querySelectorAll('[id]')].map(el => el.id);
+    assert.equal(new Set(ids).size, ids.length, 'Repeated scenes must reuse one resource');
+    assert.equal(root.querySelectorAll('clipPath').length, 1);
+    assert.equal(root.querySelectorAll('[id^="horizon-"]').length, Math.min(days.length, 12));
+    const pairs = new Set([...root.querySelectorAll('button.phone-recap')].map(card =>
+      ['--card-start', '--card-end'].map(name => card.style.getPropertyValue(name)).join(' ')));
+    assert.equal(pairs.size, Math.min(days.length, 12));
     return [...root.querySelectorAll('button.phone-recap')].map(card => {
       const scene = card.querySelector('.phone-recap-scene[aria-hidden="true"]');
       const name = scene.dataset.scene;
+      assert.equal(card.dataset.recapScene, name);
+      assert.equal(card.querySelector('.phone-recap-kinds use').getAttribute('href'), '#horizon-' + name);
+      const horizon = root.querySelector('#horizon-' + name);
+      assert.equal(horizon.querySelector('.recap-disc').getAttribute('fill'), 'url(#sky-' + name + ')');
+      assert.ok(horizon.querySelector('.recap-sun'));
+      assert.ok(horizon.querySelector('.recap-night'));
+      assert.ok(root.querySelector('#hill-' + name));
+      assert.ok(root.querySelector('#sky-' + name));
+      assert.notEqual(card.style.getPropertyValue('--badge-ink'), card.style.getPropertyValue('--badge-night'));
       assert.equal(scene.querySelector('use').getAttribute('href'), '#land-' + name);
       assert.equal(scene.querySelector('img').style.filter.replaceAll('"', ''), 'url(#ink-' + name + ')');
       assert.equal(root.querySelector('#land-' + name + ' path').getAttribute('fill'), 'url(#wash-' + name + ')');
@@ -125,6 +147,7 @@ test('twelve illustrated day cards keep their palette, scenery and action when a
   assert.equal(new Set(existing).size, 12);
   assert.deepEqual(cards(records).slice(1), existing);
   assert.deepEqual(cards(records.slice(-2)), existing.slice(-2));
+  assert.deepEqual(cards(records.slice(-4)), ['fern', 'peaks', 'blossom', 'tide']);
 });
 
 test('daily overview cards match history geometry and defer summary reads to missing verification copy', async t => {
@@ -166,13 +189,15 @@ test('daily overview cards match history geometry and defer summary reads to mis
   assert.equal(first.querySelector('time').textContent, '12月13日 · 周日');
   assert.equal(first.querySelector('time').getAttribute('aria-label'), '2026年12月13日星期日');
   const badge = first.querySelector('.phone-recap-kinds');
-  const checkmark = badge.querySelector('svg[aria-hidden="true"]');
+  const emblem = badge.querySelector('svg[aria-hidden="true"][focusable="false"]');
   const badgeStyle = window.getComputedStyle(badge);
   assert.equal(badge.querySelector('[data-recap-kind="daily"]').textContent, '每日复盘');
-  assert.notEqual(window.getComputedStyle(checkmark).display, 'none');
+  assert.notEqual(window.getComputedStyle(emblem).display, 'none');
   assert.equal(badgeStyle.alignItems, 'center');
-  assert.ok(parseFloat(badgeStyle.borderRadius) > 0 && parseFloat(badgeStyle.padding) > 0);
-  assert.match(badgeStyle.boxShadow, /inset/);
+  assert.equal(badgeStyle.minHeight, '23px');
+  assert.equal(window.getComputedStyle(emblem).borderRadius, '50%');
+  assert.equal(emblem.getAttribute('width'), '20');
+  assert.equal(window.getComputedStyle(root.querySelector('.recap-night')).display, 'none');
   image.click();
   assert.deepEqual(opened, [records[0]]);
   const history = document.querySelector('.history-record');

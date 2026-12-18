@@ -37,7 +37,7 @@ const html = await read(join(site, 'index.html'));
 const shared = Array.from(html.matchAll(/<link rel="stylesheet" href="\/([^"?]+\.css)/g), m => m[1])
   .filter(path => !path.startsWith('assets/fonts/'));
 if (!shared.includes('ui/shadcn.css') || !shared.includes('styles.css')) throw Error('Missing shared styles');
-const own = ['compact.css', 'mobile-ui.css', 'phone-reviews.css', 'phone-pages.css', 'phone-finance.css', 'phone-palettes.css', 'appearance.css', 'native-glass.css'];
+const own = ['compact.css', 'mobile-ui.css', 'phone-reviews.css', 'phone-pages.css', 'phone-finance.css', 'phone-palettes.css', 'appearance.css', 'card-glass.css', 'native-glass.css'];
 const sheets = await Promise.all([
   ...shared.map(f => read(join(site, f))),
   ...own.map(f => read(join(here, 'Web', f)))

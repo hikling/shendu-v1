@@ -1,5 +1,5 @@
 import {overviewDateParts, overviewRecordExcerpt} from '../../shendu/public/overview-reel.js';
-import {recapScene, sceneDefinitions} from './recap-scenes.js';
+import {recapPalette, recapScene, sceneDefinitions} from './recap-scenes.js';
 
 // Reuse the overview's verified selection, including its period de-duplication.
 // Daily, 90-day and decision dates are civil days. Week/month/year keys are not, so use
@@ -69,17 +69,19 @@ export function createPhoneRecaps({records, types, artwork, formatDate, summary,
     }
     const when = date ? `<time datetime="${day}" aria-label="${date.full}">${Number(day.slice(5, 7))}月${Number(day.slice(8))}日<span> · ${date.weekday.replace('星期', '周')}</span></time>` : '';
     const pic = artwork.get(first.id);
-    return header + `<button type="button" class="phone-recap" data-recap-index="${index}" data-recap-kind="${esc(first.type)}"${items.length > 1 ? ' aria-haspopup="dialog"' : ''}>
+    const {name, glass, badge} = recapPalette(groups.length - 1 - index);
+    return header + `<button type="button" class="phone-recap" data-recap-index="${index}" data-recap-kind="${esc(first.type)}"
+        data-recap-scene="${name}" style="--card-start:${glass[0]};--card-end:${glass[1]};--badge-ink:${badge.ink};--badge-night:${badge.night}"${items.length > 1 ? ' aria-haspopup="dialog"' : ''}>
       ${when}
       <span class="phone-recap-kinds">
-        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="m6.5 10 2.3 2.4 4.9-5"/></svg>
+        <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 28 28"><use href="#horizon-${name}"/></svg>
         <span>${tags}</span>
       </span>
       <strong class="phone-recap-copy">${esc(excerpt(first))}</strong>
       ${arrows}
-      ${pic ? recapScene(groups.length - 1 - index, esc(pic.src)) : ''}
+      ${pic ? recapScene(name, esc(pic.src)) : ''}
     </button>`;
-  }).join('') + (artwork.size ? sceneDefinitions(groups.length) : '');
+  }).join('') + (groups.length ? sceneDefinitions(groups.length, artwork.size > 0) : '');
 
   let sheet;
   root.addEventListener('click', event => {

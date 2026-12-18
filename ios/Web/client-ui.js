@@ -31,6 +31,19 @@ export function cacheIllustrations(html) {
   return html.replace(/(<img\b[^<>]*?\bsrc=["']\/assets\/[\w./-]+\.(?:webp|png|jpg|svg))(["'])/gi,'$1?v=iphone-1.1.7$2');
 }
 
+// The shared date renderer owns the calendar and the formatted count.
+// Give only the number in “下次周年 · 还有 93 天” the card's accent.
+function accentDayCounts(list) {
+  for (const line of list.querySelectorAll('.date-mark-subline')) {
+    if (line.childElementCount) continue;
+    const parts = line.textContent.split(/(\d[\d,]*)(?=\s*天\s*$)/);
+    if (parts.length !== 3) continue;
+    const count = line.ownerDocument.createElement('b');
+    count.textContent = parts[1];
+    line.replaceChildren(parts[0], count, parts[2]);
+  }
+}
+
 export function renderMarkup(container, html) {
   if (!container) return;
   html=cacheIllustrations(html);
@@ -48,6 +61,7 @@ export function renderMarkup(container, html) {
     // with their normal adapters. Row actions use the page's event handler.
     for (const list of container.querySelectorAll('.date-mark-list, .finance-day-detail-list, .finance-day-group')) {
       list.setAttribute('data-ui-native', '');
+      if (list.classList.contains('date-mark-list')) accentDayCounts(list);
     }
     ui.enhanceUi(container);
     return;

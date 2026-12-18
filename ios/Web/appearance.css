@@ -25,8 +25,8 @@
     --night-info: #adceff;
     --night-well: rgb(6 14 23 / .46);
     --m-highlight: rgb(222 245 255 / .44);
-    --m-rim: rgb(186 225 255 / .22);
-    --m-floating-rim: rgb(221 244 255 / .45);
+    --m-rim: #e0f2ff2a;
+    --m-floating-rim: #d9f1ff40;
     --m-line: rgb(192 226 243 / .16);
     --m-status-base: #0b1218ef;
     --m-status-surface: linear-gradient(#0b1218e6, #0b1218cb);
@@ -43,24 +43,20 @@
     --night-pane: rgb(38 53 64 / .48);
     --night-raised: rgb(45 61 73 / .63);
     --night-tray: rgb(39 55 70 / .36);
-    --m-sheen:
-      radial-gradient(ellipse 89% 100% at -10% -70%, #ecfaff49 60%, #eafaff15 86%, #d5f2ff04 88%, transparent 99%),
-      radial-gradient(ellipse 70% 90% at 106% 135%, #c7efff52 22%, #a9e6ff10 56%, transparent 77%),
-      linear-gradient(121deg, #bde7ff18, transparent 35%, #020a1314 70%, #b5edff1d);
+    --m-sheen: var(--glass-noise), radial-gradient(120% 76% at 0% 0%, #dfecff0c, transparent 64%),
+      linear-gradient(152deg, #202f3c66, #19243152 57%, #14212b73);
     --m-glass-surface: var(--m-sheen), var(--night-pane);
     --m-glass-elevated: var(--m-sheen), var(--night-raised);
     --m-glass-tray: var(--m-sheen), var(--night-tray);
-    --m-glass-well: linear-gradient(142deg, #030d178f, #13202b87 72%, #21384959);
+    --m-glass-well: linear-gradient(155deg, #07121d6b, #13212b7a);
     --m-dock-surface: var(--m-sheen), linear-gradient(123deg, #2b3d4acd, #101d2abf 50%, #223341ca);
     --m-dialog-surface: var(--m-sheen), linear-gradient(146deg, #21313dd9, #101b26c9 66%, #202f3bda);
     --m-overlay-bg: rgb(2 7 14 / .43);
-    --m-bevel: inset 1px 1.5px 1px #f1feff52, inset -1px -1.5px 1px #c9edff45,
-      inset 2px 3px 5px #10243a54, inset -2px -4px 8px #02112161;
-    --m-shadow-glass: var(--m-bevel), 0 1px 4px #0003, 0 12px 26px -12px #0009;
-    --m-shadow-floating: var(--m-bevel), inset 0 0 0 2px #e4f8ff12,
-      0 3px 8px -2px #0006, 0 20px 42px -12px #000a;
-    --m-shadow-well: inset 0 2px 5px #02071061, inset -1px -1px 1px #9bd1e414, 0 1px 1px #ffffff25;
-    --m-shadow-button: inset 0 1.5px 1px #ffffff55, inset 0 -2px 3px #07122433, 0 5px 11px -6px #000a;
+    --m-bevel: inset 0 1px #dcf6ff0b, inset 1px 0 #edffff05, inset 0 -1px #07131e1a;
+    --m-shadow-glass: var(--m-bevel), 0 2px 4px #060c1312, 0 12px 28px -12px #01081042;
+    --m-shadow-floating: var(--m-bevel), 0 2px 4px #06091130, 0 12px 25px -10px #050d1964;
+    --m-shadow-well: inset 0 1px 2px #03102119, 0 1px #defaff0a;
+    --m-shadow-button: inset 0 1px 1px #ffffff42, inset 0 -1px 1px #071c2f08, 0 3px 8px -4px #0003;
     background: var(--night-paper);
   }
   @supports (color: color-mix(in srgb, black, white)) {
@@ -252,13 +248,32 @@
   }
   #modal-root .date-marks-dialog .date-mark-solar-trigger[aria-expanded="true"] svg { color: inherit; }
   #app .date-mark-card :is(.date-mark-date, .date-mark-focus, .date-mark-note) { color: var(--m-ink); }
-  #app .date-mark-card :is(.date-mark-period, .date-card-action.is-delete) { color: var(--m-sub); }
-  #app .date-mark-card .date-mark-lunar-sub { color: var(--m-main); }
-  #app .date-mark-card :is(.date-mark-subline, .date-mark-metric-pill, .date-card-action.is-edit) {
-    color: var(--m-main);
-    color: color-mix(in srgb, var(--c-b) 34%, white);
+  #app .date-marks-page .date-mark-card {
+    --date-ink: #f6fbff;
+    --date-caption: #d3dfe9;
+    --date-number: var(--c-tint-deep);
+    --date-edge: #d8e8ff24;
+    --date-paper: linear-gradient(150deg, #151e2be4, #181e2ce4);
+    --date-left: 7%;
+    --date-center: .8%;
+    --date-right: 7.3%;
+    border-color: #c7dafa23 #acbbeb12 #deecfa19 #ebf9ff1e;
   }
-  #app .date-mark-card .date-card-action { border-color: var(--m-line); }
+  #app .date-mark-card[data-palette="0"] { --date-number: #a7ccff; }
+  #app .date-mark-card[data-palette="1"] { --date-number: #ffc3d7; }
+  @supports not (color: color-mix(in srgb, red, transparent)) {
+    #app .date-marks-page .date-mark-card {
+      --date-wash: linear-gradient(#131c2aeb, #131c2aeb);
+      --date-paper: linear-gradient(112deg, var(--c-a), var(--c-c));
+    }
+  }
+  #app .date-mark-card .date-card-action.is-delete { color: var(--m-sub); }
+  #app .date-mark-card .date-mark-lunar-sub { color: var(--m-main); }
+  #app .date-mark-card .date-card-action {
+    background: linear-gradient(156deg, #d5e1ff0a, #cad7ff04 48%, #f1f5ff08);
+    border-color: #c1d6ff30 #c1d6ff18 #c1d6ff18 #c1d6ff30;
+    box-shadow: inset 0 1px #ffffff0c;
+  }
 
   :is(.finance-page, .finance-image-dialog) :is(.is-expense, .kind-expense) { --amount-ink: var(--night-alert); }
   :is(.finance-page, .finance-image-dialog) :is(.is-income, .kind-income, .finance-stat-income) { --amount-ink: var(--night-ok); }
@@ -397,4 +412,5 @@
     --m-shadow-well: none;
   }
   html #app::before { background: var(--night-paper); }
+  #app .date-mark-card .date-card-action { background: var(--m-glass-well); box-shadow: none; }
 }
