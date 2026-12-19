@@ -333,7 +333,7 @@
     max-width: 50%;
   }
   #app :is(.history-record, .action-archive-card) :is(.history-status, .action-state) i { display: none; }
-  #app :is(.history-record, .action-archive-card) :is(.history-status, .action-state) svg { width: 14px; height: 14px; }
+  #app .action-archive-card .action-state svg { width: 14px; height: 14px; }
   #app .action-archive-card .action-state.overdue { color: #b12640; }
   #app .action-archive-card .action-state.today,
   #app .history-record .history-status.draft { color: #914508; }

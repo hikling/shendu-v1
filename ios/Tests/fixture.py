@@ -30,14 +30,23 @@ for index in range(75):
         "verification": {"result": result, "adjustment": "继续保持。"},
         "updated_at": day + "T10:00:00Z", "verified_at": day + "T10:00:00Z",
     })
-# Keep the archive smoke test unchanged. Only the real-tap run needs
-# a pending verification. No fixture endpoint persists a submission.
+# The real-tap run needs a single overdue verification. No fixture
+# endpoint persists a submission.
 pending = {
     "id": "00000000-0000-4000-8000-000000000101", "user_id": user["id"], "type": "daily",
     "period": "2025-04-01", "title": "2025-04-01", "status": "completed", "version": 1,
     "data": {"action": "晚饭后去公园散步二十分钟。", "verifyDate": "2025-04-02", "answers": {}},
     "updated_at": "2025-04-01T10:00:00Z", "completed_at": "2025-04-01T10:00:00Z",
 }
+# Put all three status labels in the first screen of the visual test,
+# without changing the 75 verified days or the real-tap fixture.
+history_examples = [
+    {**pending, "id": "00000000-0000-4000-8000-000000000103", "status": "draft",
+     "period": "2026-12-14", "title": "2026-12-14", "completed_at": None,
+     "updated_at": "2026-12-14T10:00:00Z", "data": {"action": "写下今天想到的两个问题。", "answers": {}}},
+    {**pending, "period": "2026-12-13", "title": "2026-12-13", "completed_at": "2026-12-13T10:00:00Z",
+     "updated_at": "2026-12-13T10:00:00Z", "data": {"action": "给阳台上的花浇水。", "verifyDate": "2026-12-14", "answers": {}}},
+]
 api = {
     "/api/auth/state": {"user": user},
     "/api/me": {"user": user, "stage": {"metrics": []}, "theme": {"reduceMotion": False, "glassOpacity": 42}},
@@ -127,6 +136,8 @@ class Handler(BaseHTTPRequestHandler):
                 ).replace(b"</head>", b'<link rel="stylesheet" href="/mobile-ui.css?v=old"></head>')
         elif path == "/api/records" and (temp / "tap-test").exists():
             body, mime = json.dumps({"records": [*records, pending]}).encode(), "application/json"
+        elif path == "/api/records":
+            body, mime = json.dumps({"records": [*history_examples, *records]}).encode(), "application/json"
         elif path == "/api/finance" and not (temp / "tap-test").exists():
             month = parse_qs(urlsplit(self.path).query).get("month")
             body, mime = json.dumps(month_ledger(month[0]) if month else api[path]).encode(), "application/json"
@@ -151,7 +162,8 @@ class Handler(BaseHTTPRequestHandler):
             status = {"passed": (temp / "tap-passed").exists(), "failed": (temp / "failed").exists(),
                       "completedDrags": [p.stem.removeprefix("capture-") for p in temp.glob("capture-drag-*.done")]}
             body, mime = json.dumps({**status, **self.server.tap_target}).encode(), "application/json"
-        elif path in ("/capture-reminder", "/capture-recaps", "/capture-recaps-dark",
+        elif path in ("/capture-reminder", "/capture-overview", "/capture-overview-dark",
+                      "/capture-recaps", "/capture-recaps-dark", "/capture-history",
                       "/capture-finance-dark", "/capture-finance",
                       "/capture-history-dark", "/capture-anniversaries", "/capture-anniversaries-dark",
                       "/capture-avatars", "/capture-avatars-dark", "/capture-review-dark",

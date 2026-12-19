@@ -104,6 +104,33 @@ function readingSize(node) {
   check(size >= 15 && size <= 16.1, 'Reading text size ' + size);
 }
 
+function clearGlass(selector) {
+  const card = select(selector);
+  const style = getComputedStyle(card);
+  check(style.backgroundImage === 'none' && !style.getPropertyValue('--card-glass') &&
+        style.backgroundColor !== 'rgba(0, 0, 0, 0)', 'Expected neutral glass on ' + selector);
+}
+
+function checkHistoryBadges(dark) {
+  const states = {draft: '草稿', completed: '已完成', verified: '已验证'};
+  for (const [status, label] of Object.entries(states)) {
+    const node = select('.history-status.' + status + ' .phone-recap-kinds');
+    check(node && node.textContent.trim() === label, 'Missing history label ' + status);
+    const card = node.closest('.history-record').getBoundingClientRect();
+    const icon = node.querySelector('svg').getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    const sky = document.querySelector(node.querySelector('use').getAttribute('href'));
+    check(icon.width >= 18 && icon.width === icon.height && box.right < card.right && box.left > card.left &&
+          box.top >= card.top && box.bottom <= card.bottom && box.left > card.left + card.width / 2 &&
+          getComputedStyle(node, '::before').backgroundImage.includes('gradient') &&
+          (getComputedStyle(sky.querySelector('.recap-sun')).display === 'none') === dark &&
+          (getComputedStyle(sky.querySelector('.recap-night')).display !== 'none') === dark,
+          'Clipped or incorrectly themed history badge ' + status);
+  }
+  check(document.querySelectorAll('.history-page .phone-recap-paints').length === 1,
+        'Repeated history artwork definitions');
+}
+
 function checkRecap(card) {
   reachable('.phone-recap');
   check(card.matches('button[data-recap-index]') && !card.querySelector('button, a[href], [role="button"]'),
@@ -238,6 +265,8 @@ async function exercise() {
         'Status bar ignores smooth mode');
   const filter = blur(select('.phone-recap'));
   check(filter && active === (filter === 'none'), 'Wrong card background filter');
+  clearGlass('.type-daily .overview-type-trigger');
+  if (active) await fetch('/capture-overview');
   check(active || persisted, 'Missing persistent session');
   // A long scroll used to spend WebKit's History budget on offsets. The
   // very next tab activation must still work without waiting for a cooldown.
@@ -263,6 +292,9 @@ async function exercise() {
   const radius = parseFloat(getComputedStyle(recap).borderTopLeftRadius);
   check(radius > 0 && radius < 30 && radius < recap.offsetHeight / 3, 'Capsule-shaped recap');
   check(document.querySelectorAll('.phone-recap').length === 75, 'Missing verified days');
+  const pairs = [...document.querySelectorAll('.phone-recap')].map(node =>
+    node.style.getPropertyValue('--card-start') + node.style.getPropertyValue('--card-end'));
+  check(new Set(pairs).size === 75, 'Repeated recap glass on the 75-day archive');
   if (active) {
     // ready() intentionally skips lazy images, including the recap artwork.
     await waitFor(() => recap.querySelector('img')?.naturalWidth > 0, 'visible recap artwork');
@@ -275,6 +307,10 @@ async function exercise() {
   }
   scrollTo({top: 0, behavior: 'instant'});
   await settle();
+  if (active) {
+    clearGlass('.type-daily .overview-type-trigger');
+    await fetch('/capture-overview-dark');
+  }
   for (const route of ['history', 'actions', 'history', 'overview']) {
     const button = dock.querySelector('[data-mobile-tab="' + route + '"]');
     button.click();
@@ -298,6 +334,7 @@ async function exercise() {
       await ready();
       await material('.mobile-ios-tabbar');
       const totals = getComputedStyle(select('.finance-page .finance-summary'));
+      clearGlass('.finance-page .finance-summary');
       check(parseFloat(totals.borderTopWidth) === 0 && parseFloat(totals.borderLeftWidth) === 0,
             'Desktop highlight on the finance summary');
       const inset = getComputedStyle(select('#app'), '::before');
@@ -308,6 +345,7 @@ async function exercise() {
       const gradients = new Set();
       for (const [day, share] of [['12', 72], ['11', 60], ['10', 28], ['09', 40]]) {
         const card = select('[data-finance-day-card$="-' + day + '"]');
+        check(getComputedStyle(card).backgroundImage.includes('radial-gradient'), 'Missing day card gradient');
         const track = card.querySelector('.finance-day-card-bar');
         const fill = track.querySelector('i');
         const gradient = getComputedStyle(fill).backgroundImage;
@@ -324,12 +362,15 @@ async function exercise() {
       check(gradients.size === 2, 'Expense and income share bars need different gradients');
       await fetch(dark ? '/capture-finance-dark' : '/capture-finance');
     }
-    await appearance(true);
     dock.querySelector('[data-mobile-tab="history"]').click();
     await waitFor(() => select('.history-record'), 'reading history');
     await ready();
     const title = select('.history-record-title');
     readingSize(title.classList.contains('is-period-title') ? select('.history-record-excerpt') : title);
+    checkHistoryBadges(false);
+    await fetch('/capture-history');
+    await appearance(true);
+    checkHistoryBadges(true);
     await fetch('/capture-history-dark');
   }
   dock.querySelector('[data-mobile-tab="date-marks"]').click();

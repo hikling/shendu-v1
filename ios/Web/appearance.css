@@ -279,7 +279,6 @@
   :is(.finance-page, .finance-image-dialog) :is(.is-income, .kind-income, .finance-stat-income) { --amount-ink: var(--night-ok); }
   :is(.finance-page, .finance-image-dialog) :is(.is-refund, .kind-refund) { --amount-ink: #97deee; }
   .finance-page .finance-stat-balance { --amount-ink: var(--night-info); }
-  .finance-page .finance-summary { background: var(--m-glass-surface); }
   .finance-page .finance-day-detail-list .finance-entry-dot::before { color: var(--m-ink); }
 
   #app .finance-pie-empty-ring,

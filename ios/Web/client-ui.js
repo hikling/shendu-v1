@@ -1,6 +1,7 @@
 // The iPhone bundle imports this entry in place of the desktop UI entry.
 // Keep the shared controls for forms, dialogs, calendars, menus and charts.
 import * as ui from '../../shendu/public/ui/shadcn.js';
+import {periodIndex, tintCard} from './card-palettes.js';
 export * from '../../shendu/public/ui/shadcn.js';
 
 function prepareShell(shell) {
@@ -57,6 +58,24 @@ export function renderMarkup(container, html) {
   if (container.matches('[data-date-contents], [data-finance-entries]')) {
     ui.disposeUi(container);
     container.innerHTML = html;
+    if (container.hasAttribute('data-finance-entries')) {
+      for (const card of container.querySelectorAll('.finance-day-card[data-finance-day-card]')) {
+        tintCard(card, 'daily', periodIndex(card.dataset.financeDayCard));
+      }
+      const spread = container.querySelector('[data-finance-month-detail]');
+      if (spread) {
+        const month = periodIndex(spread.dataset.financeMonthDetail);
+        spread.querySelectorAll('.finance-spread-day').forEach((card, i) => {
+          // The annual renderer currently supplies only the generated month/day
+          // stamp. Filtering out an earlier date must not recolour the others.
+          const stamp = card.querySelector('.finance-spread-day-stamp');
+          const date = card.dataset.financeDayCard || stamp?.querySelector('time[datetime]')?.dateTime ||
+            stamp?.querySelector('strong')?.textContent;
+          const day = Number(date?.match(/\d+/g)?.at(-1));
+          tintCard(card, 'history', month + (day >= 1 && day <= 31 ? day : i + 1));
+        });
+      }
+    }
     // Leave creation, retry and form controls outside the read-only lists
     // with their normal adapters. Row actions use the page's event handler.
     for (const list of container.querySelectorAll('.date-mark-list, .finance-day-detail-list, .finance-day-group')) {

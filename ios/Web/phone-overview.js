@@ -1,5 +1,5 @@
 import {overviewDateParts, overviewRecordExcerpt} from '../../shendu/public/overview-reel.js';
-import {recapPalette, recapScene, sceneDefinitions} from './recap-scenes.js';
+import {horizonLabel, recapPalette, recapScene, sceneDefinitions} from './recap-scenes.js';
 
 // Reuse the overview's verified selection, including its period de-duplication.
 // Daily, 90-day and decision dates are civil days. Week/month/year keys are not, so use
@@ -73,10 +73,7 @@ export function createPhoneRecaps({records, types, artwork, formatDate, summary,
     return header + `<button type="button" class="phone-recap" data-recap-index="${index}" data-recap-kind="${esc(first.type)}"
         data-recap-scene="${name}" style="--card-start:${glass[0]};--card-end:${glass[1]};--badge-ink:${badge.ink};--badge-night:${badge.night}"${items.length > 1 ? ' aria-haspopup="dialog"' : ''}>
       ${when}
-      <span class="phone-recap-kinds">
-        <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 28 28"><use href="#horizon-${name}"/></svg>
-        <span>${tags}</span>
-      </span>
+      ${horizonLabel(name, tags)}
       <strong class="phone-recap-copy">${esc(excerpt(first))}</strong>
       ${arrows}
       ${pic ? recapScene(name, esc(pic.src)) : ''}

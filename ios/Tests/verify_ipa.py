@@ -61,7 +61,7 @@ def verify(ipa, client_dir=None):
         source = Path(__file__).resolve().parents[1] / "Shendu" / "Fluid.js"
         require(bundle.read(prefix + "Fluid.js").replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"),
                 "Wrong performance script")
-        require((info["CFBundleShortVersionString"], str(info["CFBundleVersion"])) == ("1.1.14", "16"),
+        require((info["CFBundleShortVersionString"], str(info["CFBundleVersion"])) == ("1.1.15", "17"),
                 "Wrong iPhone client version")
         resources = {item[len(prefix + "Client/"):] for item in names if item.startswith(prefix + "Client/")}
         require(resources == {"Client.js", "Viewport.js", "GlassChrome.js", "Rules.json", "licenses.txt"},
@@ -77,6 +77,7 @@ def verify(ipa, client_dir=None):
         for marker in ("data-ios-material", "--review-exit-size", "mobile-ios-tabbar", "phone-chapter-picker", "phone-recaps", "--m-overlay-blur",
                        "/.shendu/iphone-settings", "data-ios-editing", "data-ios-keyboard", "#verify-form", "prefers-color-scheme: dark",
                        "phone-recap-kinds", "data-recap-scene", "--date-wash", "--card-start", "--m-bevel", "--review-exit-top",
+                       "--m-glass-clear", "history-disc", "--badge-night", "--card-end",
                        "data:image/svg+xml;base64,", "shenduClient", "shenduCache", "shenduReceiptVision",
                        "/api/finance/receipts/index", "cacheEpoch", "journal-v1", "ledger-v1:"):
             require(marker in script, "Missing iPhone behavior " + marker)

@@ -93,7 +93,7 @@ for mode in smooth original; do
   if [[ "$mode" == smooth ]]; then
     # The same live document must adopt system colors, including while a
     # dialog is open. The fixture keeps each scene mounted until the shot.
-    for scene in reminder recaps recaps-dark finance-dark finance history-dark anniversaries-dark anniversaries \
+    for scene in reminder overview recaps recaps-dark overview-dark finance-dark finance history history-dark anniversaries-dark anniversaries \
                  avatars avatars-dark editor-dark editor back-scrolled review-dark review chapters; do
       marker="$tmp/capture-$scene"
       for i in {1..180}; do
@@ -105,7 +105,7 @@ for mode in smooth original; do
       # Change appearance after recording this state. The next capture
       # request is sent only once WebKit has rendered the new palette.
       case "$scene" in
-        recaps|finance|avatars|editor) xcrun simctl ui "$device" appearance dark ;;
+        recaps|history|avatars|editor) xcrun simctl ui "$device" appearance dark ;;
         finance-dark|anniversaries-dark|editor-dark|review-dark) xcrun simctl ui "$device" appearance light ;;
       esac
       touch "$marker.done"

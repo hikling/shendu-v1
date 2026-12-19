@@ -180,10 +180,7 @@
     min-height: 0;
     align-content: start;
     gap: 7px;
-    background:
-      radial-gradient(ellipse 76% 104% at 110% -12%, #ffffff6b 25%, transparent 79%),
-      radial-gradient(ellipse 72% 90% at 86% 0%, color-mix(in srgb, var(--m-edge) 7%, transparent), transparent 82%),
-      var(--m-glass-surface);
+    background: var(--m-glass-clear);
   }
   .finance-page .finance-summary .finance-stat {
     min-width: 0;

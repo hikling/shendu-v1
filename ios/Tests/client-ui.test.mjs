@@ -6,6 +6,33 @@ import {installShell} from '../Web/shell.js';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
+test('daily ledger tints follow the date across filtering and expansion, including the last week of a long month', t => {
+  const {doc} = page(t);
+  const ledger = doc.createElement('section');
+  ledger.setAttribute('data-finance-entries', '');
+  doc.body.append(ledger);
+  const month = Array.from({length: 31}, (_, i) => '2026-12-' + String(i + 1).padStart(2, '0'));
+  const render = dates => {
+    renderMarkup(ledger, '<div data-ui-native>' + dates.map(date =>
+      `<button class="finance-day-card" data-finance-day-card="${date}"></button>`).join('') + '</div>');
+    return [...ledger.querySelectorAll('button')].map(card =>
+      ['--card-start', '--card-end'].map(name => card.style.getPropertyValue(name)).join(' '));
+  };
+  const colors = render(month);
+  assert.equal(new Set(colors).size, month.length);
+  assert.deepEqual(render([month[30], month[1]]), [colors[30], colors[1]]);
+  const annual = dates => {
+    renderMarkup(ledger, '<section data-finance-month-detail="2026-12" data-ui-native>' +
+      dates.map(date => `<section class="finance-spread-day"><div class="finance-spread-day-stamp">
+        <strong>12月${Number(date.slice(-2))}日</strong><small>3 笔流水</small></div>
+        <strong>¥23.00</strong></section>`).join('') + '</section>');
+    return [...ledger.querySelectorAll('.finance-spread-day')].map(card => card.style.cssText);
+  };
+  const spread = annual(month);
+  assert.equal(new Set(spread).size, 31);
+  assert.deepEqual(annual([month[30], month[1]]), [spread[30], spread[1]]);
+});
+
 test('date list refreshes keep formatted counts, ordinary dates and user text intact', t => {
   const {doc} = page(t);
   const dates = doc.createElement('section');

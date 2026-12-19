@@ -1,3 +1,6 @@
+import {tintCard} from './card-palettes.js';
+import {decorateHistoryStatus, installHistoryBadges} from './recap-scenes.js';
+
 // Phone-only additions to the mounted archive. The native filters, record
 // buttons and eligibility checks keep their original owners.
 const glyphs = {
@@ -118,15 +121,25 @@ export function syncPhoneArchives({records, root = document}) {
   if (!page) return;
   page.addEventListener('click', rememberPosition, true);
   syncFilters(page);
-  const byId = new Map(records.map(record => [record.id, record]));
+  const history = page.classList.contains('history-page');
+  if (history) installHistoryBadges(page);
+  // Use the complete record set, never the filtered result or the DOM index.
+  const byId = new Map(records.map((record, i) => [record.id, i]));
   for (const link of page.querySelectorAll('[data-open-record]')) {
     const card = link.closest('.history-record,.action-archive-card');
-    const record = byId.get(link.dataset.openRecord);
+    const index = byId.get(link.dataset.openRecord);
+    const record = records[index];
     if (!card || !record || card.querySelector('.phone-archive-icon')) continue;
+    const surface = history ? 'history' : record.status === 'verified' ? 'daily' : 'weekly';
+    tintCard(card, surface, records.length - 1 - index);
     icon(card.querySelector('.history-category'), record.type);
-    const status = card.querySelector('.history-status,.action-state');
+    if (history) {
+      decorateHistoryStatus(card.querySelector('.history-status'), record.status);
+      continue;
+    }
+    const status = card.querySelector('.action-state');
     icon(status, status?.matches('.verified,.completed') ? 'checked' : status?.matches('.overdue') ? 'overdue' : 'clock');
-    if (card.matches('.action-archive-card')) actionDetails(card, record);
+    actionDetails(card, record);
   }
 }
 

@@ -1,66 +1,13 @@
-/* Only independent surfaces take colour. Keep input wells, the native bars,
-   illustrations and the 20% page fields independent of the card glass. */
+/* Dynamic lists receive their colours once, at render time. Keep the two
+   neutral summaries and the web-matched anniversary covers independent. */
 @media screen {
-  /* A recap receives its own pair from the illustration in recap-scenes.js.
-     Date cards instead use the exact web cover stops in phone-pages.css. */
-  .type-daily .overview-type-trigger, .type-yearly .phone-entry img,
-  .actions-section:not(.actions-section-pending) .action-archive-card:nth-child(4n),
-  [data-review-type="decision"] .daily-prompt:nth-of-type(4n) {
-    --card-start: #ffc4ef; --card-end: #cd92df;
-  }
-  .type-weekly .phone-entry img, .history-record:nth-child(5n + 4),
-  .finance-day-card:nth-child(4n + 3), .finance-spread-day:nth-child(4n + 3),
-  .actions-section:not(.actions-section-pending) .action-archive-card:nth-child(4n + 2),
-  .daily-flow:not([data-review-type]) .daily-prompt:nth-of-type(4n + 3),
-  [data-review-type="quarterly"] .daily-prompt:nth-of-type(4n + 1),
-  [data-review-type="decision"] .daily-prompt:nth-of-type(4n + 2) {
-    --card-start: #ffccd8; --card-end: #fa93b5;
-  }
-  .type-monthly .phone-entry img,
-  .finance-day-card:nth-child(4n), .finance-spread-day:nth-child(4n),
-  :is([data-review-type="weekly"], [data-review-type="quarterly"]) .daily-prompt:nth-of-type(4n + 3) {
-    --card-start: #eaf485; --card-end: #a2db72;
-  }
-  .type-quarterly .phone-entry img,
-  .finance-day-card:nth-child(4n + 1), .finance-spread-day:nth-child(4n + 1),
-  .actions-section-pending .action-archive-card:nth-child(even),
-  .actions-section:not(.actions-section-pending) .action-archive-card:nth-child(4n + 1),
-  .daily-flow:not([data-review-type]) .daily-prompt:nth-of-type(4n + 2),
-  :is([data-review-type="monthly"], [data-review-type="decision"]) .daily-prompt:nth-of-type(4n + 1) {
-    --card-start: #e2c0ff; --card-end: #ac91f2;
-  }
-  .type-decision .phone-entry img, .history-record:nth-child(5n),
-  [data-review-type="yearly"] .daily-prompt:nth-of-type(4n + 1) {
-    --card-start: #bef2a4; --card-end: #80d690;
-  }
-  .finance-summary, .finance-spread-overview, .history-record:nth-child(5n + 1),
-  .daily-flow:not([data-review-type]) .daily-prompt:nth-of-type(4n + 1),
-  :is([data-review-type="yearly"], [data-review-type="quarterly"]) .daily-prompt:nth-of-type(4n) {
-    --card-start: #ffdea2; --card-end: #ffac91;
-  }
-  .history-record:nth-child(5n + 3),
-  .finance-day-card:nth-child(4n + 2), .finance-spread-day:nth-child(4n + 2),
-  :is([data-review-type="quarterly"], [data-review-type="yearly"]) .daily-prompt:nth-of-type(4n + 2) {
-    --card-start: #ffe69a; --card-end: #ffc16d;
-  }
-  .history-record:nth-child(5n + 2), .date-marks-upcoming,
-  [data-review-type="weekly"] .daily-prompt:nth-of-type(4n + 1),
-  [data-review-type="monthly"] .daily-prompt:nth-of-type(4n + 2),
-  [data-review-type="yearly"] .daily-prompt:nth-of-type(4n + 3) {
-    --card-start: #a3f0de; --card-end: #70d9c0;
-  }
-  .actions-section-pending .action-archive-card:nth-child(odd),
-  :is([data-review-type="weekly"], [data-review-type="monthly"]) .daily-prompt:nth-of-type(4n) {
-    --card-start: #a4f2e6; --card-end: #87d3fa;
-  }
-  .actions-section:not(.actions-section-pending) .action-archive-card:nth-child(4n + 3),
-  [data-review-type="weekly"] .daily-prompt:nth-of-type(4n + 2),
-  :is([data-review-type="monthly"], [data-review-type="decision"]) .daily-prompt:nth-of-type(4n + 3) {
-    --card-start: #abd9ff; --card-end: #88bcfa;
-  }
-  .daily-flow:not([data-review-type]) .daily-prompt:nth-of-type(4n) {
-    --card-start: #c8b5ff; --card-end: #ce8ff7;
-  }
+  .type-weekly .phone-entry img { --card-start: #ffddae; --card-end: #f379ad; }
+  .type-monthly .phone-entry img { --card-start: #f5f38b; --card-end: #86d56b; }
+  .type-quarterly .phone-entry img { --card-start: #ffb9d5; --card-end: #8689eb; }
+  .type-yearly .phone-entry img { --card-start: #ffed97; --card-end: #df75c0; }
+  .type-decision .phone-entry img { --card-start: #d7bdff; --card-end: #b4d957; }
+  .date-marks-upcoming { --card-start: #a3f0de; --card-end: #70d9c0; }
+  .finance-spread-overview { --card-start: #ffdea2; --card-end: #ffac91; }
 }
 
 /* No per-row filters or scroll work. Older WebKit keeps its original glass.
@@ -88,7 +35,7 @@
       --card-mist: radial-gradient(ellipse 72% 54% at 28% 48%, #ffffff26, transparent 89%);
     }
     .finance-page :is(.finance-day-card, .finance-spread-day) {
-      --card-left: 24%;
+      --card-left: 32%;
       --card-right: 39%;
       --card-first: 78% 115% at -10% 95%;
       --card-second: 110% 130% at 104% -8%;
@@ -105,9 +52,9 @@
       --card-left: 27%;
       --card-right: 29%;
     }
-    #app #main-content :is(.type-daily .overview-type-trigger, .overview-type-card:not(.type-daily) .phone-entry img,
+    #app #main-content :is(.overview-type-card:not(.type-daily) .phone-entry img,
         .phone-recap, .daily-prompt, .history-record, .action-archive-card, .date-marks-upcoming,
-        .finance-summary, .finance-day-card, .finance-spread-day, .finance-spread-overview) {
+        .finance-day-card, .finance-spread-day, .finance-spread-overview) {
       --card-glass: var(--glass-noise, none), var(--card-sheen), var(--card-mist),
         radial-gradient(ellipse var(--card-first, 94% 105% at 5% -12%),
           color-mix(in srgb, var(--card-start) var(--card-left), transparent), transparent 78%),

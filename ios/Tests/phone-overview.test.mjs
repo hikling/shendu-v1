@@ -119,7 +119,7 @@ test('twelve illustrated day cards keep their palette, scenery and action when a
     assert.equal(root.querySelectorAll('[id^="horizon-"]').length, Math.min(days.length, 12));
     const pairs = new Set([...root.querySelectorAll('button.phone-recap')].map(card =>
       ['--card-start', '--card-end'].map(name => card.style.getPropertyValue(name)).join(' ')));
-    assert.equal(pairs.size, Math.min(days.length, 12));
+    assert.equal(pairs.size, days.length, 'Repeating a landscape must not repeat its glass');
     return [...root.querySelectorAll('button.phone-recap')].map(card => {
       const scene = card.querySelector('.phone-recap-scene[aria-hidden="true"]');
       const name = scene.dataset.scene;

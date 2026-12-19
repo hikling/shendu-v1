@@ -23,6 +23,33 @@ function fixture(t, markup) {
   };
 }
 
+test('history keeps status text and one noninteractive horizon per record, with only three shared symbols', t => {
+  const states = [['draft', '草稿'], ['completed', '已完成'], ['verified', '已验证']];
+  const rows = Array.from({length: 75}, (_, i) => ({id: String(i), type: 'daily', status: states[i % 3][0]}));
+  const html = row => `<button class="history-record" data-open-record="${row.id}">
+    <span class="history-category">每日复盘</span><span class="history-status ${row.status}">
+    <i aria-hidden="true"></i>${states[Number(row.id) % 3][1]}</span></button>`;
+  const {root, find} = fixture(t, `<section class="history-page"><div id="history-record-grid">${rows.map(html).join('')}</div></section>`);
+  const sync = () => syncPhoneArchives({root, records: rows});
+  sync();
+  sync();
+  const styles = [...root.querySelectorAll('.history-record')].map(card => card.style.cssText);
+  assert.equal(new Set(styles).size, 75);
+  for (const [state, text] of states) {
+    const badge = find('.history-status.' + state + ' .phone-recap-kinds');
+    assert.equal(badge.textContent.trim(), text);
+    const ref = badge.querySelector('svg[aria-hidden="true"][focusable="false"] use').getAttribute('href');
+    assert.ok(find(ref + ' .recap-sun') && find(ref + ' .recap-night'));
+    assert.equal(badge.querySelector('button,a,[tabindex],i'), null);
+  }
+  assert.equal(root.querySelectorAll('.phone-recap-kinds').length, 75);
+  find('#history-record-grid').innerHTML = html(rows[34]);
+  sync();
+  assert.equal(find('.history-record').style.cssText, styles[34]);
+  assert.equal(root.querySelectorAll('[id^="horizon-"]').length, 3);
+  assert.equal(root.querySelectorAll('filter').length, 0);
+});
+
 function action({id, status}) {
   const verified = status === 'verified';
   return `<article class="action-archive-card">
@@ -101,7 +128,9 @@ test('phone filters keep search focus, native select values and record IDs acros
   assert.equal(root.querySelectorAll('.phone-history-filter').length, 1);
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');
   assert(toggle.classList.contains('is-set'));
-  assert.equal(root.querySelectorAll('.history-record .phone-archive-icon').length, 2);
+  assert.equal(root.querySelectorAll('.history-record .history-category .phone-archive-icon').length, 1);
+  assert.equal(root.querySelectorAll('.history-record .phone-recap-kinds use').length, 1);
+  assert.equal(root.querySelectorAll('.phone-recap-paints').length, 1);
   assert.equal(find('[data-open-record]').dataset.openRecord, 'second');
   assert.equal(root.ownerDocument.activeElement, search);
   assert.equal(search.selectionStart, 1);

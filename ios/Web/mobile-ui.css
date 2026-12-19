@@ -323,6 +323,9 @@
   }
 
   body.sd-surface {
+    /* Resolve on body so the system appearance supplies the pane color.
+       The two headline cards use the glass opacity without a painted sheen. */
+    --m-glass-clear: var(--glass-bg-strong);
     --m-title: 640 clamp(25px, 7.2vw, 29px)/1.34 var(--display-songti);
     --m-section: 650 clamp(18px, 4.9vw, 20px)/1.45 var(--display-songti);
     --m-label: 500 13px/1.55 var(--mobile-sans);
@@ -551,6 +554,7 @@
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   :root, body.sd-surface {
     --m-glass-surface: #f9fbfd;
+    --m-glass-clear: var(--m-glass-surface);
     --m-glass-elevated: #fff;
     --m-glass-tray: #f6f9fc;
     --m-glass-well: #fff;
@@ -680,9 +684,7 @@
   }
   .overview-page .type-daily .overview-type-trigger {
     border-radius: 26px;
-    background:
-      radial-gradient(ellipse 65% 125% at 98% 103%, #6cbbad26 0%, transparent 67%),
-      var(--m-glass-surface);
+    background: var(--m-glass-clear);
   }
   .overview-type-card.type-daily .phone-entry {
     position: relative;
