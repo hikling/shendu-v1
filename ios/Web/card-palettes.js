@@ -1,5 +1,5 @@
-// The first stop lights the reading edge, the second pools at the far edge.
-// Exclude the page's own field colours from BOTH stops.
+// The second colour sets the hue of the wash, the first adds variation.
+// Keep both colours distinct from the page background.
 const tones = {
   rose:      ['#ffb9d5', '#f379ad'],
   apricot:   ['#ffd596', '#ff9f65'],
@@ -34,7 +34,7 @@ const decks = {
   decision: ['coral', 'iris', 'mist', 'berry', 'apricot', 'lilac', 'rose', 'blue', 'melon', 'orchid', 'pool', 'plum']
 };
 
-// Advance the two ends independently. For twelve hues this visits all 144
+// Advance the two colours independently. For twelve hues this visits all 144
 // pairs before repeating (the two strides have determinant 19, coprime to 12).
 export function cardColors(surface, index) {
   const deck = decks[surface];

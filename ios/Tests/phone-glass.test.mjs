@@ -75,14 +75,33 @@ test('the screen palette works even if WebKit does not recognize a transparency 
   const card = doc.querySelector('.phone-recap');
   const fill = rules.find(rule => rule.selectorText && card.matches(rule.selectorText) &&
     rule.style.getPropertyValue('--card-glass'));
-  for (const stop of ['--card-start', '--card-end']) {
-    assert.ok(fill.style.getPropertyValue('--card-glass').includes(stop));
-  }
+  const value = name => fill.style.getPropertyValue(name).replace(/,\s*/g, ', ');
+  assert.equal(value('--card-mix'), 'color-mix(in srgb, var(--card-end) 81%, var(--card-start))');
+  assert.equal(value('--card-wash'), 'color-mix(in srgb, var(--card-mix) var(--card-strength), transparent)');
+  assert.equal(value('--card-glass'), 'linear-gradient(118deg, var(--card-wash), transparent 94%), var(--card-base)');
   assert.equal(fill.style.background, 'var(--card-opaque, var(--card-glass))');
   const solid = rules.find(rule => rule.conditionText?.includes('prefers-reduced-transparency: reduce'));
   assert.ok(solid.conditionText.includes('forced-colors: active'));
   const override = [...solid.cssRules].find(rule => doc.body.matches(rule.selectorText));
   assert.equal(override.style.getPropertyValue('--card-opaque'), 'var(--m-glass-surface)');
+});
+
+test('the single card wash and recap scenery soften together in dark mode', t => {
+  const {add} = fixture(t, '');
+  const sheet = add([css('../Web/card-glass.css'), phone, css('../Web/appearance.css')].join('\n')).sheet;
+  function values(group, night = false) {
+    return [...group.cssRules].flatMap(rule => {
+      const dark = night || Boolean(rule.conditionText?.includes('prefers-color-scheme: dark'));
+      if (rule.cssRules?.length) return values(rule, dark);
+      const strength = rule.style?.getPropertyValue('--card-strength');
+      if (strength) return [{dark, strength}];
+      if (rule.selectorText === '.phone-recap-scene > svg') return [{dark, opacity: Number(rule.style.opacity)}];
+      return [];
+    });
+  }
+  const layers = values(sheet);
+  assert.deepEqual(layers.filter(item => item.strength), [{dark: false, strength: '14%'}, {dark: true, strength: '7%'}]);
+  assert.deepEqual(layers.filter(item => 'opacity' in item), [{dark: false, opacity: .365}, {dark: true, opacity: .29}]);
 });
 
 test('iPhone date totals share a baseline and reserve the accent for digits at 320pt', t => {

@@ -111,12 +111,22 @@ function clearGlass(selector) {
         style.backgroundColor !== 'rgba(0, 0, 0, 0)', 'Expected neutral glass on ' + selector);
 }
 
+function checkCardWash(card, dark) {
+  const style = getComputedStyle(card);
+  const image = style.backgroundImage;
+  check(image.startsWith('linear-gradient(') && image.match(/gradient\(/g).length === 1 &&
+        style.getPropertyValue('--card-strength').trim() === (dark ? '7%' : '14%') &&
+        style.boxShadow.includes('inset'), 'Expected one soft wash and a raised edge on ' + card.className);
+}
+
 function checkHistoryBadges(dark) {
   const states = {draft: '草稿', completed: '已完成', verified: '已验证'};
   for (const [status, label] of Object.entries(states)) {
     const node = select('.history-status.' + status + ' .phone-recap-kinds');
     check(node && node.textContent.trim() === label, 'Missing history label ' + status);
-    const card = node.closest('.history-record').getBoundingClientRect();
+    const record = node.closest('.history-record');
+    checkCardWash(record, dark);
+    const card = record.getBoundingClientRect();
     const icon = node.querySelector('svg').getBoundingClientRect();
     const box = node.getBoundingClientRect();
     const sky = document.querySelector(node.querySelector('use').getAttribute('href'));
@@ -165,9 +175,9 @@ function checkRecap(card) {
         (getComputedStyle(scene.querySelector('.recap-sun')).display === 'none') === night &&
         (getComputedStyle(scene.querySelector('.recap-night')).display !== 'none') === night,
         'Missing or clipped horizon label or wrong sun/moon');
-  const surface = getComputedStyle(card);
-  check(surface.backgroundImage.includes('radial-gradient') && surface.backgroundImage.includes('linear-gradient') &&
-        surface.boxShadow.includes('inset'), 'Flat recap without reflections or a raised edge');
+  checkCardWash(card, night);
+  const scenery = getComputedStyle(card.querySelector('.phone-recap-scene > svg'));
+  check(Math.abs(parseFloat(scenery.opacity) - (night ? .29 : .365)) < .001, 'Wrong recap scenery opacity');
   const next = arrows.getBoundingClientRect(), picture = art.getBoundingClientRect();
   const excerpt = copy.getBoundingClientRect();
   const dateType = getComputedStyle(date);
@@ -197,10 +207,7 @@ function checkRecap(card) {
   }
   check(outlines.size === 12 && filters.size === 12 && colors.size === 12,
         'Missing distinct scenery or inks for illustrated days');
-  check(surfaces.size === 12,
-        'Expected 12 recap backgrounds, got ' + surfaces.size +
-        ' (tint ' + surface.getPropertyValue('--card-left').trim() +
-        ', opaque ' + Boolean(surface.getPropertyValue('--card-opaque')) + ')');
+  check(surfaces.size === 12, 'Expected 12 recap backgrounds, got ' + surfaces.size);
 }
 
 async function checkNativeCache(firstLaunch) {
@@ -345,7 +352,7 @@ async function exercise() {
       const gradients = new Set();
       for (const [day, share] of [['12', 72], ['11', 60], ['10', 28], ['09', 40]]) {
         const card = select('[data-finance-day-card$="-' + day + '"]');
-        check(getComputedStyle(card).backgroundImage.includes('radial-gradient'), 'Missing day card gradient');
+        checkCardWash(card, dark);
         const track = card.querySelector('.finance-day-card-bar');
         const fill = track.querySelector('i');
         const gradient = getComputedStyle(fill).backgroundImage;

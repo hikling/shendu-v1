@@ -136,7 +136,7 @@
   #app .overview-page .phone-daily-action { background: #85dfce; color: #092e2c; }
   #toast-root [data-sonner-toast].sd-toast { background: #20313bf7; }
 
-  .phone-recap-scene > svg { opacity: .54; }
+  .phone-recap-scene > svg { opacity: .29; }
   .phone-recap-arrows path:nth-child(1) { stroke: #75e1c4; }
   .phone-recap-arrows path:nth-child(2) { stroke: #80c8ff; }
   .phone-recap-arrows path:nth-child(3) { stroke: #c5acff; }
