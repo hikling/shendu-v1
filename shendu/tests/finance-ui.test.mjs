@@ -411,6 +411,50 @@ test('monthly finance ledger omits range selector and links cleanly to the dedic
   assert.equal(form.elements.text,field);assert.equal(field.value,'30 尚未入账');assert.equal(f.calls.some(call=>call.args.method==='POST'),false);
 });
 
+for(const annual of [false,true])test(`a failed ${annual?'year':'month'} switch clears the previous summary and entries and retries the chosen period`,async()=>{
+  const previous={id:'old',date:'2026-11-15',kind:'expense',categoryId:'food',purpose:'午餐',amountCents:12345,receiptIds:[]};
+  const target=annual?'year=2025':'month=2026-10',nextDate=annual?'2025-10-01':'2026-10-01';
+  let rejectRead,fail=true;
+  const f=fixture({annual,initialEntries:[previous,{...previous,id:'new',date:nextDate,amountCents:789}],handler:path=>{
+    if(fail&&path===`/api/finance?${target}`)return new Promise((resolve,reject)=>{rejectRead=reject});
+    if(path==='/api/finance?date=2026-11-15')return Promise.reject(new Error('旧日期暂时离线'));
+  }});
+  await flush();
+  const summary=$('[data-finance-summary]',f.root),card=annual?'[data-finance-month-card]':'[data-finance-day-card]';
+  const draft=annual?null:input($('[data-finance-create]',f.root),'text','6 早餐');
+  assert.match(summary.textContent,/123\.45/);
+  $(card,f.root).click();await flush();
+  $(annual?'[data-finance-year-prev]':'[aria-label="上个月"]',f.root).click();await flush();
+  assert.doesNotMatch(summary.textContent,/123\.45/);
+  assert.equal($(card,f.root),null);
+  assert.equal($('[data-finance-ledger-meta]',f.root).textContent,'');
+  assert.equal($('[data-finance-year-month]',f.root),null);
+  if(!annual)assert.equal($('[data-finance-day-retry]',f.root).hidden,true);
+  rejectRead(new Error('暂时离线'));await flush();
+  assert.equal($(card,f.root),null);
+  assert.match($('[data-finance-status]',f.root).textContent,/暂时离线/);
+  fail=false;$('[data-finance-retry]',f.root).click();await flush();
+  assert.match(summary.textContent,/7\.89/);
+  assert.ok($(card,f.root));
+  assert.equal(f.calls.filter(call=>call.path===`/api/finance?${target}`).length,2);
+  if(!annual){
+    assert.equal($('[data-finance-create]',f.root).elements.text,draft);
+    assert.equal(draft.value,'6 早餐');
+    assert.equal(f.calls.filter(call=>call.path==='/api/finance?date=2026-11-15').length,1);
+  }
+});
+
+test('failed filter changes never show old matches or remove the valid period totals',async()=>{
+  const f=fixture({initialEntries:[{id:'expense',date:'2026-11-15',kind:'expense',categoryId:'food',purpose:'餐饮',amountCents:2500,receiptIds:[]}],
+    handler:path=>path.includes('kind=income')?Promise.reject(new Error('读取失败')):undefined});
+  await flush();
+  change($('[data-finance-filters]',f.root),'kind','income');await flush();
+  assert.equal($('[data-finance-day-card]',f.root),null);
+  assert.ok($('[data-finance-retry]',f.root));
+  assert.match($('[data-finance-summary]',f.root).textContent,/25\.00/);
+  assert.match($('[data-finance-month-pie]',f.root).textContent,/25\.00/);
+});
+
 test('a stale annual-list response cannot overwrite a newer year or filter view',async()=>{
   let resolveOld;const f=fixture({annual:true,handler:path=>path==='/api/finance?year=2025'?new Promise(resolve=>{resolveOld=resolve}):undefined});await flush();
   $('[data-finance-year-prev]',f.root).click();await flush();assert.equal(typeof resolveOld,'function');
@@ -750,6 +794,21 @@ test('daily card progress bars reflect share of the monthly total rather than ma
   assert.match($('.finance-day-card-share',c15).textContent,/占本月收入.*25\.0%/);
   assert.equal($('.finance-day-card-bar>i',c10).style.width,'75%');
   assert.match($('.finance-day-card-share',c10).textContent,/占本月收入.*75\.0%/);
+});
+
+for(const annual of [false,true])test(`refunds in a different ${annual?'month':'day'} do not inflate spending shares`,async()=>{
+  const dates=annual?['2026-11-12','2026-10-20','2026-10-15','2026-09-11']:['2026-11-13','2026-11-12','2026-11-12','2026-11-11'];
+  const entries=[-1500,-1000,7000,4000].map((amount,i)=>({
+    id:String(i),date:dates[i],kind:amount<0?'refund':'expense',categoryId:'food',purpose:'午餐',amountCents:Math.abs(amount),receiptIds:[]
+  }));
+  const trend=entries.map(row=>({date:row.date,expenseCents:row.kind==='refund'?-row.amountCents:row.amountCents,spendingCents:row.kind==='refund'?0:row.amountCents}));
+  const result={entries,summary:{expenseCents:11000,refundCents:2500,netExpenseCents:8500},trend};
+  const f=fixture({annual,handler:path=>path.startsWith(annual?'/api/finance?year=':'/api/finance?month=')?result:undefined});
+  await flush();
+  const cards=$$(annual?'[data-finance-month-card]':'[data-finance-day-card]',f.root);
+  assert.equal(cards.length,3);
+  assert.match(cards[1].textContent,/占(?:本月|全年)支出.*60\.0%/);
+  assert.match(cards[2].textContent,/占(?:本月|全年)支出.*40\.0%/);
 });
 
 test('a mixed day shows spending category chips regardless of the entry order',async()=>{

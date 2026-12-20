@@ -74,6 +74,13 @@ function cropBox(row,{width,height}) {
   return [x,y,Math.min(width,Math.ceil(row.right+pad))-x,Math.min(height,Math.ceil(row.bottom+pad))-y];
 }
 
+function receiptDirection(text) {
+  if (/退款成功|已退款|退回金额/.test(text)) return 'refund';
+  if (/收款成功|已收款|已到账|转账收入|收入金额/.test(text)) return 'income';
+  if (/^(?:(?:交易状态|当前状态):?)?(?:支付|付款|扣款)成功/m.test(text)) return 'expense';
+  return '';
+}
+
 // The shared parser still owns calendar, merchant, category, cents and warning
 // handling. Pass only the strongest money fields to it; never pass a price
 // suppressed by a balance/discount label back to its general number matcher.
@@ -83,8 +90,7 @@ export async function interpretReceipt(scan,recheck) {
   const content = rows.map(row => row.value).join('\n');
   if (FAILED.test(content)) return {text:''};
   const payment = PAYMENT.test(content);
-  const direction = /退款成功|已退款|退回金额/.test(content) ? 'refund' :
-    /收款成功|已收款|已到账|转账收入|收入金额/.test(content) ? 'income' : '';
+  const direction = receiptDirection(content);
   const median = rows.map(row => row.h).sort((a,b) => a-b)[Math.floor((rows.length-1)/2)];
   const metadata = [], candidates = [];
   let blocked = false, explicit = 0;
@@ -151,9 +157,12 @@ export async function interpretReceipt(scan,recheck) {
     const checked = receiptRows(second);
     if (checked.length !== 1 || checked[0].confidence < .45) return null;
     const value = checked[0].value;
-    const exact = numberField(paymentField(value)?.amount ?? value);
+    const field = paymentField(value);
+    const exact = numberField(field?.amount ?? value);
     if (!exact || exact.corrected) return null;
-    if (exact.cents !== amount.cents || (exact.sign && amount.sign && exact.sign !== amount.sign) ||
+    const checkedKind = field?.kind || receiptDirection(value);
+    if ((checkedKind && checkedKind !== kind) || exact.cents !== amount.cents ||
+        (exact.sign && amount.sign && exact.sign !== amount.sign) ||
         (exact.sign === '+' && kind === 'expense') || (exact.sign === '-' && kind === 'income')) {
       return {text:'',amountConflict:true};
     }

@@ -42,7 +42,7 @@ function dayNumber(value){
   return Date.parse(`${value}T00:00:00Z`)/MILLISECONDS_PER_DAY;
 }
 
-function anniversaryInYear(date,year){
+export function anniversaryInYear(date,year){
   const monthDay=date.slice(5);
   const leap=year%4===0&&(year%100!==0||year%400===0);
   return `${year}-${monthDay==='02-29'&&!leap?'02-28':monthDay}`;

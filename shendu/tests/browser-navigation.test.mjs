@@ -149,6 +149,24 @@ test('direct review restoration resolves only a current-account record ID and mi
   assert.deepEqual(restore({route:'review',id:record.id}),{route:'review',id:record.id});assert.equal(opened[0].row,record);assert.equal(opened[0].forceNew,false);
   assert.deepEqual(restore({route:'review',id:randomUUID()}),{route:'history'});assert.deepEqual(pages,['history']);assert.equal(opened.length,1);assert.equal(messages.length,1);
   assert.deepEqual(restore({route:'review',type:'daily',period:'2026-11-16'}),{route:'review',type:'daily',period:'2026-11-16'});assert.equal(opened.at(-1).row,null);
+  const legacy={...record,id:'旧编号?#2025',routeId:randomUUID()};
+  state.records.push(legacy);
+  const target={route:'review',id:legacy.routeId};
+  assert.deepEqual(restore(parseBrowserRoute(browserRoutePath(target))),target);
+  assert.equal(opened.at(-1).row,legacy);
+  assert.equal(opened.at(-1).forceNew,false);
+  const uppercase={...record,id:'AA55AA55-BBBB-4CCD-8DEE-FFAABBCCDDEE',routeId:randomUUID()};
+  const bookmark=parseBrowserRoute('/review/'+uppercase.id.toLowerCase());
+  state.records.push(uppercase);
+  assert.deepEqual(restore(bookmark),{route:'review',id:uppercase.routeId});
+  assert.equal(opened.at(-1).row,uppercase);
+  const variant={...uppercase,id:'a'+uppercase.id.slice(1),routeId:randomUUID()};
+  state.records.push(variant);
+  assert.deepEqual(restore(bookmark),{route:'history'},'a folded bookmark cannot choose between two old records');
+  const canonical={...record,id:bookmark.id};
+  state.records.push(canonical);
+  assert.deepEqual(restore(bookmark),bookmark);
+  assert.equal(opened.at(-1).row,canonical);
 });
 
 test('login restores its deep link only after the owned account refresh succeeds',async()=>{

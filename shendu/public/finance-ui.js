@@ -100,6 +100,34 @@ function formatSharePct(rawPct){
   if(value<0.1)return '<0.1%';
   return `${value.toFixed(1)}%`;
 }
+function ledgerShares(cards,data,annual,filtered){
+  // The trend covers the entire period, including dates beyond the current page.
+  // Group before separating positive spending from net refunds.
+  const netByCard=new Map();
+  for(const point of data?.trend||[]){
+    const key=annual?point.date.slice(0,7):point.date;
+    netByCard.set(key,(netByCard.get(key)||0)+(Number(point.expenseCents)||0));
+  }
+  const sum=field=>cards.reduce((total,{info})=>total+info[field],0);
+  const total=field=>Number(data?.summary?.[field])||sum(field);
+  const nets=netByCard.size?[...netByCard.values()]:cards.map(({info})=>info.netExpenseCents);
+  // A filter or a split date can omit the refund paired with an expense. Use
+  // gross amounts on both sides in that case, never a different base per card.
+  const gross=filtered||cards.some(item=>item.partial)||(!netByCard.size&&data?.nextCursor&&!annual);
+  const spending=gross?total('expenseCents'):nets.reduce((sum,value)=>sum+Math.max(0,value),0);
+  const refunds=gross?total('refundCents'):nets.reduce((sum,value)=>sum+Math.max(0,-value),0);
+  const income=total('incomeCents'),period=annual?'全年':'本月';
+  return ({info})=>{
+    let shareLabel=`占${period}支出`,amount=gross?info.expenseCents:Math.max(0,info.netExpenseCents),base=spending;
+    if(info.tone==='is-income'){
+      shareLabel=`占${period}收入`;amount=info.incomeCents;base=income;
+    }else if(info.tone==='is-refund'){
+      shareLabel=`占${period}退款`;amount=gross?info.refundCents:-info.netExpenseCents;base=refunds;
+    }
+    const rawPct=base>0?Math.min(100,amount/base*100):0;
+    return {rawPct,shareLabel,barWidth:rawPct>0?Math.max(annual?3:2,Number(rawPct.toFixed(1))):0,pctText:formatSharePct(rawPct)};
+  };
+}
 function compactMoney(cents){
   const amount=Math.max(0,Number(cents)||0);
   if(!amount)return '';
@@ -111,9 +139,10 @@ function compactMoney(cents){
 
 function createWorkspace(container,options,mode='month'){
   const daily=mode==='daily',annual=mode==='annual';
-  let disposed=false,pending=false,loadOwner=null,storageOwner=null,data=null,storage=null,categories=[...DEFAULT_FINANCE_CATEGORIES],cursor=null;
+  let disposed=false,pending=false,loadOwner=null,storageOwner=null,data=null,storage=null,categories=[...DEFAULT_FINANCE_CATEGORIES],cursor=null,ledgerQuery=null;
   let importController=null,receiptModule=null,storageDialogOwner=null,lastMatchResult=null;
   let entries=[],draft={...blank(),...(options.draft||{})},searchTimer,periodController=null,quickRows=[],refreshQuick=null,dayPicker=null,monthPie=null,dayPie=null,yearPie=null,dayOwner=null,selectedDay='',chartMonth=null,expandedLedgerDay=null;
+  let cachedLedger=false;
   let expandedLedgerMonth=null,monthDetailRows=[],monthDetailCursor=null,monthDetailPartialDate=null,monthDetailLoading=false,monthDetailError='',monthDetailOwner=null;
   if(!draft.text&&(draft.expression||draft.purpose))draft.text=`${draft.expression} ${draft.purpose}`.trim();
   const aborter=new AbortController();
@@ -312,7 +341,7 @@ function createWorkspace(container,options,mode='month'){
   }
   async function loadAnnualMonthEntries(monthKey,append=false){
     if(!annual||!alive()||!monthKey)return;
-    if(!append&&!cursor){
+    if(!append&&!data?.nextCursor){
       monthDetailOwner=null;monthDetailLoading=false;monthDetailError='';monthDetailCursor=null;
       monthDetailRows=entries.filter(row=>String(row.date||'').startsWith(`${monthKey}-`));
       renderEntries();
@@ -356,39 +385,12 @@ function createWorkspace(container,options,mode='month'){
       expandedLedgerMonth=activeMonth;
       const activeIndex=activeMonth?monthCards.findIndex(item=>item.month===activeMonth):-1;
       const selected=activeIndex>=0?monthCards[activeIndex]:null;
-      const visibleTotals={netExpenseCents:0,positiveNetExpenseCents:0,expenseCents:0,incomeCents:0,refundCents:0};
       let peakMonthKey='',peakExpense=0;
       for(const item of monthCards){
-        visibleTotals.netExpenseCents+=item.info.netExpenseCents;
-        if(item.info.netExpenseCents>0){
-          visibleTotals.positiveNetExpenseCents+=item.info.netExpenseCents;
-          if(item.info.netExpenseCents>peakExpense){peakExpense=item.info.netExpenseCents;peakMonthKey=item.month}
-        }
-        visibleTotals.expenseCents+=item.info.expenseCents;visibleTotals.incomeCents+=item.info.incomeCents;visibleTotals.refundCents+=item.info.refundCents;
+        if(item.info.netExpenseCents>peakExpense){peakExpense=item.info.netExpenseCents;peakMonthKey=item.month}
       }
-      const summaryTotals=data?.summary||{};
-      const periodNetExpense=summaryTotals.netExpenseCents!=null?Number(summaryTotals.netExpenseCents)||0:visibleTotals.netExpenseCents;
-      const periodGrossExpense=summaryTotals.expenseCents!=null?Math.max(0,Number(summaryTotals.expenseCents)||0):visibleTotals.expenseCents;
-      const periodIncome=summaryTotals.incomeCents!=null?Math.max(0,Number(summaryTotals.incomeCents)||0):visibleTotals.incomeCents;
-      const periodRefund=summaryTotals.refundCents!=null?Math.max(0,Number(summaryTotals.refundCents)||0):visibleTotals.refundCents;
       const todayMonth=options.today().slice(0,7);
-      const shareOfMonth=(item)=>{
-        let rawPct=0,shareLabel='占全年支出';
-        if(item.info.tone==='is-expense'&&item.info.netExpenseCents>0){
-          const denom=periodNetExpense>0&&periodNetExpense>=item.info.netExpenseCents?periodNetExpense:Math.max(periodGrossExpense,visibleTotals.positiveNetExpenseCents,item.info.netExpenseCents);
-          rawPct=denom>0?Math.min(100,item.info.netExpenseCents/denom*100):0;
-        }else if(item.info.tone==='is-income'&&item.info.incomeCents>0){
-          const denom=periodIncome>0?periodIncome:visibleTotals.incomeCents;
-          rawPct=denom>0?Math.min(100,item.info.incomeCents/denom*100):0;
-          shareLabel='占全年收入';
-        }else if(item.info.tone==='is-refund'&&item.info.netExpenseCents<0){
-          const netRefund=Math.abs(item.info.netExpenseCents);
-          const denom=periodRefund>0&&periodRefund>=netRefund?periodRefund:Math.max(visibleTotals.refundCents,netRefund);
-          rawPct=denom>0?Math.min(100,netRefund/denom*100):0;
-          shareLabel='占全年退款';
-        }
-        return {rawPct,shareLabel,barWidth:rawPct>0?Math.max(3,Number(rawPct.toFixed(1))):0,pctText:formatSharePct(rawPct)};
-      };
+      const shareOfMonth=ledgerShares(monthCards,data,true,filters.kind||filters.q);
       const cols=monthCards.length===1?1:((globalThis.innerWidth||1200)<=880?1:2);
       const insertAfter=activeIndex>=0?Math.min(monthCards.length-1,Math.floor(activeIndex/cols)*cols+cols-1):-1;
       let detailHtml='';
@@ -481,7 +483,9 @@ function createWorkspace(container,options,mode='month'){
       return;
     }
     const groups=new Map();for(const entry of entries){if(!groups.has(entry.date))groups.set(entry.date,[]);groups.get(entry.date).push(entry)}
-    if(meta)meta.textContent=entries.length?`${cursor?'已加载':'共'} ${groups.size} 天 · ${entries.length} 笔`:'';
+    // A cached page can be incomplete. Use its metadata for labels only and
+    // enable pagination once the server has confirmed the first page.
+    if(meta)meta.textContent=entries.length?`${data?.nextCursor?'已加载':'共'} ${groups.size} 天 · ${entries.length} 笔`:'';
     if(daily){
       render(list,entries.length?[...groups].map(([date,rows])=>`<section class="finance-day-group"><div class="finance-section-title"><h2>${esc(date)}</h2><span>${cursor&&data?.partialDate===date?'已加载 ':''}${rows.length} 笔</span></div>${rows.map(entryHtml).join('')}</section>`).join(''):`<div class="finance-empty"><span aria-hidden="true">¥</span><h3>这一天还没有入账</h3><p>可以记下真实花销，或明确标记今天零支出。</p></div>`);
       const more=$('[data-finance-more]',container);if(more)more.hidden=!cursor;
@@ -493,38 +497,13 @@ function createWorkspace(container,options,mode='month'){
       const more=$('[data-finance-more]',container);if(more)more.hidden=!cursor;
       return;
     }
-    const daySummaries=[...groups].map(([date,rows])=>({date,rows,parts:dayCardParts(date),info:summarizeDayRows(rows,categoryName),partial:Boolean(cursor&&data?.partialDate===date)}));
+    const daySummaries=[...groups].map(([date,rows])=>({date,rows,parts:dayCardParts(date),info:summarizeDayRows(rows,categoryName),partial:Boolean(data?.nextCursor&&data.partialDate===date)}));
     const activeDate=expandedLedgerDay&&groups.has(expandedLedgerDay)?expandedLedgerDay:null;
     expandedLedgerDay=activeDate;
     const selected=activeDate?daySummaries.find(item=>item.date===activeDate):null;
-    const visibleTotals={netExpenseCents:0,positiveNetExpenseCents:0,expenseCents:0,incomeCents:0,refundCents:0};
-    for(const item of daySummaries){
-      visibleTotals.netExpenseCents+=item.info.netExpenseCents;
-      if(item.info.netExpenseCents>0)visibleTotals.positiveNetExpenseCents+=item.info.netExpenseCents;
-      visibleTotals.expenseCents+=item.info.expenseCents;visibleTotals.incomeCents+=item.info.incomeCents;visibleTotals.refundCents+=item.info.refundCents;
-    }
-    const summaryTotals=data?.summary||{};
-    const periodNetExpense=summaryTotals.netExpenseCents!=null?Number(summaryTotals.netExpenseCents)||0:visibleTotals.netExpenseCents;
-    const periodGrossExpense=summaryTotals.expenseCents!=null?Math.max(0,Number(summaryTotals.expenseCents)||0):visibleTotals.expenseCents;
-    const periodIncome=summaryTotals.incomeCents!=null?Math.max(0,Number(summaryTotals.incomeCents)||0):visibleTotals.incomeCents;
-    const periodRefund=summaryTotals.refundCents!=null?Math.max(0,Number(summaryTotals.refundCents)||0):visibleTotals.refundCents;
+    const shareOfDay=ledgerShares(daySummaries,data,false,filters.kind||filters.q);
     const cardsHtml=daySummaries.map((item,idx)=>{
-      let rawPct=0,shareLabel='占本月支出';
-      if(item.info.tone==='is-expense'&&item.info.netExpenseCents>0){
-        const denom=periodNetExpense>0&&periodNetExpense>=item.info.netExpenseCents?periodNetExpense:Math.max(periodGrossExpense,visibleTotals.positiveNetExpenseCents,item.info.netExpenseCents);
-        rawPct=denom>0?Math.min(100,item.info.netExpenseCents/denom*100):0;
-      }else if(item.info.tone==='is-income'&&item.info.incomeCents>0){
-        const denom=periodIncome>0?periodIncome:visibleTotals.incomeCents;
-        rawPct=denom>0?Math.min(100,item.info.incomeCents/denom*100):0;
-        shareLabel='占本月收入';
-      }else if(item.info.tone==='is-refund'&&item.info.netExpenseCents<0){
-        const netRefund=Math.abs(item.info.netExpenseCents);
-        const denom=periodRefund>0&&periodRefund>=netRefund?periodRefund:Math.max(visibleTotals.refundCents,netRefund);
-        rawPct=denom>0?Math.min(100,netRefund/denom*100):0;
-        shareLabel='占本月退款';
-      }
-      const barWidth=rawPct>0?Math.max(2,Number(rawPct.toFixed(1))):0;
-      const pctText=formatSharePct(rawPct);
+      const {shareLabel,barWidth,pctText}=shareOfDay(item);
       const isSelected=item.date===activeDate;
       const isToday=item.date===options.today();
       const dayPadded=/^\d+$/.test(String(item.parts.dayNum||''))?String(item.parts.dayNum).padStart(2,'0'):String(item.parts.monthDay||item.parts.dayNum||'');
@@ -626,17 +605,20 @@ function createWorkspace(container,options,mode='month'){
   }
   function switchMonth(nextMonth){
     if(!alive()||pending||!nextMonth||nextMonth===filters.month)return;
-    filters.month=nextMonth;expandedLedgerDay=null;dayOwner=null;
+    filters.month=nextMonth;dayOwner=null;selectedDay='';chartMonth=null;
+    resetPeriod();
     periodController?.setValue?.(nextMonth);
     dayPicker?.setMonth?.(nextMonth);dayPicker?.setDisabled?.(true);
-    dayPie?.setData({loading:true,error:'',totals:[]});
-    monthPie?.setData({loading:true,error:'',totals:[]});
+    const retry=$('[data-finance-day-retry]',container);if(retry)retry.hidden=true;
+    dayPie?.setData({title:'每日花销',loading:true,error:'',totals:[]});
+    monthPie?.setData({title:`${nextMonth} 月度花销`,loading:true,error:'',totals:[]});
     load();
   }
   function switchYear(nextYear){
     if(!annual||!alive()||pending||!nextYear||nextYear===filters.year)return;
-    filters.year=nextYear;expandedLedgerDay=null;expandedLedgerMonth=null;monthDetailRows=[];monthDetailCursor=null;monthDetailLoading=false;monthDetailError='';monthDetailOwner=null;
-    yearPie?.setData({loading:true,error:'',totals:[]});
+    filters.year=nextYear;
+    resetPeriod();
+    yearPie?.setData({title:`${nextYear} 年度花销`,loading:true,error:'',totals:[]});
     syncYearNavState();
     load();
   }
@@ -652,11 +634,23 @@ function createWorkspace(container,options,mode='month'){
     cursor=null;
     const more=$('[data-finance-more]',container);if(more)more.hidden=true;
   }
+  function resetPeriod(){
+    data=null;cachedLedger=false;
+    render($('[data-finance-summary]',container),'');
+    if(annual)render($('[data-finance-year-rhythm]',container),'');
+  }
+  function resetLedger(){
+    resetPagination();ledgerQuery=null;entries=[];expandedLedgerDay=null;expandedLedgerMonth=null;
+    monthDetailRows=[];monthDetailCursor=null;monthDetailPartialDate=null;
+    monthDetailLoading=false;monthDetailError='';monthDetailOwner=null;
+    const meta=$('[data-finance-ledger-meta]',container);if(meta)meta.textContent='';
+    render($('[data-finance-entries]',container),'');
+  }
   async function load(append=false,refreshGuard=null){
     if(!alive()||(append&&!cursor))return;const owner={};loadOwner=owner;
     const current=()=>alive()&&loadOwner===owner&&(!refreshGuard||refreshGuard());
-    if(!append&&!refreshGuard){clearTimeout(searchTimer);resetPagination();monthDetailOwner=null}
-    const params=query();if(append)params.set('cursor',cursor);
+    const params=query(),key=params.toString();if(append)params.set('cursor',cursor);
+    if(!append&&!refreshGuard){clearTimeout(searchTimer);if(ledgerQuery!==key)resetLedger()}
     if(!refreshGuard)status(append?'正在读取更早的账目…':'正在整理账目…');
     const ledger=options.savedData?.ledger(params);
     if(ledger&&!data&&!refreshGuard){
@@ -664,7 +658,7 @@ function createWorkspace(container,options,mode='month'){
       // Never replace the quick-entry form, its IME state or the active filters.
       void ledger.get().then(saved=>{
         if(!saved||!current()||!ledger.current()||data||pending||importController||hasDraft(draft))return;
-        data=saved;entries=saved.entries;categories=saved.categories;
+        data=saved;cachedLedger=true;ledgerQuery=key;entries=saved.entries;categories=saved.categories;
         renderSummary();renderEntries();
         status('已显示本机账目，正在同步…');
       }).catch(()=>{});
@@ -672,15 +666,28 @@ function createWorkspace(container,options,mode='month'){
     try{
       const result=await request(`/api/finance?${params}`,{},current);if(!current())return;
       void ledger?.put(result);
-      if(refreshGuard&&JSON.stringify(data)===JSON.stringify(result))return;
-      data=result;categories=result.categories||categories;entries=append?[...entries,...(result.entries||[])]:result.entries||[];cursor=result.nextCursor||null;
+      if(refreshGuard&&!cachedLedger&&JSON.stringify(data)===JSON.stringify(result))return;
+      data=result;cachedLedger=false;ledgerQuery=key;categories=result.categories||categories;entries=append?[...entries,...(result.entries||[])]:result.entries||[];cursor=result.nextCursor||null;
       renderSummary();renderEntries();syncDailyChart();
       if(annual&&expandedLedgerMonth)loadAnnualMonthEntries(expandedLedgerMonth,false);
       if(!annual){if(!noFormLoss()){const host=$('[data-finance-form]',container);if(host)mountQuickEntry(host)}if(!ledger||!hasDraft(draft))refreshQuick?.()}
       const dayCount=new Set(entries.map(item=>item.date)).size;
       const annualCards=annual?buildAnnualMonthCards():[];
       status(daily?'确认入账后，账目已保存；复盘仍可保留为草稿。':annual?(annualCards.length?`${filters.year} 年共有 ${annualCards.length} 个月有记录 · 点击月份展开当月收支明细。`:`${filters.year} 年暂无符合条件的收支记录。`):entries.length?`${cursor?'已加载':'共'} ${dayCount} 天记录 · 点击日期卡牌展开明细；上方总计与月度图表按整月计算。`:`明细显示 ${filters.month} 整月；上方总计与月度图表按整月计算。`);
-    }catch(error){if(current()){if(refreshGuard)throw error;status(error.message||'账目暂时未能读取。',true);if(annual){yearPie?.setData({loading:false,error:'年度花销暂时未能读取，请刷新年度账本重试。'});syncYearNavState()}else if(!daily){dayPicker?.setDisabled?.(pending);monthPie?.setData({loading:false,error:'当月花销暂时未能读取，请刷新账本重试。'});dayPie?.setData({loading:false,error:'请先重新读取当月账本。'});dayOwner=null}const list=$('[data-finance-entries]',container);if(!data)render(list,'<div class="finance-empty"><h3>暂时没有翻开账本</h3><button class="btn" type="button" data-finance-retry>重新读取</button></div>')}}
+    }catch(error){
+      if(!current())return;
+      if(refreshGuard)throw error;
+      status(error.message||'账目暂时未能读取。',true);
+      if(!data&&annual){
+        yearPie?.setData({loading:false,error:'年度花销暂时未能读取，请刷新年度账本重试。'});
+        syncYearNavState();
+      }else if(!daily&&!annual&&(!data||cachedLedger)){
+        dayPicker?.setDisabled?.(true);
+        if(!data)monthPie?.setData({loading:false,error:'当月花销暂时未能读取，请刷新账本重试。'});
+        dayPie?.setData({loading:false,error:'请先重新读取当月账本。'});dayOwner=null;
+      }
+      if(ledgerQuery!==key)render($('[data-finance-entries]',container),'<div class="finance-empty"><h3>暂时没有翻开账本</h3><button class="btn" type="button" data-finance-retry>重新读取</button></div>');
+    }
     finally{if(loadOwner===owner)loadOwner=null}
   }
 
@@ -1045,7 +1052,7 @@ function createWorkspace(container,options,mode='month'){
   if(!annual){container.addEventListener('dragover',onDragOver);container.addEventListener('dragleave',onDragLeave);container.addEventListener('drop',onDrop)}
   function refresh(visible){
     const safe=()=>visible()&&!pending&&!hasDraft(draft)&&!importController&&!expandedLedgerMonth;
-    if(daily||!data||loadOwner||entries.length!==(data.entries?.length||0)||!safe())return;
+    if(daily||!data||loadOwner||ledgerQuery!==query().toString()||entries.length!==(data.entries?.length||0)||!safe())return;
     return load(false,safe);
   }
   mount();return {refresh,dispose(){disposed=true;periodController?.dispose?.();dayPicker?.dispose?.();yearPie?.dispose?.();monthPie?.dispose?.();dayPie?.dispose?.();dayOwner=null;monthDetailOwner=null;loadOwner=null;storageOwner=null;aborter.abort();receiptModule?.disposeReceiptWorker?.();clearTimeout(searchTimer);container.removeEventListener('click',onClick);container.removeEventListener('paste',onPaste);container.removeEventListener('dragover',onDragOver);container.removeEventListener('dragleave',onDragLeave);container.removeEventListener('drop',onDrop)},hasPendingDraft:()=>!annual&&hasDraft(draft)};

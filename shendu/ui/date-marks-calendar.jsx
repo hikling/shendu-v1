@@ -6,7 +6,7 @@ import {AlmanacCalendar, CalendarAlmanacDayButton, calendarValue} from './calend
 import {calendarDate, calendarDateLibrary} from './calendar-date';
 import {lunarDateLabel} from './lunar-calendar';
 import {mountComponent} from './runtime';
-import {dateMarksInMonth, formatMarkDate} from '../public/date-marks-domain.js';
+import {anniversaryInYear, dateMarksInMonth, formatMarkDate} from '../public/date-marks-domain.js';
 import './date-marks-calendar.css';
 
 const firstMonth = calendarDate('1900-01-01');
@@ -172,6 +172,7 @@ function addDaysIso(iso, offsetDays) {
   const base = validMarkIso(iso) ? iso : '2026-01-01';
   const [y, m, d] = base.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + offsetDays, 12));
+  if (dt.getUTCFullYear() > 9999) return '9999-12-31';
   const out = `${String(dt.getUTCFullYear()).padStart(4, '0')}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
   return out < '1900-01-01' ? '1900-01-01' : out > '9999-12-31' ? '9999-12-31' : out;
 }
@@ -191,7 +192,8 @@ function SolarDatePicker({value, today, kind = 'countdown', disabled, ariaInvali
   }, [disabled]);
 
   React.useEffect(() => {
-    setDraftText(currentIso);
+    // A partial edit clears the native date. Keep its text until blur or a different selection.
+    setDraftText(text => (parseManualDate(text) || '') === currentIso ? text : currentIso);
     if (currentIso) setVisible(`${currentIso.slice(0, 7)}-01`);
   }, [currentIso]);
 
@@ -271,6 +273,7 @@ function SolarDatePicker({value, today, kind = 'countdown', disabled, ariaInvali
   }
 
   const invalidVisual = ariaInvalid || (Boolean(draftText.trim()) && !parsedDraft);
+  const nextYear = Number(safeToday.slice(0, 4)) + 1;
 
   return <div className="date-mark-solar-widget">
     <div className={`date-mark-solar-bar${invalidVisual ? ' is-invalid' : ''}`}>
@@ -317,9 +320,13 @@ function SolarDatePicker({value, today, kind = 'countdown', disabled, ariaInvali
         <button type="button" className="date-mark-solar-arrow" data-solar-next aria-label="下个月" disabled={!canNext} onClick={() => shiftMonth(1)}>›</button>
       </div>
       {kind === 'countdown' && <div className="date-mark-solar-presets" aria-label="常用倒计时快捷日期">
-        {[['7天后', 7], ['30天后', 30], ['100天后', 100], ['1年后', 365]].map(([text, offset]) => {
-          const targetIso = addDaysIso(safeToday, offset);
-          return <button key={offset} type="button" className={`date-mark-solar-preset${currentIso === targetIso ? ' is-active' : ''}`}
+        {[
+          ['7天后', addDaysIso(safeToday, 7)],
+          ['30天后', addDaysIso(safeToday, 30)],
+          ['100天后', addDaysIso(safeToday, 100)],
+          ['1年后', nextYear > 9999 ? '9999-12-31' : anniversaryInYear(safeToday, nextYear)],
+        ].map(([text, targetIso]) => {
+          return <button key={text} type="button" className={`date-mark-solar-preset${currentIso === targetIso ? ' is-active' : ''}`}
             onClick={() => chooseIso(targetIso, false)}>{text}</button>;
         })}
       </div>}

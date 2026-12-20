@@ -59,6 +59,16 @@ after(async()=>{
   assert.equal(dirname(realpathSync(root)),tempParent);assert.ok(basename(root).startsWith('shendu-auth-record-integrity-'));rmSync(root,{recursive:true,force:true});
 });
 
+test('weekly progress counts only valid daily dates through Beijing today, including after historical imports',async()=>{
+  const stamp=new Date().toISOString();
+  const insert=db.prepare('INSERT INTO records(id,user_id,type,period,title,data,status,version,created_at,updated_at) VALUES(?,?,?,?,?,?,?,1,?,?)');
+  for(const period of [today,'2000-01-01','2999-12-31','legacy-period']){
+    insert.run(randomUUID(),ownerId,'daily',period,'导入的记录','{}','verified',stamp,stamp);
+  }
+  const stats=await api('/api/stats');
+  assert.deepEqual(stats.value,{week:1,total:4,pending:0});
+});
+
 test('all six past-period drafts cannot be relabelled into the current period',async()=>{
   for(const type of types){
     const record=await create(type);db.prepare('UPDATE records SET period=? WHERE id=?').run(pastPeriod(type),record.id);
@@ -184,6 +194,26 @@ test('completion locks only the version the current client reviewed across all s
     for(const version of [null,'2',0,1.5]){const invalid=await api(`/api/records/${tabA.id}/complete`,{method:'POST',body:{version}});assert.equal(invalid.status,400,type);assert.equal(invalid.value.error,'invalid_record_version');assert.deepEqual(row(tabA.id),before);assert.deepEqual(activities(),events)}
     const complete=await api(`/api/records/${tabB.id}/complete`,{method:'POST',body:{version:tabB.version}});assert.equal(complete.status,200,complete.text);assert.equal(complete.value.record.status,'completed');assert.equal(complete.value.record.data.action,tabB.data.action);assert.equal(complete.value.record.version,tabB.version+1);
   }
+});
+
+test('legacy record identity survives URL punctuation, reload and scoped read, completion, verification and delete',async()=>{
+  const insert=(id,type)=>{
+    const stamp=new Date().toISOString();
+    db.prepare('INSERT INTO records(id,user_id,type,period,title,data,status,version,created_at,updated_at) VALUES(?,?,?,?,?,?,?,1,?,?)')
+      .run(id,ownerId,type,period(type),'历史草稿',JSON.stringify(completionData(type)),'draft',stamp,stamp);
+  };
+  const id='旧记录 ?#%20+一',legacy='/api/records/legacy/~'+encodeURIComponent(id);
+  insert(id,'daily');insert('..','decision');insert('旧记录 ','decision');
+  const list=await api('/api/records'),item=list.value.records.find(r=>r.id===id);
+  assert.match(item.routeId,/^[0-9a-f-]{36}$/);
+  assert.equal((await api(legacy,{auth:memberCookie})).status,404);
+  assert.equal((await api(legacy)).value.record.routeId,item.routeId);
+  assert.equal((await api(legacy+'/complete',{method:'POST',body:{version:1}})).value.record.routeId,item.routeId);
+  assert.equal((await api(legacy+'/verify',{method:'POST',body:{version:2,result:'已做',adjustment:'保持'}})).value.record.status,'verified');
+  assert.equal((await api('/api/records/legacy/~..',{method:'DELETE',body:{version:1}})).status,200);
+  assert.equal(row('..'),undefined);
+  assert.equal(row('旧记录 ').status,'draft');
+  assert.equal((await api('/api/records/legacy/~%2F')).status,400);
 });
 
 test('legacy bodyless completion remains supported while existing non-UUID drafts retain owner, version and lock boundaries',async()=>{

@@ -85,7 +85,9 @@ test('equally strong conflicting amounts stay manual, duplicate evidence is not 
     ['实付金额 ￥12.90','实际支付金额 ￥12.00'],
     ['退款成功','实付金额 ￥12.90','+¥3.00'],
     ['支付成功','￥1.00','-2.00'],
-    ['实收金额 90.00','实付金额 90.00']
+    ['实收金额 90.00','实付金额 90.00'],
+    ['付款成功','+¥50.00'],
+    ['支付成功','实收金额 ¥15.00']
   ]) {
     const result = await interpretReceipt(scan(...items));
     assert.equal(result.amountConflict,true);
@@ -109,6 +111,10 @@ test('rechecks just the amount for lookalikes and small/low-confidence fields wi
   const small = {width:160,height:48,lines:[line('¥12.00',4,0,158,40,.25)]};
   assert.equal((await interpretReceipt(small,async () => scan('¥12.80'))).amountConflict,true);
   assert.equal((await interpretReceipt(small,async () => scan('+¥12.00'))).amountConflict,true);
+  for(const label of ['实收金额','退款金额','收款成功']){
+    const conflict=await interpretReceipt(scan('实付金额 ¥I2.00'),async()=>scan(label+' ¥12.00'));
+    assert.deepEqual(conflict,{text:'',amountConflict:true});
+  }
   assert.equal(await interpretReceipt(small,async () => scan('12.00')),null);
   const ambiguous = scan('交易详情',line('Y12.00',300,190,420,92));
   for (const value of ['12.00','Y12.00','￥I2.00']) {

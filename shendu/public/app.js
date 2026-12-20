@@ -1,19 +1,19 @@
-import {showOpeningReminder} from './opening-reminder.js?v=1.1.0';
+import {showOpeningReminder} from './opening-reminder.js?v=1.1.18-audit1';
 import {backupScheduleLabel} from './backup-schedule.js?v=1.0.0-backups1';
 import {normalizeReviewMetricIds,reconcileReviewMetrics} from './review-metrics.js?v=1.0.0-custom1';
 import {reviewQuestions,reviewDisabledFields} from './review-schema.js?v=1.0.0-finance1';
-import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar,showDateMarksCalendar,showDateMarkSolarPicker} from './ui/shadcn.js?v=1.1.0';
+import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar,showDateMarksCalendar,showDateMarkSolarPicker} from './ui/shadcn.js?v=1.1.18-audit1';
 import {overviewRecordAppearances,overviewVerifiedRecords,overviewRecordExcerpt,overviewLoopMetrics,overviewRecordTitle,overviewDateParts} from './overview-reel.js?v=1.0.0-audit1';
 import {DAILY_STEPS,dailyStepIssues,dailyPrompts,dailyPromptIssues,dailyPromptNeighbor,dailyPromptOwner} from './daily-flow.js?v=1.0.0-finance-audit1';
-import {dailyCalendarModel,dailyCalendarDateLabel} from './daily-calendar.js?v=1.0.0-art1';
+import {dailyCalendarModel,dailyCalendarDateLabel} from './daily-calendar.js?v=1.1.18-audit1';
 import {EXTENDED_FLOW,extendedPrompts,extendedPromptNeighbor,extendedPromptIssues,extendedReviewIssues} from './extended-flow.js?v=1.0.0-audit1';
 import {verificationMinimum} from './verification-policy.js?v=1.0.0-verification2';
 import {createBrowserNavigator} from './browser-navigation.js?v=1.0.0-remove-stage-calendar1';
 import {createReviewNavigator} from './review-navigation.js?v=1.0.0-remove-stage-calendar1';
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
 import {createReviewTransition} from './review-transition.js?v=1.0.0-glass17';
-import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.1.7-cache1';
-import {mountDateMarksPage} from './date-marks-ui.js?v=1.1.0-sync1';
+import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.1.18-audit1';
+import {mountDateMarksPage} from './date-marks-ui.js?v=1.1.18-audit1';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
 import {createReviewIntroPicker,reviewIntroLines,reviewIntroLayout} from './review-intros.js?v=1.0.0-intros2';
 const $ = (s, root = document) => root.querySelector(s);
@@ -101,7 +101,7 @@ const reviewNavigation=createReviewNavigator({
   open:({type,period,forceNew=false,record=null})=>{
     if(!record&&!forceNew)record=state.records.find(item=>item.type===type&&item.period===period)||null;
     reviewIntros.enter(type,record?.id);
-    browserNavigation.commit(record?.id?{route:'review',id:record.id}:{route:'review',type,period});
+    browserNavigation.commit(record?.id?{route:'review',id:record.routeId||record.id}:{route:'review',type,period});
     if(state.reloadStorageOnLeave){window.location.reload();return}
     state.route=type;state.current=record;
     document.title=`${TYPES[type].label} · 慎独`;
@@ -153,7 +153,51 @@ async function request(path, options = {}, isCurrent = () => true) {
   }
   return data;
 }
-function sessionExpired(){state.reauthOpen=true;void state.view?.cache?.logout();openModal(`<div class="modal-head"><div><h2>登录已失效</h2><p>重新登录后，页面中尚未保存的内容仍会保留。</p></div><div class="legacy-dialog-art" aria-hidden="true"><img src="/assets/records/daily-28-night-lamp.webp" alt="" width="640" height="640" draggable="false"></div></div><form id="reauth-form"><div class="field"><label for="reauth-username">用户名</label><input id="reauth-username" name="username" value="${esc(state.user.username)}" readonly autocomplete="username"></div><div class="field"><label for="reauth-password">密码</label><input id="reauth-password" name="password" type="password" minlength="15" required autocomplete="current-password"></div><div class="modal-actions"><button class="btn btn-ghost" type="button" id="reauth-switch-account">切换账户</button><button class="btn btn-primary" type="submit">重新登录</button></div></form>`,'legacy-reauth',true);const form=$('#reauth-form'),account=state.user,current=()=>form.isConnected&&state.user===account&&state.reauthOpen;let pending=false;$('#reauth-switch-account',form)?.addEventListener('click',()=>{if(pending||!current())return;if(typeof renderAuth==='function')renderAuth();else location.assign('/')});form.addEventListener('submit',async e=>{e.preventDefault();if(pending||!current())return;const body=JSON.stringify(Object.fromEntries(new FormData(form))),controls=$$('button,input',form),disabled=controls.map(control=>control.disabled);pending=true;controls.forEach(control=>{control.disabled=true});try{const res=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body});const contentType=res.headers?.get?.('content-type')||'';const data=(!contentType||contentType.includes('json'))?await res.json().catch(()=>({})):{};if(!current())return;if(!res.ok)throw new Error(data.message||'登录失败');if(data.user?.id!==account.id)throw new Error('登录账户已变更，请切换账户后重新打开');if(state.view?.savedData)await state.view.savedData.open({user:data.user},current);if(!current())return;if(data.user)state.user=data.user;state.reauthOpen=false;closeModal(true);if(state.view?.savedData)state.queueSavedSync?.();if(data.reloadForStorage){if(state.dirty||state.route==='date-marks'){state.reloadStorageOnLeave=true}else{window.location.reload();return}}toast('已重新登录，请再次保存')}catch(error){if(current())toast(error.message||'登录失败','error')}finally{pending=false;if(form.isConnected)controls.forEach((control,index)=>{control.disabled=disabled[index]})}})}
+function sessionExpired(){
+  // Keep a pending verification in memory only for this form and this account.
+  const resume=$('#verify-form')?.resumeVerification;
+  state.reauthOpen=true;
+  void state.view?.cache?.logout();
+  openModal(`<div class="modal-head"><div><h2>登录已失效</h2><p>重新登录后，页面中尚未保存的内容仍会保留。</p></div><div class="legacy-dialog-art" aria-hidden="true"><img src="/assets/records/daily-28-night-lamp.webp" alt="" width="640" height="640" draggable="false"></div></div><form id="reauth-form"><div class="field"><label for="reauth-username">用户名</label><input id="reauth-username" name="username" value="${esc(state.user.username)}" readonly autocomplete="username"></div><div class="field"><label for="reauth-password">密码</label><input id="reauth-password" name="password" type="password" minlength="15" required autocomplete="current-password"></div><div class="modal-actions"><button class="btn btn-ghost" type="button" id="reauth-switch-account">切换账户</button><button class="btn btn-primary" type="submit">重新登录</button></div></form>`,'legacy-reauth',true);
+  const form=$('#reauth-form'),account=state.user,current=()=>form.isConnected&&state.user===account&&state.reauthOpen;
+  let pending=false;
+  $('#reauth-switch-account',form)?.addEventListener('click',()=>{
+    if(pending||!current())return;
+    if(typeof renderAuth==='function')renderAuth();else location.assign('/');
+  });
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();if(pending||!current())return;
+    const body=JSON.stringify(Object.fromEntries(new FormData(form))),controls=$$('button,input',form),disabled=controls.map(control=>control.disabled);
+    pending=true;controls.forEach(control=>{control.disabled=true});
+    try{
+      const res=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body});
+      const contentType=res.headers?.get?.('content-type')||'';
+      const data=(!contentType||contentType.includes('json'))?await res.json().catch(()=>({})):{};
+      if(!current())return;
+      if(!res.ok)throw new Error(data.message||'登录失败');
+      if(!data.user||data.user.id!==account.id)throw new Error('登录账户已变更，请切换账户后重新打开');
+      if(state.view?.savedData)await state.view.savedData.open({user:data.user,cacheEpoch:state.cacheEpoch},current);
+      if(!current())return;
+      state.user=data.user;state.reauthOpen=false;closeModal(true);
+      state.queueSavedSync?.();
+      if(data.reloadForStorage){
+        if(resume||state.dirty||state.route==='date-marks')state.reloadStorageOnLeave=true;
+        else{window.location.reload();return}
+      }
+      if(resume){resume();return}
+      // Listeners on these screens are bound to the previous login object.
+      // Re-read only server data. Leave editable fields alone for the same role.
+      if(state.route==='activity')renderActivity();
+      if(state.route==='backup')void renderBackup();
+      if(state.route==='users'){
+        if(account.role!==data.user.role)void renderUsers();
+        else if(['admin','superadmin'].includes(data.user.role))void loadManagedUsers();
+      }
+      toast('已重新登录，请再次保存');
+    }catch(error){if(current())toast(error.message||'登录失败','error')}
+    finally{pending=false;if(form.isConnected)controls.forEach((control,index)=>{control.disabled=disabled[index]})}
+  });
+}
 function toast(message,kind='success'){showToast($('#toast-root'),message,kind)}
 function contrastFor(hex){const h=String(hex).replace('#','');if(!/^[0-9a-f]{6}$/i.test(h))return'#fff';const [r,g,b]=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b>.52?'#201d19':'#fff'}
 function applyTheme(theme){
@@ -188,7 +232,7 @@ function newRecord(type,period){const data={answers:{},action:'',ifCondition:'',
 
 function renderAuth(info={}){
   void state.view?.cache?.logout();
-  browserNavigation.suspend();delete state.bootOwner;delete state.reloadStorageOnLeave;
+  browserNavigation.suspend();delete state.bootOwner;delete state.reloadStorageOnLeave;delete state.cacheEpoch;
   $('#finance-workspace')?.financeController?.dispose();$('#daily-finance')?.financeController?.dispose();
   $('#date-marks-workspace')?.dateMarksController?.dispose();
   $('.daily-flow')?.reviewTransition?.cancel();
@@ -797,7 +841,7 @@ async function saveCurrent(silent=false,completion=null){
   $('.daily-flow')?.reviewLayout?.setStatus('saving');
   try{
     const result=await request('/api/records',{method:'PUT',body:record},current);if(!current())return null;
-    record=result.record;browserNavigation.commit({route:'review',id:record.id},{replace:true});state.current=record;
+    record=result.record;browserNavigation.commit({route:'review',id:record.routeId||record.id},{replace:true});state.current=record;
     // collectCurrent mutates the editor while the archive must keep the last saved snapshot.
     const saved=clone(record),i=state.records.findIndex(r=>r.id===record.id);
     if(i>=0)state.records[i]=saved;else state.records.push(saved);
@@ -818,6 +862,10 @@ async function saveCurrent(silent=false,completion=null){
     if(state.reviewWriteOwner===token){delete state.reviewWriteOwner;if(!state.dialogWriteOwner&&!state.accountWriteOwner&&!state.settingsWriteOwner&&!state.adminWriteOwner){state.saving=false;if(editor?.isConnected&&$('#daily-editor')===editor&&page?.isConnected)setReviewBusy(false)}}
   }
 }
+function recordEndpoint(id){
+  // Older imports can contain punctuation and even "." or ".." as an ID.
+  return '/api/records/'+(/^[A-Za-z0-9_-]+$/.test(id)?id:'legacy/~'+encodeURIComponent(id));
+}
 async function completeCurrent(){
   if(state.saving)return;
   const missing=validateCurrent();if(missing.length){toast(`请先填写：${missing.slice(0,3).join('、')}${missing.length>3?'等':''}`,'error');return}
@@ -833,14 +881,25 @@ async function completeCurrent(){
     const owns=()=>current()&&state.reviewWriteOwner===token&&!state.dialogWriteOwner&&!state.accountWriteOwner&&!state.settingsWriteOwner&&!state.adminWriteOwner;
     button.disabled=true;button.textContent='正在锁定…';modal.dataset.reviewLockBusy='true';modal.setAttribute('aria-busy','true');$$('[data-close]',modal).forEach(control=>control.setAttribute('aria-disabled','true'));
     try{
-      if(!record.id||state.dirty){
+      // Reopening a clean draft applies current questions and reconciles stage metrics.
+      // Complete the version the user reviewed, including any changed template labels.
+      const stored=state.records.find(item=>item.id===record.id)?.data;
+      const canonical=value=>JSON.stringify(value,(_,item)=>item&&typeof item==='object'&&!Array.isArray(item)
+        ?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
+      const templateChanged=stored?.templateSnapshot&&canonical(stored.templateSnapshot)!==canonical(record.data.templateSnapshot);
+      const metricsChanged=stored&&record.type==='daily'&&['metrics','archivedMetrics'].some(key=>canonical(stored[key]||[])!==canonical(record.data[key]||[]));
+      if(!record.id||state.dirty||templateChanged||metricsChanged){
         const saved=await saveCurrent(true,{current,refreshed:user=>{account=user}});
         if(!saved||!surfaceCurrent()||state.current!==saved||state.saving)return;record=saved;
       }
       if(!current()||state.saving)return;
       state.reviewWriteOwner=token;state.saving=true;setReviewBusy(true);
-      const {record:completed}=await request(`/api/records/${record.id}/complete`,{method:'POST',body:{version:record.version}},owns);if(!owns())return;
+      const {record:completed}=await request(recordEndpoint(record.id)+'/complete',{method:'POST',body:{version:record.version}},owns);if(!owns())return;
       const i=state.records.findIndex(x=>x.id===completed.id);if(i>=0)state.records[i]=completed;else state.records.push(completed);state.current=completed;
+      // Navigation or a failed stats read must not leave a newly pending action invisible.
+      state.stats={...state.stats,pending:state.records.filter(item=>item.status==='completed').length,
+        total:state.records.filter(item=>item.status==='completed'||item.status==='verified').length};
+      if(completed.type==='daily'&&Number.isInteger(state.stats.week))state.stats.week++;
       state.view?.savedData?.save(state);
       finish();closeModal(true);toast('复盘已完成并锁定');renderReview(completed.type,completed.period,false,completed,{dailySection:completed.type==='daily'?currentDailyPrompts().at(-1).step:'intro',dailyPrompt:completed.type==='daily'?currentDailyPrompts().at(-1).id:null,extendedPrompt});
       const locked=state.current,statsEditor=$('#daily-editor'),statsPage=$('#main-content'),statsModal=$('.modal',root);
@@ -934,7 +993,7 @@ function deleteDraftRecord(record){
     const button=event.currentTarget;if(button.disabled||!current())return;
     const task=dialogWriteTask(button);if(!task.begin())return;
     try{
-      if(id)await request(`/api/records/${id}`,{method:'DELETE',body:{version}},()=>task.current()&&current());
+      if(id)await request(recordEndpoint(id),{method:'DELETE',body:{version}},()=>task.current()&&current());
       if(!task.current()||!current())return;
       if(id)state.records=state.records.filter(item=>item.id!==id);
       if(id)state.view?.savedData?.save(state);
@@ -973,14 +1032,60 @@ function renderActions(){
 }
 function bindActionButtons(root=document){$$('[data-open-action]',root).forEach(b=>b.addEventListener('click',()=>openVerification(b.dataset.openAction)))}
 function decisionAdvice(outcome,process){if(outcome==='好'&&process==='好')return'保留有效方法，并提炼它适用的条件。';if(outcome==='好'&&process==='差')return'结果可能包含运气，警惕复制有问题的过程。';if(outcome==='差'&&process==='好')return'检查策略、结果滞后和环境，不必否定所有判断。';if(outcome==='差'&&process==='差')return'优先修正信息收集、风险判断与执行方法。';return''}
-function openVerification(id){
+function openVerification(id,draft=null){
   const r=state.records.find(x=>x.id===id);if(!r)return;
   const earliest=earliestActualVerification(r);if(today()<earliest){toast(`最早可在 ${dailyCalendarDateLabel(earliest)} 提交验证结果`,'error');return}
   const t=templatesForRecord(r).action,art=recordArtAssignments(state.records).get(r.id)||RECORD_ART[r.type][0];
   openModal(`<div class="modal-head verification-dialog-head"><div><p class="verification-category">${esc(TYPES[r.type].label)} · ${esc(overviewDateParts(r.period)?.full||formatDate(r.period))}</p><h2>${esc(r.type==='decision'?t.decisionModalTitle:t.modalTitle)}</h2><p>${esc(t.modalIntro)}</p></div><div class="verification-dialog-art" aria-hidden="true"><img src="${esc(art.src)}" alt="" width="1254" height="1254" draggable="false"></div><button type="button" class="modal-close" data-close>×</button></div>
   <section class="verification-original"><p class="verification-original-label">${esc(t.originalActionLabel)}</p><blockquote>${esc(r.data.action||t.missingActionText)}</blockquote><dl><div><dt>${esc(t.expectedDateLabel)}</dt><dd>${esc(r.data.verifyDate?dailyCalendarDateLabel(r.data.verifyDate):t.expectedMissingText)}</dd></div><div><dt>${esc(t.actualDateLabel)}</dt><dd>${esc(t.actualAutoText)}</dd></div></dl></section>
   <form id="verify-form"><div class="field"><label for="verify-result">${esc(t.resultPrompt)}</label><textarea id="verify-result" name="result" required maxlength="6000"></textarea></div>${r.type==='decision'?`<div class="input-grid"><div class="field"><label for="verify-outcome">${esc(t.outcomePrompt)}</label><select id="verify-outcome" name="outcome" required><option value="">请选择</option><option>好</option><option>差</option></select></div><div class="field"><label for="verify-process">${esc(t.processPrompt)}</label><select id="verify-process" name="process" required><option value="">请选择</option><option>好</option><option>差</option></select></div></div><div class="subsection hidden" id="decision-advice" role="status"></div>`:''}<div class="field"><label for="verify-adjustment">${esc(t.adjustmentPrompt)}</label><textarea id="verify-adjustment" name="adjustment" required maxlength="6000"></textarea></div><div class="modal-actions"><button class="btn btn-ghost" type="button" data-close>${esc(t.cancelButton)}</button><button class="btn btn-primary" type="submit">${esc(t.submitButton)}</button></div></form>`,`verification-dialog type-${esc(r.type)}`);
-  if(r.type==='decision'){$('[name=outcome]').addEventListener('change',showAdvice);$('[name=process]').addEventListener('change',showAdvice);function showAdvice(){const advice=decisionAdvice($('[name=outcome]').value,$('[name=process]').value),el=$('#decision-advice');el.textContent=advice;el.classList.toggle('hidden',!advice)}}$('#verify-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,body=Object.fromEntries(new FormData(form)),task=dialogWriteTask(form);if(!task.begin())return;try{const {record}=await request(`/api/records/${id}/verify`,{method:'POST',body:{...body,version:r.version}},task.current);if(!task.current())return;const i=state.records.findIndex(x=>x.id===id);if(i>=0)state.records[i]=record;else state.records.push(record);const stats=await request('/api/stats',{},task.current).catch(()=>null);if(!task.current())return;if(stats)state.stats=stats;state.view?.savedData?.save(state);task.finish();closeModal();toast('验证结果与实际时间已锁定');renderActions()}catch(err){if(task.current())toast(err.message,'error')}finally{task.finish()}})}
+  const form=$('#verify-form');
+  if(r.type==='decision'){
+    const showAdvice=()=>{
+      const advice=decisionAdvice(form.elements.outcome.value,form.elements.process.value),el=$('#decision-advice');
+      el.textContent=advice;el.classList.toggle('hidden',!advice);
+    };
+    form.elements.outcome.addEventListener('change',showAdvice);
+    form.elements.process.addEventListener('change',showAdvice);
+  }
+  if(draft){
+    for(const name of ['result','adjustment','outcome','process']){
+      const input=form.elements.namedItem(name);
+      if(input&&typeof draft[name]==='string'){
+        input.value=draft[name];
+        input.dispatchEvent(new input.ownerDocument.defaultView.Event('change',{bubbles:true}));
+      }
+    }
+  }
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const body=Object.fromEntries(new FormData(form)),task=dialogWriteTask(form);
+    if(!task.begin())return;
+    form.resumeVerification=()=>{
+      const current=state.records.find(item=>item.id===id);
+      if(current?.status==='completed'&&current.version===r.version){
+        openVerification(id,body);
+        toast('已恢复填写内容，请核对后再提交。','info');
+      }else{
+        renderActions();
+        toast(current?.status==='verified'?'验证结果与实际时间已锁定':'记录已变化，请重新核对。','info');
+      }
+    };
+    try{
+      const {record}=await request(recordEndpoint(id)+'/verify',{method:'POST',body:{...body,version:r.version}},task.current);
+      if(!task.current())return;
+      const i=state.records.findIndex(x=>x.id===id);
+      if(i>=0)state.records[i]=record;else state.records.push(record);
+      state.stats={...state.stats,pending:state.records.filter(item=>item.status==='completed').length};
+      const stats=await request('/api/stats',{},task.current).catch(()=>null);
+      if(!task.current())return;
+      if(stats)state.stats=stats;
+      state.view?.savedData?.save(state);
+      task.finish();closeModal();toast('验证结果与实际时间已锁定');renderActions();
+    }catch(err){if(task.current())toast(err.message,'error')}
+    finally{delete form.resumeVerification;task.finish()}
+  });
+}
 
 
 function siteBackupSection(){return state.user.role==='superadmin'?`<section class="card workspace-panel site-backup-card"><div class="workspace-panel-head"><div><h2>整站迁移备份</h2></div><span class="badge verified">仅超级管理员</span></div><p class="workspace-panel-description">加密打包全部账户、复盘、设置、账户密码摘要与外部备份配置。</p><div class="backup-notice">整站恢复会完整替换当前站点资料并注销所有会话。适合在新服务器搭建完成后直接迁移，无需进入服务器执行命令。</div><div class="button-row workspace-panel-actions"><button class="btn btn-primary" id="site-backup-export">导出整站备份</button><label class="btn btn-ghost">恢复整站备份<input class="hidden" id="site-backup-file" type="file" accept=".shendu-site"></label></div><p class="help">整站文件使用独立密码进行 PBKDF2 + AES-256-GCM 整包加密；不会明文暴露用户名或数据统计。</p></section>`:''}
@@ -1537,6 +1642,7 @@ function bindStageSettings(actionTemplate){
     $$('[data-review-template]',form).forEach(input=>{input.value=input.value.trim()});
     if(!form.checkValidity()){const invalid=$('input:invalid,textarea:invalid,select:invalid',form);for(let parent=invalid?.parentElement;parent&&parent!==form;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;invalid?.focus();form.reportValidity();return}
     const f=new FormData(form),reviewTemplates=Object.fromEntries(Object.keys(TYPES).map(type=>[type,{...Object.fromEntries($$(`[data-review-template="${type}"]`,form).map(input=>[input.dataset.templateKey,input.value.trim()])),questions:readTemplateQuestions($(`[data-template-type="${type}"]`,form)),disabledFields:$$('[data-include-field]',$(`[data-template-type="${type}"]`,form)).filter(input=>!input.checked).map(input=>input.dataset.includeField)}])),actionPrompts=Object.fromEntries($$('[data-action-template]',form).map(input=>[input.dataset.templateKey,input.value.trim()])),savedActionTemplate={...actionTemplate,...actionPrompts},stage={name:f.get('name'),startDate:f.get('startDate'),days:Number(f.get('days')),focus:f.get('focus'),sleepTarget:Number(f.get('sleepTarget')),energyTarget:Number(f.get('energyTarget')),showQuarter:legacyShowQuarter,metrics:$$('[data-stage-metric]',form).map(row=>({id:row.dataset.stageMetric,name:$('[data-metric-name]',row).value,target:$('[data-metric-target]',row).value})),reviewTemplates,actionTemplate:savedActionTemplate};
+    reviewTemplates.daily.financeEnabled=state.stage.reviewTemplates?.daily?.financeEnabled!==false;
     pending=true;state.settingsWriteOwner=form;state.saving=true;form.setAttribute('aria-busy','true');$('fieldset',form).disabled=true;
     try{const result=await request('/api/settings',{method:'PUT',body:{stage,expectedStage:state.stage}},current);if(!current())return;state.stage=result.stage||stage;state.view?.savedData?.save(state);state.dirty=false;toast('阶段与内容设置已保存');navigate('settings')}
     catch(error){if(current())toast(error.message,'error')}
@@ -1657,9 +1763,13 @@ async function refreshData(isCurrent=()=>true,foreground=false){
     if(!account?.id||me.user?.id!==account.id)mismatch();
     // A manual clear retires in-flight cache writes, not the network response.
     const cacheCurrent=()=>generation===state.view?.cache?.generation;
-    const restored=savedData&&cacheCurrent()&&await savedData.sync(me,current);
+    const purged=savedData&&cacheCurrent()&&await savedData.sync(me,current);
     if(!current())return false;
-    const writeGeneration=restored?state.view.cache.generation:generation;
+    // Restores can preserve every index field. A disk purge may already have
+    // succeeded while the full download failed, so track live data separately.
+    const epoch=me.cacheEpoch||'legacy';
+    const restored=purged||(state.cacheEpoch!==undefined&&state.cacheEpoch!==epoch);
+    const writeGeneration=purged?state.view.cache.generation:generation;
     if(savedData&&state.view.cache.generation===writeGeneration)void state.view.cache.warm?.({receiptIndex:me.receiptIndex===true});
     let records=state.records;
     if(foreground){
@@ -1680,7 +1790,7 @@ async function refreshData(isCurrent=()=>true,foreground=false){
       if(records===state.records&&JSON.stringify([me.user,me.stage,me.theme,stats])===JSON.stringify([account,state.stage,state.theme,state.stats]))return false;
     }else records=checkedRows(rec.records);
     state.user=me.user;state.stage=me.stage;state.theme=me.theme;
-    state.records=records;state.stats=stats;applyTheme(state.theme);
+    state.records=records;state.cacheEpoch=epoch;state.stats=stats;applyTheme(state.theme);
     if(savedData&&state.view.cache.generation===writeGeneration)savedData.save(state);
     return true;
   }finally{
@@ -1690,13 +1800,14 @@ async function refreshData(isCurrent=()=>true,foreground=false){
 
 function bindForegroundSync(){
   const readPages={overview:renderOverview,history:renderHistory,actions:renderActions};
-  let pending=null,timer,away=document.hidden;
+  const editing='input,textarea,select,[contenteditable=true]';
+  let pending=null,timer,away=document.hidden,lastDay=today();
   const resume=async()=>{
     const visit=pending,route=state.route,page=$('#main-content');
     const current=()=>pending===visit&&state.bootOwner===visit.boot&&state.user?.id===visit.id&&
       page?.isConnected&&page===$('#main-content')&&route===state.route&&!document.hidden&&
       !state.dirty&&!state.saving&&!state.reauthOpen&&!$('#modal-root .modal')&&
-      !document.activeElement?.matches('input,textarea,select,[contenteditable=true]');
+      !document.activeElement?.matches(editing);
     if(!visit||!current())return;
     const dates=$('#date-marks-workspace')?.dateMarksController,finance=$('#finance-workspace')?.financeController;
     if(!readPages[route]&&!dates&&!finance)return;
@@ -1706,7 +1817,9 @@ function bindForegroundSync(){
       if(!current())return;
       if(finance)await finance.refresh(current);
       else if(dates)await dates.refresh(current,state.records.filter(r=>r.type==='daily').map(({period,status})=>({period,status})));
-      else if(changed){
+      else if(changed||lastDay!==today()){
+        // The eligibility date and today's overview change even without a new record.
+        lastDay=today();
         pending=null;
         const top=window.scrollY;
         readPages[route]();
@@ -1738,11 +1851,23 @@ function bindForegroundSync(){
     state.resumeSync();
   };
   document.addEventListener('visibilitychange',()=>document.hidden?leave():enter());
-  document.addEventListener('focusout',event=>{if(event.target.id==='history-search')state.resumeSync()});
+  document.addEventListener('focusout',event=>{if(pending&&event.target.matches?.(editing))state.resumeSync()});
   window.addEventListener('blur',leave);
   window.addEventListener('focus',enter);
   window.addEventListener('online',()=>{away=true;enter()});
   window.addEventListener('pageshow',event=>{if(event.persisted){away=true;enter()}});
+  // Schedule on Beijing midnight even when the device uses a different time zone.
+  const scheduleDay=()=>{
+    const next=Date.parse(today()+'T00:00:00+08:00')+86400000;
+    window.setTimeout(()=>{
+      scheduleDay();
+      if(!document.hidden&&!away&&state.user?.id&&readPages[state.route]){
+        pending??={id:state.user.id,boot:state.bootOwner};
+        state.resumeSync();
+      }
+    },Math.max(1000,next-Date.now()+100));
+  };
+  scheduleDay();
 }
 function openAccountReminder(current, manual=false) {
   if (!current() || state.reauthOpen || $('#modal-root .modal')) return;
@@ -1765,7 +1890,7 @@ async function boot(user,info={}){
     // Revalidate behind reading pages. Deep links into editable screens always
     // start from the server so a stale draft cannot become the initial editor.
     if(snapshot&&state.queueSavedSync&&/^\/(?:overview|history|actions)?\/?$/.test(location.pathname)){
-      Object.assign(state,snapshot);applyTheme(state.theme);state.dirty=false;
+      Object.assign(state,snapshot);state.cacheEpoch=info.cacheEpoch||'legacy';applyTheme(state.theme);state.dirty=false;
       browserNavigation.start();
       state.queueSavedSync(()=>openAccountReminder(current));
       return;
@@ -1777,11 +1902,18 @@ async function init(){cancelDailyTypewriter();setDailyImmersive(false);try{const
 
 function restoreBrowserRoute(target){
   if(target.route==='review'){
-    const record=target.id?state.records.find(item=>String(item.id).toLowerCase()===String(target.id).toLowerCase()):null;
+    const wanted=String(target.id||'').toLowerCase();
+    let record=wanted?state.records.find(item=>String(item.routeId||item.id).toLowerCase()===wanted):null;
+    // The previous router lowercased UUID bookmarks. Prefer a current route,
+    // then recover an older bookmark only if it identifies one saved record.
+    if(wanted&&!record){
+      const matches=state.records.filter(item=>item.routeId&&String(item.id).toLowerCase()===wanted);
+      if(matches.length===1)record=matches[0];
+    }
     if(target.id&&!record){navigate('history');toast('这份复盘暂时无法打开，请在历史记录中查看。','info');return {route:'history'}}
     enterReview(record?.type||target.type,record?.period||target.period,!record&&target.type==='decision',record);
     if(!state.current)return target;
-    return state.current.id?{route:'review',id:state.current.id}:{route:'review',type:state.current.type,period:state.current.period};
+    return state.current.id?{route:'review',id:state.current.routeId||state.current.id}:{route:'review',type:state.current.type,period:state.current.period};
   }
   navigate(target.route);return target;
 }

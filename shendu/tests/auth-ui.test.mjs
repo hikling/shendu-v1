@@ -24,8 +24,9 @@ function fixture(impl=async()=>({user:{username:'owner'}}),fetchImpl=async()=>({
   const state={user:null,reauthOpen:false},calls=[],boots=[],notices=[];
   const request=(path,options)=>{calls.push({path,...options});return impl(path,options)};
   const names=['syncOverlayBackground','openModal','closeModal','renderAuth','sessionExpired'];
-  const functions=new Function('$','$$','state','request','fetch','boot','renderMarkup','prepareDialogContainer','showDialog','dismissDialog','cancelDailyTypewriter','setDailyImmersive','reviewNavigation','esc','toast',`const browserNavigation={suspend(){}};let modalReturnFocus=null;\n${names.map(owner).join('\n')}\nreturn {renderAuth,sessionExpired,openModal,closeModal};`)($,$$,state,request,fetchImpl,async user=>boots.push(user),ui.renderMarkup,ui.prepareDialogContainer,ui.showDialog,ui.dismissDialog,()=>{},()=>{},{clear(){}},esc,(...args)=>notices.push(args));
-  return {state,calls,boots,notices,...functions};
+  const reads=[];
+  const functions=new Function('$','$$','state','request','fetch','boot','renderMarkup','prepareDialogContainer','showDialog','dismissDialog','cancelDailyTypewriter','setDailyImmersive','reviewNavigation','esc','toast','renderActivity','renderBackup','renderUsers','loadManagedUsers',`const browserNavigation={suspend(){}};let modalReturnFocus=null;\n${names.map(owner).join('\n')}\nreturn {renderAuth,sessionExpired,openModal,closeModal};`)($,$$,state,request,fetchImpl,async user=>boots.push(user),ui.renderMarkup,ui.prepareDialogContainer,ui.showDialog,ui.dismissDialog,()=>{},()=>{},{clear(){}},esc,(...args)=>notices.push(args),...['activity','backup','users','list'].map(route=>()=>reads.push(route)));
+  return {state,calls,boots,notices,reads,...functions};
 }
 function submit(id){$(id).dispatchEvent(new win.Event('submit',{bubbles:true,cancelable:true}));}
 
@@ -65,6 +66,18 @@ test('reauthentication preserves dirty reviews and refuses a different account w
   user={...account};submit('#reauth-form');await settle();
   assert.equal(f.state.user,user);assert.equal(f.state.reauthOpen,false);
   assert.equal(f.state.dirty,true);assert.equal(f.state.reloadStorageOnLeave,true);
+});
+
+test('reauthenticated workspaces refresh read owners but keep same-role password forms',async()=>{
+  for(const [route,role,expected] of [['activity','admin','activity'],['backup','admin','backup'],['users','admin','list'],['users','member','users']]){
+    const user={id:'owner',username:'owner',role};
+    const f=fixture(undefined,async()=>({ok:true,json:async()=>({user})}));
+    Object.assign(f.state,{user:{...user,role:'admin'},route});
+    f.sessionExpired();$('#reauth-password').value='personal-password';submit('#reauth-form');await settle();
+    assert.equal(f.state.reauthOpen,false);
+    assert.deepEqual(f.reads,[expected]);
+    assert.equal(f.calls.length,0);
+  }
 });
 
 test('date-page reauthentication keeps the form owner and defers receipt-policy reload',async()=>{

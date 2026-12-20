@@ -12,7 +12,7 @@
 4. [组件接入](docs/shadcn-adoption.md)、[交互契约](UX-CONTRACT.md)：修改界面前阅读；本地前后端详细规范需向维护者另行获取。
 5. [安全检查记录](docs/security-audit.md)：既有检查范围、限制和最终发布验证。
 
-开发曾由Trellis管理；最终版将 `.agents/skills`、`.codex`、`.github/workflows`、`.trellis` 仅保留在维护者本地，不随当前GitHub克隆提供，旧提交历史仍可查阅。完整本地规范、任务记录及工作流如需交接应另行提供。公开应用代码、素材和文档不依赖这些目录；轻量包仍只提供仓库与文档入口。
+公开仓库包含 [Linux 验证与发布](.github/workflows/verify.yml)和 [iPhone 构建](.github/workflows/ios-personal.yml)。开发者本地的 `.agents/skills`、`.codex` 和 `.trellis` 不随克隆提供。应用运行不依赖这些本地目录。
 
 ## 2. 第一天：在隔离环境运行
 
@@ -125,7 +125,7 @@ schema8新增 `activity_events` 使用日志表，与业务操作原子写入，
 
 运行中的站点使用根目录 `update.sh` 更新。它保留最近两份慎独镜像及容器引用的镜像，检查数据与Docker目录至少1GiB空间，再调用应用更新器。整站快照可单独执行，显式选择随更新备份时，备份失败会阻止拉取和容器替换。
 
-最终版已发布的镜像继续可下载，公开仓库后续推送不再自动触发构建；修改应用后须维护者另行构建、验证和发布准确版本。同步main不会自动修改自托管站点，仍需执行README更新命令。公网可用性还取决于DNS、证书、防火墙和下载网络。
+推送到 `main` 后，服务器工作流会验证并发布与应用目录对应的两种 Linux 镜像。iPhone 工作流独立运行。发布配套客户端时，从同一提交的成功构建取回未签名 IPA 和校验文件，核对版本和校验值后附到该 Release，更新中文说明。自托管站点仍需按 [README](README.md#更新现有-shendu-v1-部署) 手动更新。
 
 排错先看 `docker compose ps`、应用日志、`/healthz` 与 `smoke:ui`；配置展开会包含密钥，不要公开完整 `docker compose config` 输出。密钥不可用时恢复原密钥，不要生成新密钥覆盖旧站。细节见[故障处理](docs/deployment.md#故障处理)。
 

@@ -42,7 +42,7 @@ function fixture({draft=record(),dirty=true,financeEnabled=false,impl=async(path
   context.formatDate=value=>value;
   context.mountDailyFinance=(container,options)=>mountDailyFinance(container,{...options,receiptClient:{processReceiptFiles:async()=>({imageStatus:'stored',receiptIds:['review-photo'],candidates:[{kind:'expense',expression:'23',receiptIds:['review-photo']}],warnings:[]})}});context.showFinanceMonthPicker=ui.showFinanceMonthPicker;context.showFinanceDayPicker=ui.showFinanceDayPicker;context.showFinancePie=ui.showFinancePie;
   if(fetchImpl){delete context.request;context.fetch=(path,options)=>{calls.push({path,...structuredClone(options)});return fetchImpl(path,options)}}
-  const names=[...renderers,'financeUiOptions','renderReview','collectCurrent','setReviewBusy','saveCurrent','completeCurrent','refreshData','dialogWriteTask','syncOverlayBackground','openModal','closeModal',...(fetchImpl?['request','sessionExpired']:[])];
+  const names=[...renderers,'financeUiOptions','renderReview','collectCurrent','setReviewBusy','saveCurrent','recordEndpoint','completeCurrent','refreshData','dialogWriteTask','syncOverlayBackground','openModal','closeModal',...(fetchImpl?['request','sessionExpired']:[])];
   functions=new Function(...Object.keys(context),`let modalReturnFocus=null;\n${constants}\n${names.map(owner).join('\n')}\nreturn {financeUiOptions,renderReview,showDailyPrompt,showExtendedPrompt,collectCurrent,saveCurrent,completeCurrent,dialogWriteTask,openModal,closeModal,review:DEFAULT_REVIEW_TEMPLATES,action:DEFAULT_ACTION_TEMPLATE};`)(...Object.values(context));
   templates={review:{...functions.review[draft.type],financeEnabled},action:functions.action};
   const render=(r=state.current,options={})=>{renders.push(r);return functions.renderReview(r.type,r.period,false,r,{dailySection:'journal',dailyPrompt:'journal',extendedPrompt:'verifyDate',dirty,...options})};
@@ -117,7 +117,45 @@ test('completion first saves a new draft once, locks its returned ID and preserv
 });
 
 test('a clean saved extended record completes without another save and retains its prompt after stats failure',async()=>{
-  const draft=record('weekly'),f=fixture({draft,dirty:false,impl:async path=>{if(path==='/api/stats')throw new Error('statistics unavailable');return {record:{...draft,status:'completed',version:4}}}});confirm(f);await settle();assert.deepEqual(f.calls.map(call=>call.path),['/api/records/weekly-draft/complete','/api/stats']);assert.deepEqual(f.calls[0].body,{version:draft.version});assert.equal(f.state.extendedPrompt,'verifyDate');assert.equal($('#daily-editor').dataset.dailyLocked,'true');assert.equal(f.state.saving,false);assert.deepEqual(f.state.stats,{total:0});
+  const draft=record('weekly'),f=fixture({draft,dirty:false,impl:async path=>{if(path==='/api/stats')throw new Error('statistics unavailable');return {record:{...draft,status:'completed',version:4}}}});confirm(f);await settle();assert.deepEqual(f.calls.map(call=>call.path),['/api/records/weekly-draft/complete','/api/stats']);assert.deepEqual(f.calls[0].body,{version:draft.version});assert.equal(f.state.extendedPrompt,'verifyDate');assert.equal($('#daily-editor').dataset.dailyLocked,'true');assert.equal(f.state.saving,false);assert.deepEqual(f.state.stats,{total:1,pending:1});
+});
+
+test('reopened clean drafts lock the template and daily metrics actually shown, not the old snapshot',async()=>{
+  for(const type of ['daily','weekly','monthly','quarterly','yearly','decision']){
+    const draft=record(type);
+    draft.data.templateSnapshot={review:{actionTitle:'原来的问题'},action:{resultPrompt:'旧验证问题'}};
+    const f=fixture({draft,dirty:false,impl:async(path,options)=>{
+      if(path==='/api/records')return {record:{...options.body,version:4}};
+      if(path==='/api/stats')throw new Error('statistics unavailable');
+      return {record:{...f.state.current,status:'completed',version:5}};
+    }});
+    f.state.stats={week:0,total:0,pending:0};
+    confirm(f);await settle();
+    assert.deepEqual(f.calls.map(call=>call.method),['PUT','POST',undefined],type);
+    assert.equal(f.calls[0].body.data.templateSnapshot.review.actionTitle,f.review[type].actionTitle);
+    assert.equal(f.calls[0].body.data.templateSnapshot.action.resultPrompt,f.action.resultPrompt);
+    assert.equal(f.calls[1].body.version,4);
+    assert.equal(f.state.stats.pending,1);
+    assert.equal(f.state.stats.total,1);
+    assert.equal(f.state.current.status,'completed');
+  }
+});
+
+test('a metrics-only change is saved before locking, while reordered snapshot keys alone need no write',async()=>{
+  for(const moved of [false,true]){
+    const f=fixture({dirty:false,impl:async(path,options)=>{
+      if(path==='/api/records')return {record:{...options.body,version:4}};
+      if(path==='/api/stats')return {pending:1,total:1};
+      return {record:{...f.state.current,status:'completed',version:5}};
+    }});
+    f.collectCurrent();
+    const {action,review}=f.state.current.data.templateSnapshot;
+    f.state.records[0].data.templateSnapshot={action,review};
+    if(moved)f.state.current.data.archivedMetrics=[{id:'legacy_0',action:'原有记录'}];
+    confirm(f);await settle();
+    assert.equal(f.calls[0].method,moved?'PUT':'POST');
+    if(moved)assert.equal(f.calls[0].body.data.archivedMetrics[0].action,'原有记录');
+  }
 });
 
 test('a completion version conflict preserves the reviewed editor and refreshes records for reopening',async()=>{

@@ -45,6 +45,16 @@ export function validateSnapshotDatabase(db, keyHex) {
   if (db.prepare("SELECT 1 FROM sqlite_master WHERE type IN ('trigger','view')").get()) throw new Error('快照数据库包含不支持的触发器或视图');
   const integrity = db.prepare('PRAGMA integrity_check').all();
   if (integrity.length !== 1 || Object.values(integrity[0])[0] !== 'ok' || db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('快照数据库完整性校验失败');
+  // The two foreign keys in backup_runs check existence independently. Also
+  // require their owners to agree, as the web restore path does.
+  const targetCols = new Set(db.prepare('PRAGMA table_info(backup_targets)').all().map(col => col.name));
+  const runCols = new Set(db.prepare('PRAGMA table_info(backup_runs)').all().map(col => col.name));
+  if (targetCols.has('id') && targetCols.has('user_id') && runCols.has('target_id') && runCols.has('user_id')) {
+    const mismatched = db.prepare(`SELECT 1 FROM backup_runs r
+      LEFT JOIN backup_targets t ON t.id=r.target_id AND t.user_id=r.user_id
+      WHERE t.id IS NULL LIMIT 1`).get();
+    if (mismatched) throw new Error('快照中的备份记录与目标的账户不一致');
+  }
   const key = Buffer.from(keyHex, 'hex');
   const encrypted = db.prepare("SELECT value FROM schema_meta WHERE key='data_encryption'").get()?.value === 'AES-256-GCM';
   const content = (value, scope) => {
@@ -79,7 +89,6 @@ export function validateSnapshotDatabase(db, keyHex) {
       if (row.key === 'backup_secret') { const wrapped = JSON.parse(row.value); if (wrapped) credential(wrapped, `backup-secret:${row.user_id}`); }
       else content(row.value, `setting:${row.user_id}:${row.key}`);
     }
-    const targetCols = new Set(db.prepare('PRAGMA table_info(backup_targets)').all().map(col => col.name));
     if (targetCols.has('id') && targetCols.has('user_id')) {
       const cols = ['id', 'user_id', 'encrypted_config', ...(targetCols.has('name') ? ['name'] : []), ...(targetCols.has('last_error') ? ['last_error'] : [])];
       for (const row of db.prepare(`SELECT ${cols.join(',')} FROM backup_targets`).iterate()) {
@@ -90,8 +99,7 @@ export function validateSnapshotDatabase(db, keyHex) {
     } else {
       for (const row of db.prepare('SELECT encrypted_config FROM backup_targets').iterate()) credential(row.encrypted_config);
     }
-    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='backup_runs'").get()) {
-      const runCols = new Set(db.prepare('PRAGMA table_info(backup_runs)').all().map(col => col.name));
+    if (runCols.size) {
       if (runCols.has('id') && runCols.has('user_id')) {
         const cols = ['id', 'user_id', ...(runCols.has('target_name') ? ['target_name'] : []), ...(runCols.has('message') ? ['message'] : [])];
         if (cols.length > 2) {

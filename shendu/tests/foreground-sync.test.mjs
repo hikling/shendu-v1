@@ -19,21 +19,26 @@ function fixture(t) {
   const state = {user:{id:'owner'}, bootOwner:{}, route:'overview', stage:{}, theme:{}, records:[record(1)], stats:{total:1}};
   const server = {user:{id:'owner'}, records:[record(1)], stats:{total:1}, stage:{}, theme:{}};
   const calls = [], draws = [], notices = [], timers = new Set();
+  server.day='2026-12-15';
+  window.setTimeout=fn=>{server.midnight=fn;return 1};
   const fetch = async (path, options) => {
     calls.push({path,...options});
     if(server.reply) return server.reply(path, options);
     if(path.startsWith('/api/me')) {
       const {user,stage,theme} = server;
-      return json({user,stage,theme,reviewIndex:server.legacy ? undefined : server.records.map(({id,version,updated_at}) => ({id,version,updated_at}))});
+      return json({user,stage,theme,cacheEpoch:server.cacheEpoch,reviewIndex:server.legacy ? undefined : server.records.map(({id,version,updated_at}) => ({id,version,updated_at}))});
     }
-    if(path==='/api/records') return json({records:server.records});
+    if(path==='/api/records') {
+      if(server.offline)throw new Error('connection lost');
+      return json({records:server.records});
+    }
     if(path==='/api/stats') return json(server.stats);
     throw new Error('Unexpected request ' + path);
   };
   window.scrollTo = ({top}) => assert.equal(top, 280);
   window.scrollY = 280;
   const context = {
-    state, window, document, $, fetch,
+    state, window, document, $, fetch, today:()=>server.day,
     renderMarkup:(node,html)=>{node.innerHTML=html;}, topbar:()=>'', bindCommon:()=>{},
     cancelDailyTypewriter:()=>{}, setDailyImmersive:()=>{}, overviewReelObserver:null,
     sessionExpired:() => {state.reauthOpen=true;},
@@ -75,6 +80,70 @@ test('foreground read coalesces lifecycle events and fetches full records only o
   await f.flush();
   assert.deepEqual(f.state.records,[]);
   assert.deepEqual(f.draws,['overview','history']);
+});
+
+test('same-index restore updates live content without device storage and retries after native invalidation',async t=>{
+  for(const native of [false,true]){
+    const f=fixture(t);
+    f.server.cacheEpoch='initial';
+    f.server.records[0].data={journal:'恢复前'};
+    await f.refreshData();
+    if(native){
+      let invalidated=false;
+      f.state.view={cache:{generation:1},savedData:{
+        sync:()=>{if(invalidated)return false;invalidated=true;return true},
+        reconcile:()=>{throw new Error('must not reuse same-index rows after a restore')},save:()=>{}
+      }};
+    }
+    f.calls.length=0;
+    f.server.cacheEpoch='new';
+    f.server.records[0].data={journal:'恢复后'};
+    f.server.offline=true;
+    await f.returnToPage();
+    assert.equal(f.state.records[0].data.journal,'恢复前');
+    assert.equal(f.notices.length,1);
+    f.server.offline=false;
+    await f.returnToPage();
+    assert.equal(f.state.records[0].data.journal,'恢复后');
+    assert.equal(f.state.cacheEpoch,'new');
+    await f.returnToPage();
+    assert.equal(f.calls.filter(c=>c.path==='/api/records').length,2);
+    assert.deepEqual(f.draws,['overview']);
+  }
+});
+
+test('a Beijing date change redraws time-sensitive pages even if the account and records are unchanged',async t=>{
+  for(const route of ['actions','overview','history']){
+    const f=fixture(t);f.state.route=route;f.server.day='2026-12-16';
+    await f.returnToPage();await f.returnToPage();
+    assert.deepEqual(f.draws,[route]);
+    assert.ok(f.calls.every(call=>call.path!=='/api/records'));
+  }
+});
+
+test('midnight refreshes an open action list without replacing an editor or posting data',async t=>{
+  const f=fixture(t);f.state.route='actions';
+  f.server.day='2026-12-16';f.server.midnight();await f.flush();
+  assert.deepEqual(f.draws,['actions']);
+  f.state.route='daily';f.state.dirty=true;f.server.day='2026-12-17';
+  f.server.midnight();await f.flush();
+  assert.deepEqual(f.draws,['actions']);
+  assert.ok(f.calls.every(call=>(call.method||'GET')==='GET'));
+});
+
+test('deferred sync resumes when a history filter or ledger search loses focus',async t=>{
+  for(const [route,control] of [['history','<select id="history-month"></select>'],['finance','<input type="search">']]){
+    const f=fixture(t);f.state.route=route;f.server.records=[record(6)];
+    f.shell('<section id="filters">'+control+'</section>');
+    if(route==='finance'){
+      f.$('section').id='finance-workspace';
+      f.$('section').financeController={refresh:()=>f.draws.push('finance')};
+    }
+    const input=f.$('main').querySelector('input,select');
+    input.focus();await f.returnToPage();assert.equal(f.calls.length,0);
+    input.blur();await f.flush();
+    assert.deepEqual(f.draws,[route]);assert.equal(f.state.records[0].version,6);
+  }
 });
 
 test('reconnection retries interrupted reads, coalesces events and never posts a draft',async t=>{

@@ -15,27 +15,39 @@ const validRecords = (records, id) => Array.isArray(records) && records.length <
   new Set(records.map(row => row.id)).size === records.length;
 
 export function createSavedData(cache) {
-  let writing = Promise.resolve(), latest, previousParts = 0;
+  let writing = Promise.resolve(), latest, previousParts = 0, verified;
   const active = (id, generation) => Boolean(id) && cache.account === id && cache.generation === generation;
 
   // The restore marker changes even when imported rows retain old dates or IDs.
   async function sync(profile, current) {
-    const id = profile.user?.id, generation = cache.generation;
+    const id = profile.user?.id;
+    let generation = cache.generation;
     if (!active(id, generation) || !current()) return false;
     try {
       const epoch = typeof profile.cacheEpoch === 'string' && profile.cacheEpoch || 'legacy';
       const previous = await cache.get(epochKey);
       // A missing marker with surviving files means we can no longer prove
       // that those files still belong to the current restored dataset.
-      const stale = previous ? previous !== epoch : (await cache.stats?.())?.bytes > 0;
+      const stale = previous ? previous !== epoch : (await cache.stats?.())?.bytes !== 0;
       if (!current() || !active(id, generation)) return false;
       if (stale) {
+        verified = null;
         previousParts = 0;
-        await cache.clear();
+        // clear retires the old generation synchronously. Do not publish a
+        // restore marker into a new binding or over a failed native purge.
+        const clearing = cache.clear();
+        generation = cache.generation;
+        if (!await clearing) throw new Error('本机缓存清除失败');
       }
-      if (current() && cache.account === id && previous !== epoch) await cache.put(epochKey, epoch);
+      if (!current() || !active(id, generation)) return false;
+      if (previous !== epoch && !await cache.put(epochKey, epoch)) return stale;
+      if (current() && active(id, generation)) verified = {id, generation, epoch};
       return stale;
-    } catch { return false; }
+    } catch {
+      // Disconnect only the local cache. The server session and reads remain usable.
+      if (active(id, generation)) await cache.logout().catch(() => {});
+      return true;
+    }
   }
 
   async function open(profile, current) {
@@ -44,8 +56,8 @@ export function createSavedData(cache) {
       if (!id || !current()) return null;
       if (cache.account && cache.account !== id) await cache.logout();
       if (!current() || !await cache.open(id) || !current()) return null;
-      if (await sync(profile, current)) return null;
       const generation = cache.generation;
+      if (await sync(profile, current)) return null;
       if (!current() || !active(id, generation)) return null;
       let snapshot = JSON.parse(await cache.get(journalKey));
       if (!current() || !active(id, generation)) return null;
@@ -71,22 +83,35 @@ export function createSavedData(cache) {
     } catch { return null; }
   }
 
-  function save({user, stage, theme, stats, records}) {
+  function save({user, stage, theme, stats, records, cacheEpoch}) {
     const account = user?.id, generation = cache.generation;
-    if (!active(account, generation) || !stage || !theme || !validStats(stats) || !validRecords(records, account)) return;
+    // /me can confirm a restore before /records succeeds. A preference save
+    // in the meantime must not copy the old in-memory journal into that cache.
+    if (!active(account, generation) || verified?.id !== account || verified.generation !== generation ||
+        verified.epoch !== (cacheEpoch || 'legacy') || !stage || !theme ||
+        !validStats(stats) || !validRecords(records, account)) return;
+    // Record arrays are mutated in place. Capture exactly the confirmed values
+    // before queueing, even when a previous multipart write is still running.
+    const {total, week, pending} = stats;
+    let text;
+    try { text = JSON.stringify({account, stage, theme, stats:{total, week, pending}, records}); }
+    catch { return; }
     const owner = latest = {};
     const current = () => owner === latest && active(account, generation);
     // Serialize writes so a pending older snapshot cannot win a race with a save.
     writing = writing.then(async () => {
       if (!current()) return;
-      const {total, week, pending} = stats;
-      const text = JSON.stringify({account, stage, theme, stats:{total, week, pending}, records});
       // A deletion can shrink a multipart journal. Remove its obsolete tail
       // after committing the new manifest instead of waiting for LRU eviction.
       const commit = async (value, count = 0) => {
         if (!current()) return;
-        if (value) await cache.put(journalKey, value);
-        else await cache.remove(journalKey);
+        // A failed replacement must not let an older, now deleted record
+        // reappear at the next launch. Retire a partial manifest and its tail.
+        if (!value || !await cache.put(journalKey, value)) {
+          if (!current()) return;
+          await cache.remove(journalKey);
+          count = 0;
+        }
         while (current() && previousParts > count) await cache.remove(journalKey + ':' + --previousParts);
         if (current()) previousParts = count;
       };
@@ -100,7 +125,7 @@ export function createSavedData(cache) {
         let end = Math.min(start + partSize, text.length);
         if (/[\uD800-\uDBFF]/.test(text[end-1])) end--;
         previousParts = Math.max(previousParts, parts + 1);
-        await cache.put(journalKey + ':' + parts++, revision + ':' + text.slice(start, end));
+        if (!await cache.put(journalKey + ':' + parts++, revision + ':' + text.slice(start, end))) return commit(null);
         start = end;
       }
       return commit(JSON.stringify({revision, parts}), parts);
@@ -162,7 +187,7 @@ export function createSavedData(cache) {
             nextCursor, partialDate, monthSummaries};
           const text = JSON.stringify({id, period, data});
           if (privateFields.test(text)) return await cache.remove(key);
-          await cache.put(key, text);
+          if (!await cache.put(key, text) && current()) await cache.remove(key);
         } catch {}
       }
     };

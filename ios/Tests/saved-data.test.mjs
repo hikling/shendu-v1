@@ -32,15 +32,15 @@ async function fixture(auth=profile) {
     account:'', generation:0,
     async open(id){this.account=id;events.push('open');return true},
     async get(key){return files.get(key)??null},
-    async put(key,value){files.set(key,value)},
+    async put(key,value){files.set(key,value);return true},
     async remove(key){files.delete(key)},
     async stats(){return {bytes:files.size}},
     async logout(){this.account='';this.generation++;files.clear();events.push('logout')},
-    async clear(){this.generation++;files.clear();events.push('clear')},
+    async clear(){this.generation++;files.clear();events.push('clear');return true},
     warm(options){events.push(options)}
   };
   const savedData=createSavedData(cache);
-  const state={user,view:{cache,savedData},records:[row()],stage:{name:'阶段'},theme:{glassOpacity:42},
+  const state={user,cacheEpoch:auth.cacheEpoch||'legacy',view:{cache,savedData},records:[row()],stage:{name:'阶段'},theme:{glassOpacity:42},
     stats:{total:0,week:0,pending:0},current:{data:{journal:'没保存的输入'}},password:'never-store-password'};
   assert.equal(await savedData.open(auth,current),null);
   await savedData.save(state);
@@ -107,6 +107,69 @@ test('restore, missing marker, logout and account switch invalidate receipts, st
     assert.equal(files.has('image:one'),false);
     assert.equal(files.has('journal-v1'),false);
   }
+});
+
+test('a failed native purge cannot bless old journal or receipt files with a new restore marker',async()=>{
+  for(const failure of ['rejected','unavailable','missing-stats']) {
+    const {cache,savedData,files}=await fixture();
+    files.set('image:one','old photo');
+    if(failure==='missing-stats'){
+      files.delete('restore-v1');
+      cache.stats=async()=>null;
+    }
+    cache.clear=async()=>{
+      cache.generation++;
+      if(failure==='rejected')throw Error('unavailable');
+      return false;
+    };
+    // Even a native logout that cannot remove the files must retire the live binding.
+    cache.logout=async()=>{cache.account='';cache.generation++;return false};
+    const next={...profile,cacheEpoch:'second'};
+    assert.equal(await savedData.open(next,current),null);
+    assert.notEqual(files.get('restore-v1'),'second');
+    assert.equal(cache.account,'');
+    assert.equal(await savedData.open(next,current),null);
+  }
+});
+
+test('a failed replacement retires a stale journal, incomplete parts and obsolete ledger totals',async()=>{
+  const {cache,savedData,files,state}=await fixture();
+  const page=savedData.ledger(period);
+  await page.put(ledger());
+  const put=cache.put;
+  cache.put=async()=>false;
+  await page.put(ledger(5000));
+  await savedData.save({...state,records:[]});
+  assert.equal(await page.get(),null);
+  assert.equal(await savedData.open(profile,current),null);
+  cache.put=async(key,value)=>key==='journal-v1:1'?false:put(key,value);
+  await savedData.save({...state,records:[{...row(),data:{journal:'x'.repeat(2200000)}}]});
+  assert.deepEqual([...files.keys()],['restore-v1']);
+});
+
+test('only a fully refreshed journal can populate a newly restored cache',async()=>{
+  const {savedData,state,files}=await fixture();
+  const restored={...profile,cacheEpoch:'restored'};
+  assert.equal(await savedData.sync(restored,current),true);
+  // /api/records failed after /api/me. A later theme change still holds old rows.
+  await savedData.save({...state,theme:{glassOpacity:45}});
+  assert.equal(files.has('journal-v1'),false);
+  assert.equal(await savedData.open(restored,current),null);
+  await savedData.save({...state,cacheEpoch:'restored',records:[row('restored')]});
+  assert.deepEqual((await savedData.open(restored,current)).records,[row('restored')]);
+});
+
+test('a queued save freezes confirmed state before another edit can change the same array',async()=>{
+  const {savedData,state}=await fixture();
+  state.records=[row('saved')];
+  const queued=savedData.save(state);
+  state.records[0].data.journal='未保存的后续编辑';
+  state.records.push(row('new'));
+  state.stats.total++;
+  await queued;
+  const snapshot=await savedData.open(profile,current);
+  assert.deepEqual(snapshot.records,[row('saved')]);
+  assert.equal(snapshot.stats.total,0);
 });
 
 test('a cancelled read or later cache clear cannot republish old records or cross account boundaries',async()=>{
@@ -197,6 +260,41 @@ test('cached ledger paints before the network without replacing a new quick-entr
   assert.equal(draft.value,'12 午饭');
   assert.doesNotMatch(status.textContent,/本机账目/);
   assert.deepEqual(await savedData.ledger(period).get(),ledger(9876));
+});
+
+test('a cached split day stays a subtotal and its chart recovers after a failed server read',async t=>{
+  const {savedData}=await fixture();
+  const {window}=new JSDOM('<section></section>'), container=window.document.querySelector('section');
+  t.after(()=>window.close());
+  const server=Promise.withResolvers(), dayCharts=[];
+  const saved={...ledger(),nextCursor:'older',partialDate:'2026-12-16'};
+  await savedData.ledger(period).put(saved);
+  let online=false;
+  const controller=mountFinancePage(container,{
+    savedData,today:()=> '2026-12-16',renderMarkup:(node,html)=>{node.innerHTML=html},
+    showFinancePie(node,initial){
+      const setData=value=>{if(node.hasAttribute('data-finance-day-pie'))dayCharts.push(value)};
+      setData(initial);
+      return {setData,dispose(){}};
+    },
+    request:async path=>path==='/api/finance?'+period?(online?saved:server.promise):ledger()
+  });
+  t.after(()=>controller.dispose());
+  await flush();
+  assert.match(container.querySelector('[data-finance-status]').textContent,/本机账目/);
+  server.reject(new Error('离线'));
+  await flush();
+  assert.equal(dayCharts.at(-1).loading,false);
+  assert.ok(dayCharts.at(-1).error);
+  assert.match(container.querySelector('[data-finance-day-card]').textContent,/已加载小计/);
+  assert.match(container.querySelector('[data-finance-ledger-meta]').textContent,/已加载/);
+  assert.equal(container.querySelector('[data-finance-more]').hidden,true);
+  online=true;
+  await controller.refresh(current);
+  await flush();
+  assert.equal(dayCharts.at(-1).loading,false);
+  assert.equal(dayCharts.at(-1).error,'');
+  assert.equal(container.querySelector('[data-finance-more]').hidden,false);
 });
 
 test('a protected 401 revokes cache access before reauthentication, and a confirmed import clears before refresh',async()=>{

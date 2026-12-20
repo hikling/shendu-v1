@@ -73,6 +73,23 @@ test('旧版迁移包恢复撤销会话和进行中的调度占用，保留已�
   }
 });
 
+test('迁移包拒绝归属其他账户的外部备份日志，旧输出保持不变', t => {
+  const { run, database, file } = fixture(t);
+  const db = new DatabaseSync(database);
+  try {
+    db.exec(`
+      INSERT INTO users VALUES('other',1);
+      ALTER TABLE backup_runs ADD COLUMN target_id TEXT;
+      INSERT INTO backup_runs VALUES('job','other','daily');
+    `);
+  } finally { db.close(); }
+  writeFileSync(file, 'previous');
+  const rejected = run('migration');
+  assert.notEqual(rejected.status, 0);
+  assert.match(rejected.stderr, /备份记录与目标的账户不一致/);
+  assert.equal(readFileSync(file, 'utf8'), 'previous');
+});
+
 test('新版数据库缺少凭证表时，不能发布快照或替换恢复目标', t => {
   const { run, database, destination, file, key, password } = fixture(t);
   const db = new DatabaseSync(database);

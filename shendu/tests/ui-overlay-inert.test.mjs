@@ -25,7 +25,7 @@ const owner=name=>{
 const names=['syncOverlayBackground','openModal','closeModal','renderAuth','sessionExpired'];
 const state={};
 const logins=[];let loginOk=true;
-const login=async(path,options)=>{logins.push({path,...options});return{ok:loginOk,json:async()=>({message:'登录失败'})}};
+const login=async(path,options)=>{logins.push({path,...options});return{ok:loginOk,json:async()=>loginOk?{user:{...state.user}}:{message:'登录失败'}}};
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const controls=new Function('$','$$','state','prepareDialogContainer','showDialog','dismissDialog','cancelDailyTypewriter','setDailyImmersive','reviewNavigation','renderMarkup','esc','fetch','toast',`const browserNavigation={suspend(){}};let modalReturnFocus=null;\n${names.map(owner).join('\n')}\nreturn {openModal,closeModal,renderAuth,sessionExpired};`)($,$$,state,ui.prepareDialogContainer,ui.showDialog,ui.dismissDialog,()=>{},()=>{},{clear(){}},ui.renderMarkup,escape,login,()=>{});
 const settle=()=>new Promise(resolve=>setTimeout(resolve,30));
@@ -46,6 +46,18 @@ test('opening tasks use the previous civil day and only actionable, unverified d
   assert.equal(tasks.dailyStatus, 'draft');
   assert.deepEqual(tasks.due.map(r => r.id), ['due']);
   assert.deepEqual(tasks.overdue.map(r => r.id), ['late']);
+});
+
+test('opening tasks normalize old date fields without modifying records or including invalid days', () => {
+  const record = (id, verifyDate) => ({id, type:'daily', status:'completed', data:{verifyDate}});
+  const records = [
+    record('normal','2028-02-28'), record('old',['2028-02-27']), record('today',['2028-02-29']),
+    record('impossible','2027-02-29'), record('invalid',123),
+  ];
+  const tasks = openingTasks(records, '2028-02-29', () => '2027-01-01');
+  assert.deepEqual(tasks.overdue.map(r => r.data.verifyDate), ['2028-02-27','2028-02-28']);
+  assert.deepEqual(tasks.due.map(r => r.data.verifyDate), ['2028-02-29']);
+  assert.deepEqual(records[1].data.verifyDate, ['2028-02-27']);
 });
 
 test('opening reminder can close while reading; retry and lunar dates belong to the current dialog',async t=>{
@@ -165,6 +177,52 @@ test('when browser storage is blocked the reminder remains usable and can be sho
   assert.ok($('.opening-reminder'));
 });
 
+test('the countdown year preset follows the civil calendar across leap days', async t => {
+  ui.renderMarkup(app,'<div id="solar-picker"></div>');
+  const host = $('#solar-picker');
+  t.after(() => ui.disposeUi(host));
+  for (const [today, preset, expected] of [
+    ['2027-03-01','1年后','2028-03-01'],
+    ['2028-02-29','1年后','2029-02-28'],
+    ['9999-12-30','7天后','9999-12-31'],
+  ]) {
+    let selected;
+    ui.showDateMarkSolarPicker(host, {today, value:'2027-03-01', onSelect:date => { selected = date; }});
+    $('[data-solar-picker-trigger]').click();
+    await settle();
+    $$('.date-mark-solar-preset').find(button => button.textContent === preset).click();
+    assert.equal(selected, expected);
+    ui.disposeUi(host);
+  }
+});
+
+test('manual solar date edits keep partial text while clearing the previous saved value', async t => {
+  ui.renderMarkup(app,'<div id="solar-picker"></div>');
+  const host = $('#solar-picker');
+  t.after(() => ui.disposeUi(host));
+  let selected;
+  function select(value) {
+    selected = value;
+    ui.showDateMarkSolarPicker(host, {today:'2027-03-01', value, onSelect:select});
+  }
+  select('2027-03-01');
+  const field = $('[data-solar-manual-input]');
+  const type = async text => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, text);
+    field.dispatchEvent(new Event('input', {bubbles:true}));
+    await settle();
+    assert.equal(field.value, text);
+  };
+  await type('2');
+  assert.equal(selected, '');
+  await type('2028-02-2');
+  await type('2028-02-29');
+  assert.equal(selected, '2028-02-29');
+  await type('2029-02-29');
+  assert.equal(selected, '');
+  assert.equal(field.getAttribute('aria-invalid'), 'true');
+});
+
 test('the built date dialog switches its real radio group and selects a valid lunar birthday',async()=>{
   ui.renderMarkup(app,'<div id="date-test"></div>');
   const controller=mountDateMarksPage($('#date-test'),{
@@ -237,7 +295,7 @@ test('notice decoration preserves close controls and excludes specialized dialog
 
 test('persistent illustrated reauthentication retains the original unsaved editor on failure and success',async()=>{
   ui.renderMarkup(app,'<main><textarea id="unsaved-editor">未保存的原文</textarea><button id="editor-save">保存</button></main>');
-  const editor=$('#unsaved-editor');state.user={username:'<private-user>'};state.dirty=true;state.route='daily';$('#editor-save').focus();
+  const editor=$('#unsaved-editor');state.user={id:'editor-owner',username:'<private-user>'};state.dirty=true;state.route='daily';$('#editor-save').focus();
   controls.sessionExpired();await settle();
   assert.equal(state.reauthOpen,true);assert.equal(state.dirty,true);assert.equal($('#unsaved-editor'),editor);assert.equal(app.inert,true);
   assert.ok($('.modal.legacy-reauth.legacy-dialog'));assert.equal($('.modal-close'),null);assert.equal($('#reauth-username').readOnly,true);assert.equal($('#reauth-username').value,'<private-user>');
@@ -249,6 +307,51 @@ test('persistent illustrated reauthentication retains the original unsaved edito
   loginOk=true;submit();await settle();
   assert.equal($('#reauth-form'),null);assert.equal(state.reauthOpen,false);assert.equal(state.dirty,true);assert.equal($('#unsaved-editor'),editor);assert.equal(app.inert,false);assert.equal(document.activeElement,$('#editor-save'));
   assert.equal(logins.length,2);assert.equal(logins[1].path,'/api/auth/login');assert.equal(logins[1].credentials,'same-origin');assert.deepEqual(JSON.parse(logins[1].body),{username:'<private-user>',password:'a-secure-password'});
+});
+
+test('a real date dialog retains the lunar selection through reauthentication without resubmitting', async t => {
+  ui.renderMarkup(app, '<div id="date-test"></div>');
+  state.user = {id:'date-owner', username:'date-owner'};
+  state.route = 'date-marks';
+  state.dirty = false;
+  const writeTask = new Function('$','$$','state', owner('dialogWriteTask') + '\nreturn dialogWriteTask;')($,$$,state);
+  const entry = {id:'b6248f88-f109-4cb6-b9bb-fdc649be1f41', kind:'birthday', title:'生日', date:'2025-07-29', note:'', calendar:'lunar'};
+  const writes = [];
+  const controller = mountDateMarksPage($('#date-test'), {
+    render:ui.renderMarkup, ...controls, toast(){}, writeTask, lunarDates:ui.dateMarkLunar,
+    showSolarPicker:ui.showDateMarkSolarPicker,
+    request:async (path, options) => {
+      if (!options.method) return {revision:'old', entries:[entry]};
+      writes.push(options.body);
+      if (writes.length === 1) {
+        controls.sessionExpired();
+        throw Object.assign(new Error('请重新登录'), {status:401});
+      }
+      return {revision:'new', entries:options.body.entries};
+    },
+  });
+  t.after(() => {controller.dispose(); controls.closeModal(true);});
+  await settle();
+  $('[data-date-action="edit"]').click();
+  $('#date-mark-note').value = '需要保留的备注';
+  $('[name="avatarChoice"][value="avatar-05"]').click();
+  $('#date-mark-form').dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
+  await settle();
+  assert.equal(state.saving, false);
+  $('#reauth-password').value = 'a-secure-password';
+  $('#reauth-form').dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
+  await settle();
+  assert.equal(controller.hasUnsavedDateForm(), true);
+  $('[data-date-action="resume"]').click();
+  assert.equal($('#date-mark-lunar-month').value, '-6');
+  assert.equal($('#date-mark-lunar-day').value, '5');
+  assert.equal($('#date-mark-note').value, '需要保留的备注');
+  assert.equal($('[name="avatarChoice"]:checked').value, 'avatar-05');
+  assert.equal(writes.length, 1);
+  $('#date-mark-form').dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
+  await settle();
+  assert.deepEqual(writes[1], writes[0]);
+  assert.equal(controller.hasUnsavedDateForm(), false);
 });
 
 test('illustrated registration preserves original identity and password constraints when switching to login',async()=>{

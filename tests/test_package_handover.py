@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -203,6 +204,19 @@ class HandoverPackageTests(unittest.TestCase):
                 path = self.variant(changes={PACKAGE.PREFIX + "README.md": payload})
                 with self.assertRaises(PACKAGE.PackageError):
                     PACKAGE.verify_archive(path)
+
+    def test_corrupt_deflate_data_reports_a_package_error(self):
+        archive, _, _ = self.package()
+        with zipfile.ZipFile(archive) as zipped:
+            member = zipped.getinfo(PACKAGE.PREFIX + "README.md")
+        raw = bytearray(archive.read_bytes())
+        # Read the local ZIP header lengths and damage the first compressed block.
+        name_size, extra_size = struct.unpack_from("<HH", raw, member.header_offset + 26)
+        raw[member.header_offset + 30 + name_size + extra_size] = 0xff
+        archive.write_bytes(raw)
+        self.checksum(archive)
+        with self.assertRaisesRegex(PACKAGE.PackageError, "Invalid handover archive"):
+            PACKAGE.verify_archive(archive)
 
     def test_extras_duplicates_and_traversal_cannot_be_added(self):
         for name in (PACKAGE.PREFIX + "extra.png", PACKAGE.PREFIX + "README.md", "../escape", PACKAGE.PREFIX + "../escape"):

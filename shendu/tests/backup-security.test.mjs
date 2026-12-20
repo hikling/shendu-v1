@@ -715,3 +715,82 @@ test('整站备份可恢复完成后超过草稿上限的正文及旧版周期�
   assert.equal((await api(`/api/records/${legacyId}`)).value.record.period, '2025-Q1');
   assert.equal((await api(`/api/records/${decisionId}`)).value.record.data.journal, data.journal);
 });
+
+test('旧站点决策记录导出后在原账户合并，保留旧编号并且不重复建档', async () => {
+  const payload = envelopePayload(siteBackup);
+  const record = payload.records[0];
+  Object.assign(record, {
+    id: 'legacy-decision-1', type: 'decision', status: 'draft', title: '旧版决定',
+    verification: null, completed_at: null, verified_at: null, data: { journal: '初稿' }
+  });
+  const restored = await api('/api/admin/site-backup/restore', { method: 'POST', body: {
+    encryptedBackup: reseal(siteBackup, payload), currentPassword: password, backupPassword, confirmation: 'RESTORE_SITE'
+  } });
+  assert.equal(restored.status, 200, restored.text);
+  const login = await api('/api/auth/login', { method: 'POST', auth: '', body: { username: 'audit_owner', password } });
+  assert.equal(login.status, 200, login.text);
+  cookie = login.cookie;
+  const exported = await api('/api/backup/export', { method: 'POST', body: {} });
+  assert.equal(exported.status, 200, exported.text);
+  const body = { encryptedBackup: exported.text, password: backupPassword, mode: 'merge' };
+  const preview = await api('/api/data/inspect', { method: 'POST', body });
+  assert.equal(preview.status, 200, preview.text);
+  assert.deepEqual(preview.value.merge, { create: 0, update: 0, skip: 1 });
+  const personal = envelopePayload(exported.text);
+  const draft = personal.entries.find(entry => entry.kind === 'record').value;
+  draft.updated_at = new Date(Date.parse(draft.updated_at) + 60_000).toISOString();
+  draft.data.journal = '修订稿';
+  const revised = { ...body, encryptedBackup: reseal(exported.text, personal) };
+  const updated = await api('/api/data/import', { method: 'POST', body: revised });
+  assert.equal(updated.status, 200, updated.text);
+  assert.deepEqual(updated.value.merge, { create: 0, update: 1, skip: 0 });
+  const { records } = (await api('/api/records')).value;
+  assert.equal(records.length, 1);
+  assert.equal(records[0].id, record.id);
+  assert.equal(records[0].data.journal, '修订稿');
+
+  const deleted = await api('/api/records/' + record.id, { method: 'DELETE', body: { version: records[0].version } });
+  assert.equal(deleted.status, 200, deleted.text);
+  const recovered = await api('/api/data/import', { method: 'POST', body });
+  assert.equal(recovered.status, 200, recovered.text);
+  assert.deepEqual(recovered.value.merge, { create: 1, update: 0, skip: 0 });
+  const [recreated] = (await api('/api/records')).value.records;
+  assert.notEqual(recreated.id, record.id);
+  const again = await api('/api/data/inspect', { method: 'POST', body: revised });
+  assert.equal(again.status, 200, again.text);
+  assert.deepEqual(again.value.merge, { create: 0, update: 1, skip: 0 });
+  const merged = await api('/api/data/import', { method: 'POST', body: { ...revised, restoreRevision: again.value.restoreRevision } });
+  assert.equal(merged.status, 200, merged.text);
+  const final = (await api('/api/records')).value.records;
+  assert.equal(final.length, 1);
+  assert.equal(final[0].id, recreated.id);
+  assert.equal(final[0].data.journal, '修订稿');
+  assert.equal(final[0].version, recreated.version + 1);
+});
+
+test('旧版本已用正文生成编号的决策再次导入时沿用已存记录', async () => {
+  const username = 'legacy_merge_member';
+  const created = await api('/api/admin/users', { method: 'POST', body: { username, password } });
+  assert.equal(created.status, 201, created.text);
+  const login = await api('/api/auth/login', { method: 'POST', auth: '', body: { username, password } });
+  assert.equal(login.status, 200, login.text);
+  const auth = login.cookie;
+  const payload = envelopePayload(accountBackup);
+  const entry = payload.entries.find(item => item.kind === 'record');
+  // Fixed ID produced by the old importer for this exact serialized record.
+  const previousId = '5339a2d2-c0ca-8b56-9db0-63e1d6b73bf6';
+  const draft = { id: 'legacy-2025-01-01', type: 'decision', period: '2025-01-01', status: 'draft', title: '当年决定', data: { journal: '最初记录' } };
+  async function merge(record) {
+    entry.value = record;
+    const body = { encryptedBackup: reseal(accountBackup, payload), password: backupPassword, sourceUsername: 'audit_owner', mode: 'merge' };
+    const response = await api('/api/data/import', { method: 'POST', auth, body });
+    assert.equal(response.status, 200, response.text);
+    return response.value;
+  }
+  assert.equal((await merge({ ...draft, id: previousId })).restored, 1);
+  const repeated = await merge(draft);
+  assert.deepEqual(repeated.merge, { create: 0, update: 0, skip: 1 });
+  assert.equal(repeated.restored, 0);
+  const { records } = (await api('/api/records', { auth })).value;
+  assert.deepEqual(records.map(row => row.id), [previousId]);
+});

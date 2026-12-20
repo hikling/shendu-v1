@@ -11,6 +11,7 @@ import re
 import subprocess
 import tempfile
 import zipfile
+import zlib
 
 
 REPOSITORY = "https://github.com/hikling/shendu-v1"
@@ -133,7 +134,7 @@ def _verify_bytes(content):
                         or entry.get("mode") != "100644" or entry.get("sha256") != hashlib.sha256(payload).hexdigest()):
                     raise PackageError("Document integrity mismatch")
             return manifest
-    except (zipfile.BadZipFile, ValueError, UnicodeDecodeError) as error:
+    except (zipfile.BadZipFile, zlib.error, ValueError) as error:
         raise PackageError("Invalid handover archive") from error
 
 

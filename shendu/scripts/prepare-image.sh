@@ -21,11 +21,19 @@ esac
 image="shendu-deploy:$source_tree-$arch"
 marker='# Managed by Shendu prepare-image.sh. Do not edit.'
 override="$app_dir/compose.override.yaml"
+render_override() {
+  printf '%s\nservices:\n  shendu:\n    image: %s\n    pull_policy: never\n' "$marker" "$1"
+}
 check_override() {
   [ ! -e "$app_dir/compose.override.yml" ] && [ ! -L "$app_dir/compose.override.yml" ] || fail '存在自定义 compose.override.yml，请先按部署指南处理。'
   [ ! -L "$override" ] || fail 'Compose 镜像配置不能是符号链接。'
   if [ -e "$override" ]; then
-    [ -f "$override" ] && [ "$(head -n 1 "$override")" = "$marker" ] || fail '已有 compose.override.yaml 不是安装器生成的文件，未覆盖。'
+    [ -f "$override" ] || fail 'compose.override.yaml 不是普通文件，未覆盖。'
+    # A user may have added services or bind mounts below the generated header.
+    previous_image=$(LC_ALL=C sed -n -E '4s/^    image: (shendu-deploy:[0-9a-f]{40}-(amd64|arm64))$/\1/p' "$override") ||
+      fail '无法读取 compose.override.yaml，未覆盖。'
+    [ -n "$previous_image" ] && render_override "$previous_image" | cmp -s - "$override" ||
+      fail '已有 compose.override.yaml 包含自定义配置或已被修改，未覆盖。'
   fi
 }
 check_override
@@ -46,7 +54,8 @@ if image_matches; then
 else
   case "${SHENDU_BUILD_FROM_SOURCE:-0}" in
     1)
-      [ -z "$(git_app status --porcelain -- shendu)" ] || fail '应用源码目录存在未跟踪或未提交文件，源码构建已停止。'
+      source_status="$(git_app status --porcelain -- shendu)" || fail '无法检查应用源码目录状态，源码构建已停止。'
+      [ -z "$source_status" ] || fail '应用源码目录存在未跟踪或未提交文件，源码构建已停止。'
       echo '已明确选择源码构建；服务器将安装依赖并编译，耗时取决于配置与网络。'
       docker build --build-arg "SHENDU_SOURCE_TREE=$source_tree" -t "$image" . || fail '源码构建失败，原容器未替换。'
       ;;
@@ -79,7 +88,7 @@ fi
 # Keep .env and secrets byte-for-byte intact. Publish selection only after the
 # correct image exists locally; Compose run/exec/backup then share this image.
 override_temporary="$(mktemp "$app_dir/.deploy-image.override.XXXXXX")"
-printf '%s\nservices:\n  shendu:\n    image: %s\n    pull_policy: never\n' "$marker" "$image" > "$override_temporary"
+render_override "$image" > "$override_temporary"
 check_override
 mv -f -- "$override_temporary" "$override"
 override_temporary=''

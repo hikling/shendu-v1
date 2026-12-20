@@ -100,8 +100,7 @@ export function createReceiptStore(cache,fetchImage) {
     void once(id,async()=>{
       const src=await encode(await image.blob.arrayBuffer(),image.type,image.sha256);
       if (cache.generation!==generation) throw abort();
-      await cache.put(key(id),src);
-      return src;
+      return {src,saved:!!await cache.put(key(id),src)};
     }).catch(()=>{});
   }
   async function transfer(id,url,sha,current,signal) {
@@ -113,10 +112,17 @@ export function createReceiptStore(cache,fetchImage) {
     signal?.addEventListener('abort',stop,{once:true});
     const timer=setTimeout(stop,25000);
     try {
-      const src=await download(fetchImage,url,sha,controller.signal);
+      let src;
+      try { src=await download(fetchImage,url,sha,controller.signal) }
+      catch (error) {
+        assertActive(current);
+        if (error.invalidImage) throw error;
+        // A bucket may allow display but not cross-origin reads. A tap that
+        // joined this preload can still use the temporary URL, never persist it.
+        return {src:url,saved:false};
+      }
       assertActive(current);
-      if (!await cache.put(key(id),src) && signal) throw new Error('无法写入缓存');
-      return src;
+      return {src,saved:!!await cache.put(key(id),src)};
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener('abort',stop);
@@ -135,22 +141,15 @@ export function createReceiptStore(cache,fetchImage) {
       const read=async()=>{
         const local=await cache.get(key(id));
         assertActive(current);
-        if (local && /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(local)) return local;
+        if (local && /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(local)) return {src:local,saved:true};
         const {urls,hashes}=await resolve([id]);
         assertActive(current);
-        try {return await transfer(id,urls[id],hashes[id],current)}
-        catch (error) {
-          assertActive(current);
-          if (error.invalidImage) throw error;
-          // A bucket may allow image display but lack cross-origin GET.
-          // Never save a short-lived signed address to disk.
-          return urls[id];
-        }
+        return transfer(id,urls[id],hashes[id],current);
       };
-      try {result[id]=await once(id,read)}
+      try {result[id]=(await once(id,read)).src}
       catch (error) {
         if (!current() || error.name!=='AbortError') throw error;
-        result[id]=await once(id,read);
+        result[id]=(await once(id,read)).src;
       }
       assertActive(current);
     }
@@ -178,7 +177,7 @@ export function createReceiptStore(cache,fetchImage) {
           if (!validId(row.id) || seen.has(row.id)) continue;
           assertActive(current);
           seen.add(row.id);
-          if (await cache.has(key(row.id)) || pending.has(row.id)) existing++;
+          if (await cache.has(key(row.id))) existing++;
           else missing.push(row);
         }
         for (let i=0;i<missing.length;i+=10) {
@@ -192,11 +191,14 @@ export function createReceiptStore(cache,fetchImage) {
             // Preloading must not keep evicting the same recent images on every launch.
             if (state.limit-state.bytes < Math.ceil((row.bytes||maxBytes)/3)*4+128) return result('缓存空间不足，已停止下载');
             assertActive(current);
-            if (await cache.has(key(row.id)) || pending.has(row.id)) {existing++;continue}
+            if (await cache.has(key(row.id))) {existing++;continue}
             assertActive(current);
             try {
-              await once(row.id,()=>transfer(row.id,urls[row.id],hashes[row.id]||row.sha256,current,owner.controller.signal));
-              saved++;
+              const shared=pending.has(row.id);
+              const result=await once(row.id,()=>transfer(row.id,urls[row.id],hashes[row.id]||row.sha256,current,owner.controller.signal));
+              if (!result.saved) failed++;
+              else if (shared) existing++;
+              else saved++;
             } catch {
               assertActive(current);
               failed++;

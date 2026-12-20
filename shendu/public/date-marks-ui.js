@@ -1,4 +1,4 @@
-import {DATE_MARK_AVATAR_GROUPS, DATE_MARK_AVATARS, dateMarkAvatar, dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.0.0-glass6';
+import {DATE_MARK_AVATAR_GROUPS, DATE_MARK_AVATARS, dateMarkAvatar, dateMarksToday, dateMarkDetails, sortDateMarks, formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.1.18-audit1';
 
 const API = '/api/date-marks';
 const UPCOMING_PREVIEW_LIMIT = 5;
@@ -92,7 +92,7 @@ function markCard(entry, today, lunarDates, cardIndex = 0) {
     : `<span class="date-mark-period">${headline}</span><span class="date-mark-metric-pill"><strong>${number.format(Math.abs(value))}<small>天</small></strong></span>`;
   const isToday = recurring ? untilNext === 0 : days === 0;
   const meta = KINDS[entry.kind];
-  const showNext = recurring && nextDate && (calendarOf(entry) === 'lunar' || nextDate !== entry.date);
+  const showNext = recurring && nextDate && (days < 0 || calendarOf(entry) === 'lunar' || nextDate !== entry.date);
   const nextLabel = birthday ? '生日' : days <= 0 ? '纪念日' : '周年';
   const index = Math.max(0, Number(cardIndex) || 0);
   const palette = index % PALETTE_COUNT;
@@ -248,9 +248,9 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     dashboard.hidden = false;
   }
 
-  function showResume(action = null) {
-    resume = action;
-    render(container.querySelector('[data-date-resume]'), action ? '<p>还有一项日期操作待完成。</p><button class="btn btn-ghost" type="button" data-date-action="resume">继续填写</button>' : '');
+  function showResume(operation = null) {
+    resume = operation;
+    render(container.querySelector('[data-date-resume]'), operation ? '<p>还有一项日期操作待完成。</p><button class="btn btn-ghost" type="button" data-date-action="resume">继续填写</button>' : '');
   }
 
   async function load() {
@@ -299,7 +299,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     (edit || create).focus({preventScroll: true});
   }
 
-  function bindOperation(form, {submitted, latest, reauth, hasUnsavedChanges = () => false}) {
+  function bindOperation(form, {submitted, latest, reauth, needsRefresh, hasUnsavedChanges = () => false}) {
     const task = writeTask(form);
     let pending = false;
     dialog = {form, task, hasUnsavedChanges: () => !pending && hasUnsavedChanges()};
@@ -324,9 +324,13 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       refresh.hidden = !stale;
       save.disabled = stale;
     }
+    function showConflict() {
+      warn('日期列表已经更新。载入最新列表后，可以继续核对并提交。', true);
+    }
+    if (needsRefresh) showConflict();
     function preserveAfterReauth(failure) {
       if (current() && dialog.form === form && failure.status === 401 && doc.querySelector('#modal-root #reauth-form')) {
-        showResume(reauth());
+        showResume({action: reauth(), dirty: hasUnsavedChanges(), revision, conflict});
       }
     }
     refresh.addEventListener('click', async () => {
@@ -365,7 +369,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
         if (!ownsDialog()) return;
         finish();
         if (failure.status === 409) {
-          warn('日期列表已在其他页面更新。载入最新列表后，可以继续核对并提交。', true);
+          showConflict();
           refresh.focus({preventScroll: true});
         } else {
           warn(failure.message || '暂时无法保存，请重试。');
@@ -384,7 +388,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" type="submit">${label}</button>
     </div>`;
 
-  function edit(entry, draft = entry || {kind: 'countdown', date: today}) {
+  function edit(entry, draft = entry || {kind: 'countdown', date: today}, needsRefresh = false) {
     const initialKind = KINDS[draft.kind];
     let id = draft.id || entry?.id;
     openModal(`<div class="modal-head"><div><h2>${entry ? '编辑日期' : '新建日期'}</h2><p>${entry ? '修改名称、关系、日期或备注，保存后同步更新。' : '写下重要日程与人物关系；纪念日与生日将按年循环提醒。'}</p></div><button class="modal-close" type="button" data-close aria-label="关闭弹窗">×</button></div>
@@ -575,6 +579,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
     updateMode(draft.lunar);
     const initialValues = draft.initialValues ?? JSON.stringify(formValues());
     bindOperation(form, {
+      needsRefresh,
       hasUnsavedChanges: () => JSON.stringify(formValues()) !== initialValues,
       submitted() {
         const {lunar, relation: rawRelation, ...fields} = formValues();
@@ -617,17 +622,18 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       },
       reauth() {
         const value = {...formValues(), ...avatarPicker.draftState(), id, initialValues};
-        return () => edit(entry, value);
+        return stale => edit(entry, value, stale);
       },
     });
   }
 
-  function remove(entry) {
+  function remove(entry, needsRefresh = false) {
     openModal(`<div class="modal-head"><div><h2>删除${KINDS[entry.kind].label}？</h2><p>「${esc(entry.title)}」将从日期列表中移除。</p></div><button class="modal-close" type="button" data-close aria-label="关闭弹窗">×</button></div>
       <form id="date-mark-delete-form"><p class="date-marks-delete-latest" data-date-delete-latest></p>${operationActions('确认删除', true)}</form>`, 'workspace-dialog date-marks-dialog');
     const form = doc.querySelector('#modal-root #date-mark-delete-form');
     if (!form) return;
     bindOperation(form, {
+      needsRefresh,
       submitted() {
         return {entries: snapshot.entries.filter(mark => mark.id !== entry.id), message: '已删除日期'};
       },
@@ -638,7 +644,7 @@ export function mountDateMarksPage(container, {request, render, openModal, close
         form.querySelector('button[type="submit"]').hidden = !updated;
         return '';
       },
-      reauth: () => () => remove(entry),
+      reauth: () => stale => remove(entry, stale),
     });
   }
 
@@ -660,9 +666,10 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       return;
     }
     if (operation === 'resume' && resume) {
-      const action = resume;
+      const {action, conflict, revision} = resume;
       showResume();
-      action();
+      // A second edit may have changed this list while the first was suspended.
+      action(conflict || snapshot.revision !== revision);
       return;
     }
     if (!snapshot) return;
@@ -693,7 +700,8 @@ export function mountDateMarksPage(container, {request, render, openModal, close
       showEntries();
     },
     hasUnsavedDateForm() {
-      return Boolean(current() && dialog?.task.current() && dialog.hasUnsavedChanges());
+      return Boolean(current() && ((resume?.dirty && !doc.querySelector('#modal-root #reauth-form')) ||
+        (dialog?.task.current() && dialog.hasUnsavedChanges())));
     },
     dispose() {
       active = false;

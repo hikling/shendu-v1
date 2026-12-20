@@ -2,15 +2,19 @@
 
 支持 iOS 16.0 及以上的 iPhone。安装包供个人签名使用。首次启动需要一台手机能通过 HTTPS 访问的慎独服务器。
 
-## 升级到 1.1.17
+## 升级到 1.1.18（构建 20）
 
-六类复盘的题目卡片统一使用无渐变的半透明玻璃，保留细亮边和轻阴影。打开历史记录或已验证的回看后，正文也使用同样的玻璃。切换浅色与深色时，页面底纹和文字仍随系统外观调整。
+[下载未签名 IPA][ipa] · [下载 SHA-256][check] · [查看中文更新说明][release]
 
-概览回看、历史复盘、行动验证和收支明细的列表卡片保留原有淡彩。此次只需更新 iPhone 客户端。
+- **复盘和验证**　重开草稿后，锁定时保留当前看到的题目与指标。验证提交遇到登录失效，重新登录同一账户可继续核对，仍需手动确认。
+- **同步与备份**　恢复备份后，即使记录编号和修改时间相同，也会重读服务器正文。网络中断时保留当前内容，恢复联网后再核对。
+- **收支和截图**　切换月份或年份失败时会提示重试。打开正在预载的凭证时共用同一次读取。截图中的收支方向和金额互相矛盾时，请手动核对。
+
+复盘正文保留清透玻璃，概览回看、历史复盘、行动验证和收支明细保留淡彩卡片。
 
 先保存草稿，再用与上次相同的签名配置安装新版。仍在使用 1.0 的用户建议先更新 App 再升级服务器，以免在手机上看到电脑版页面。
 
-1.1.6 与新版服务器配合使用时，会在回到前台或重新联网时检查已保存的记录。正在输入时会暂缓刷新，未保存的文字不会同步到电脑。导出备份后请在分享面板选择「存储到文件」，并核对文件是否已保存。若恢复时提示资料已变更，请重新选取文件并核对预览。
+配套服务器更新后，会在回到前台或重新联网时检查已保存的记录。正在输入时会暂缓刷新，未保存的文字不会同步到电脑。导出备份后请在分享面板选择「存储到文件」，并核对文件是否已保存。若恢复时提示资料已变更，请重新选取文件并核对预览。
 
 ### 截图、复盘与账本缓存
 
@@ -30,10 +34,26 @@ App 优先用系统 Vision 在设备上读取截图。按文字所在位置拼�
 
 ## 安装与连接
 
-1. 登录 GitHub，从 [iPhone 构建记录](https://github.com/hikling/shendu-v1/actions/workflows/ios-personal.yml) 打开对应提交的成功任务，在 **Artifacts** 下载并解压 `Shendu-iPhone-unsigned`。构建产物保留 3 天。用同目录的 SHA-256 文件核对 IPA，然后用自己的证书签名安装。包内不含个人站点地址、账号、证书或描述文件。
+1. 从[本版发布页][release]下载 `Shendu-iPhone-unsigned.ipa` 和 `Shendu-iPhone-unsigned.ipa.sha256`。核对后用自己的证书签名安装。包内不含个人站点地址、账号、证书或描述文件。
 2. 打开「慎独」，填写平时登录的 HTTPS 地址，轻点「连接慎独」。只保存协议、主机和端口。粘贴复盘链接时会舍弃记录路径、查询参数和片段。
 3. 使用原有慎独账号登录。App 使用独立的 WebKit 会话，需要联网。换服务器前先保存草稿。如需清除旧站点会话，先在旧站点退出登录。
 4. 轻点右上角头像，在「偏好设置」里打开「服务器与显示设置」。也可以长按主屏幕上的慎独图标选择同名选项。可以切换「流畅优先」，当前输入会保留。
+
+### 在签名前校验下载
+
+把两个文件放在同一目录。macOS 终端在该目录运行以下命令，结果应为 `OK`。
+
+```sh
+shasum -a 256 -c Shendu-iPhone-unsigned.ipa.sha256
+```
+
+Windows 可在 PowerShell 中运行以下命令，结果应为 `True`。
+
+```powershell
+(Get-FileHash -Algorithm SHA256 -LiteralPath .\Shendu-iPhone-unsigned.ipa).Hash -eq ((Get-Content .\Shendu-iPhone-unsigned.ipa.sha256 -Raw) -split '\s+')[0]
+```
+
+如果结果不符，请重新下载同一版本的两个文件，核对通过后再签名。
 
 ## 使用
 
@@ -69,4 +89,8 @@ python3 ios/Tests/verify_ipa.py ios/build/Shendu-iPhone-unsigned.ipa
 
 网站入口为 `shendu/public/desktop.js`。App 在用户设置的 HTTPS 站点中用 WKWebView 加载主文档，通过 WebKit 资源规则排除网站的桌面入口、旧手机入口和外部样式表，运行安装包内的界面。账号验证、API、图片、字体、备用识别资源与导出仍使用原站点及原有权限。变更 API、共享模块或入口路径时需要同时检查两个客户端。
 
-GitHub Actions 在 `main` 和 `codex/ios-personal-ipa` 收到相关改动时运行，也支持手动构建。未签名 IPA 保留 3 天，模拟器截图保留 1 天。Linux 安装镜像沿用原来的发布流程。
+[构建记录](https://github.com/hikling/shendu-v1/actions/workflows/ios-personal.yml)中的临时 IPA 保留 3 天，模拟器截图保留 1 天。上方链接指向公开 Release 的独立附件，不受临时构建期限影响。仓库在 `main` 或 `codex/ios-personal-ipa` 收到相关更改时构建，也可手动触发。发布时应核对客户端与服务器来自同一次提交。
+
+[release]: https://github.com/hikling/shendu-v1/releases/tag/deploy-0bd5ca1c01a78a74f17117d78b004c14e92f1996
+[ipa]: https://github.com/hikling/shendu-v1/releases/download/deploy-0bd5ca1c01a78a74f17117d78b004c14e92f1996/Shendu-iPhone-unsigned.ipa
+[check]: https://github.com/hikling/shendu-v1/releases/download/deploy-0bd5ca1c01a78a74f17117d78b004c14e92f1996/Shendu-iPhone-unsigned.ipa.sha256

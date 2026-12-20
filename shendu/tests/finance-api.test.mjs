@@ -286,6 +286,22 @@ test('completion size limits include finance snapshots and preserve the draft, l
   assert.equal((await ledger(a.cookie)).summary.expenseCents,4*2300);assert.equal(db.prepare("SELECT count(*) n FROM activity_events WHERE user_id=? AND action='review_completed'").get(a.id).n,before);
 });
 
+test('a backup cannot move a posted refund before its original expense or overwrite the current ledger on rejection',async()=>{
+  const a=await account(),expense=await create(a.cookie,{expression:'100'}),refund=await create(a.cookie,{kind:'refund',expression:'20',refundOf:expense.id});
+  await api('/api/backup/password',{method:'POST',auth:a.cookie,body:{password:backupPassword}});
+  const exported=await api('/api/backup/export',{method:'POST',auth:a.cookie,body:{}});
+  assert.equal(exported.status,200,exported.text);
+  const clear=clearBackup(exported.text),entries=clear.entries.find(item=>item.kind==='finance').value.entries;
+  entries.find(item=>item.id===refund.id).date='2000-01-01';
+  const newer=await create(a.cookie,{expression:'12'});
+  const imported=await api('/api/data/import',{method:'POST',auth:a.cookie,body:{encryptedBackup:sealBackup(exported.text,clear),password:backupPassword,mode:'replace',confirmation:'RESTORE'}});
+  assert.equal(imported.status,400,imported.text);
+  const current=await ledger(a.cookie);
+  assert.equal(current.summary.netExpenseCents,9200);
+  assert.ok(current.entries.some(row=>row.id===newer.id));
+  assert.equal(current.entries.find(row=>row.id===refund.id).date,today);
+});
+
 test('backups retain historical deleted refunds whose original was corrected before locking',async()=>{
   const a=await account(),expense=await create(a.cookie,{expression:'100'}),refund=await create(a.cookie,{kind:'refund',expression:'20',refundOf:expense.id});
   await api('/api/backup/password',{method:'POST',auth:a.cookie,body:{password:backupPassword}});
@@ -456,7 +472,7 @@ test('automatic categories are account-owned, encrypted, idempotent, atomic and 
 });
 
 test('storage disconnect routes clear credentials and CSP without deleting ledger data, and survive encrypted backup restore',async()=>{
-  const a=await account(),b=await account(),entry=await create(a.cookie);
+  const a=await account(),entry=await create(a.cookie);
   await api('/api/backup/password',{method:'POST',auth:a.cookie,body:{password:backupPassword}});
   const original=await api('/api/backup/export',{method:'POST',auth:a.cookie,body:{}}),clear=clearBackup(original.text);
   clear.entries.find(item=>item.kind==='finance').value.receipts.storage={version:1,config:{endpoint:'https://receipt-disconnect.example.test',bucket:'private-images',region:'auto',directory:'receipts',pathStyle:true,accessKey:'fixture-access',secretKey:'fixture-secret'}};
@@ -467,7 +483,8 @@ test('storage disconnect routes clear credentials and CSP without deleting ledge
   assert.equal((await api('/api/finance/storage/test',{method:'POST',auth:a.cookie,body:{version:0,config:{}}})).status,409);
   const removed=await api('/api/finance/storage',{method:'DELETE',auth:a.cookie,body:{version:1}});assert.equal(removed.status,200,removed.text);assert.equal(removed.value.configured,false);assert.equal(removed.value.version,2);
   assert.doesNotMatch((await api('/api/me',{auth:a.cookie})).csp,/receipt-disconnect/);
-  assert.equal((await api('/api/finance/storage',{auth:b.cookie})).value.version,0);
+  // Even the existing site owner must only see their own storage settings.
+  assert.equal((await api('/api/finance/storage',{auth:ownerCookie})).value.version,0);
   assert.equal((await ledger(a.cookie)).entries.some(row=>row.id===entry.id),true);
   const backup=await api('/api/backup/export',{method:'POST',auth:a.cookie,body:{}});assert.equal(backup.status,200,backup.text);
   const storage=clearBackup(backup.text).entries.find(item=>item.kind==='finance').value.receipts.storage;assert.equal(storage.config,null);assert.equal(storage.version,2);

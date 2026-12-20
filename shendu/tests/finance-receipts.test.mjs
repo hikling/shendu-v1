@@ -496,6 +496,26 @@ test('wrong empty storage can be removed and replaced, and invalid detached back
 });
 
 
+test('merging older receipt metadata cannot reconnect removed storage or roll back newer credentials',async()=>{
+  const f=fixture();try{
+    await f.configure();
+    const pending=await f.prepare(),old=f.service.exportUser(f.owner.id);
+    assert.equal(pending.status,200);
+    const removed=await f.route('/api/finance/storage',{method:'DELETE',body:{version:1}});
+    assert.equal(removed.status,200);
+    const disconnected=f.service.exportUser(f.owner.id);
+    assert.throws(()=>f.service.importUser(f.owner.id,old),{code:'finance_storage_conflict'});
+    assert.deepEqual(f.service.exportUser(f.owner.id),disconnected);
+    const rotated=await f.route('/api/finance/storage',{method:'PUT',body:{config:{...config,secretKey:'rotated-fixture'},version:2}});
+    assert.equal(rotated.status,200);
+    f.service.importUser(f.owner.id,old);
+    const restored=f.service.exportUser(f.owner.id);
+    assert.equal(restored.storage.version,3);
+    assert.equal(restored.storage.config.secretKey,'rotated-fixture');
+    assert.equal(restored.receipts[0].id,pending.value.receiptId);
+  }finally{f.close()}
+});
+
 test('replacement restores preserve monotonic storage revisions and cannot revive a stale delete or test',async()=>{
   const f=fixture();try{
     await f.configure();const old=f.service.exportUser(f.owner.id);

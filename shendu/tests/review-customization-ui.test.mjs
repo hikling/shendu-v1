@@ -95,6 +95,15 @@ test('all six current drafts follow settings while completed, verified and expir
 });
 
 
+test('unrelated stage edits keep an explicitly disabled daily finance step disabled',async()=>{
+  const f=fixture();
+  f.state.stage.reviewTemplates={daily:{financeEnabled:false}};
+  f.renderStageSettings();
+  $('#stage-form [name="focus"]').value='新方向';
+  $('#stage-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await settle();
+  assert.equal(f.calls[0].body.stage.reviewTemplates.daily.financeEnabled,false);
+});
+
 test('stage metric identity survives edits and insertion in the real enhanced editor',async()=>{
   const f=fixture(),form=$('#stage-form'),original=$('[data-stage-metric]',form).dataset.stageMetric;
   $('[data-metric-name]',form).value='重命名的指标';$('[data-metric-target]',form).value='新的达标线';

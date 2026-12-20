@@ -81,6 +81,13 @@ case "$*" in
   'compose version'*) [ "${MOCK_COMPOSE_BAD:-0}" != 1 ] ;;
   info*)
     [ "${MOCK_DAEMON_STOPPED:-0}" != 1 ] || [ -f "$MOCK_CASE/daemon-started" ] || exit 1
+    if [ "${MOCK_DATA_APPEARS:-0}" = 1 ]; then
+      mkdir -p "$MOCK_FIXTURE/shendu/data"
+      printf 'restored database\n' > "$MOCK_FIXTURE/shendu/data/shendu.db"
+    fi
+    if [ "${MOCK_ENV_APPEARS:-0}" = 1 ]; then
+      cp "$MOCK_CASE/env-restored" "$MOCK_FIXTURE/shendu/.env"
+    fi
     case "$*" in *--format*) printf '%s\n' "${MOCK_PLATFORM:-linux x86_64}" ;; esac
     ;;
   'image inspect'*)
@@ -186,6 +193,7 @@ case " $* " in
   *' remote.origin.url '*) printf '%s\n' "${MOCK_ORIGIN:-https://github.com/hikling/shendu-v1.git}" ;;
   *' symbolic-ref '*) printf '%s\n' "${MOCK_BRANCH:-main}" ;;
   *' diff '*) [ "${MOCK_DIRTY:-0}" != 1 ] ;;
+  *' status --porcelain '*) [ "${MOCK_STATUS_FAIL:-0}" != 1 ] ;;
   *' rev-parse HEAD:shendu '*) printf '0123456789abcdef0123456789abcdef01234567\n' ;;
   *' FETCH_HEAD^{commit} '*) printf '%s\n' "${MOCK_REMOTE_SHA:-mock-sha}" ;;
   *' rev-parse '*)
@@ -233,6 +241,7 @@ new_case() {
   unset SHENDU_BACKUP_BEFORE_UPDATE
   unset MOCK_REMOTE_SHA MOCK_NOT_ANCESTOR MOCK_MERGE_FAIL MOCK_RESET_FAIL MOCK_STALE_CADDY_FILE
   unset MOCK_CADDY_CONFIG_PATH MOCK_CADDY_BIND_MISSING
+  unset MOCK_STATUS_FAIL MOCK_DATA_APPEARS MOCK_ENV_APPEARS
   # Redirect only system package-source paths in the copied scripts; OS detection
   # is supplied by the fake cat command. All actual installer logic stays intact.
   sed "s|/etc/apt/|$MOCK_CASE/etc/apt/|g" "$repo_dir/install.sh" > "$MOCK_CASE/install.sh"
@@ -380,6 +389,44 @@ expect_app_failure reviews.acme.org
 [ ! -e "$app_dir/.env" ] || fail 'old data got replacement .env'
 assert_not_logged 'openssl'
 pass 'missing .env with existing data cannot regenerate a key'
+
+new_case
+printf 'old data\n' > "$app_dir/data"
+expect_app_failure reviews.acme.org
+[ ! -e "$app_dir/.env" ] || fail 'non-directory data path got a new configuration'
+grep -Fx 'old data' "$app_dir/data" >/dev/null || fail 'non-directory data changed'
+assert_not_logged 'openssl'
+pass 'a non-directory data path blocks fresh key generation'
+
+new_case
+mkdir -p "$app_dir/data"
+printf '#!/bin/sh\nexit 1\n' > "$MOCK_BIN/find"
+chmod 755 "$MOCK_BIN/find"
+expect_app_failure reviews.acme.org
+[ ! -e "$app_dir/.env" ] || fail 'unreadable data directory got a new configuration'
+assert_not_logged 'openssl'
+pass 'failure to inspect the data directory cannot be mistaken for an empty directory'
+
+new_case
+MOCK_DATA_APPEARS=1; export MOCK_DATA_APPEARS
+expect_app_failure reviews.acme.org
+[ ! -e "$app_dir/.env" ] || fail 'data restored during setup got a new configuration'
+grep -Fx 'restored database' "$app_dir/data/shendu.db" >/dev/null || fail 'restored data changed'
+assert_not_logged 'openssl'
+pass 'data restored during dependency checks blocks fresh key generation'
+
+for initial_config in missing existing; do
+  new_case
+  if [ "$initial_config" = existing ]; then existing_env; fi
+  printf 'SHENDU_DOMAIN=other.acme.org\n' > "$MOCK_CASE/env-restored"
+  MOCK_ENV_APPEARS=1; export MOCK_ENV_APPEARS
+  expect_app_failure reviews.acme.org
+  cmp "$app_dir/.env" "$MOCK_CASE/env-restored" || fail 'concurrent configuration was overwritten'
+  assert_not_logged 'openssl'
+  assert_not_logged 'compose config'
+  assert_not_logged 'compose up'
+  pass "configuration restored during setup cannot bypass validation ($initial_config)"
+done
 
 new_case
 mkdir -p "$MOCK_CASE/original-data"
@@ -780,11 +827,12 @@ pass 'warm deployment reuses the verified image with no download or compilation'
 
 for failure in DOWNLOAD_FAIL CHECKSUM_BAD IMAGE_BYTES_BAD IMAGE_LOAD_FAIL IMAGE_META_BAD; do
   new_case
-  printf '# Managed by Shendu prepare-image.sh. Do not edit.\nservices:\n  shendu:\n    image: old-known-image\n' > "$app_dir/compose.override.yaml"
+  printf '# Managed by Shendu prepare-image.sh. Do not edit.\nservices:\n  shendu:\n    image: shendu-deploy:%040d-amd64\n    pull_policy: never\n' 1 > "$app_dir/compose.override.yaml"
   cp "$app_dir/compose.override.yaml" "$MOCK_CASE/override-before"
   eval "MOCK_$failure=1; export MOCK_$failure"
   if run_image; then fail "image $failure unexpectedly succeeded"; fi
   cmp "$app_dir/compose.override.yaml" "$MOCK_CASE/override-before" || fail 'failed image changed active selection'
+  assert_logged 'curl'
   assert_not_logged 'docker build'
   assert_not_logged 'compose up'
   case "$failure" in DOWNLOAD_FAIL|CHECKSUM_BAD|IMAGE_BYTES_BAD) assert_not_logged 'docker load' ;; esac
@@ -799,6 +847,20 @@ if run_image; then fail 'user override was overwritten'; fi
 cmp "$app_dir/compose.override.yaml" "$MOCK_CASE/override-before" || fail 'custom override changed'
 assert_not_logged 'curl'
 pass 'custom Compose override is protected before any download'
+
+new_case
+MOCK_IMAGE_CACHED=1; export MOCK_IMAGE_CACHED
+run_image || fail 'could not create managed override'
+MOCK_PLATFORM='linux aarch64'; export MOCK_PLATFORM
+run_image || fail 'generated override could not be updated'
+grep -F -- '-arm64' "$app_dir/compose.override.yaml" >/dev/null || fail 'generated selection was not replaced'
+printf '  caddy:\n    volumes:\n      - ./Caddyfile.local:/etc/caddy/Caddyfile:ro\n' >> "$app_dir/compose.override.yaml"
+cp "$app_dir/compose.override.yaml" "$MOCK_CASE/override-before"
+unset MOCK_IMAGE_CACHED
+if run_image; then fail 'edited override with managed header was overwritten'; fi
+cmp "$app_dir/compose.override.yaml" "$MOCK_CASE/override-before" || fail 'custom Caddy mount changed'
+assert_not_logged 'curl'
+pass 'only intact generated overrides are replaced, preserving appended service configuration'
 
 new_case
 printf 'keep linked config\n' > "$MOCK_CASE/linked-config"
@@ -828,6 +890,16 @@ run_image || fail 'explicit source build failed'
 assert_logged 'docker build --build-arg SHENDU_SOURCE_TREE='
 assert_not_logged 'curl'
 pass 'source compilation is available only when explicitly selected'
+
+new_case
+SHENDU_BUILD_FROM_SOURCE=1 MOCK_STATUS_FAIL=1
+export SHENDU_BUILD_FROM_SOURCE MOCK_STATUS_FAIL
+if run_image; then fail 'source compilation proceeded without a successful Git status'; fi
+assert_logged 'status --porcelain'
+assert_not_logged 'docker build'
+assert_not_logged 'curl'
+[ ! -e "$app_dir/compose.override.yaml" ] || fail 'unverified source changed image selection'
+pass 'source compilation requires a successful checkout status check'
 
 new_case
 mkdir -p "$MOCK_FIXTURE/.git" "$app_dir/data"

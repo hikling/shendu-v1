@@ -140,6 +140,23 @@ test('personal preview covers the chosen file and account changes and rejects st
   assert.equal((await profile(other)).theme.glassOpacity,49);
 });
 
+test('repeating a confirmed cross-account merge after the source draft is deleted keeps the same decision',async()=>{
+  const draft=(await ok(pc,'/api/records',{type:'decision',period:today,title:'待定计划',data:{}},'PUT')).value.record;
+  const encryptedBackup=(await ok(pc,'/api/backup/export',{})).text;
+  const body={encryptedBackup,password:backupPassword,sourceUsername:'sync_owner',mode:'merge'};
+  await ok(other,'/api/data/import',body);
+  const decisions=async()=>(await ok(other,'/api/records')).value.records.filter(row=>row.type==='decision');
+  const merged=await decisions();
+  assert.equal(merged.length,1);
+  assert.notEqual(merged[0].id,draft.id);
+  await ok(phone,'/api/records/'+draft.id,{version:draft.version},'DELETE');
+  const preview=(await ok(other,'/api/data/inspect',body)).value;
+  assert.equal(preview.merge.create,0);
+  const repeat=await ok(other,'/api/data/import',{...body,restoreRevision:preview.restoreRevision});
+  assert.equal(repeat.value.restored,0);
+  assert.deepEqual(await decisions(),merged);
+});
+
 test('site restore detects another member’s changes, rolls back cleanly and invalidates both sessions only on success',async()=>{
   const before=await epoch(other);
   const stage={...(await profile(pc)).stage,name:'整站备份时的目标'};

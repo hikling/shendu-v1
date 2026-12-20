@@ -1,4 +1,5 @@
-import {formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.0.0-glass6';
+import {formatMarkDate, upcomingDateMarks} from './date-marks-domain.js?v=1.1.18-audit1';
+import {dailyCalendarValue} from './daily-calendar.js?v=1.1.18-audit1';
 
 const kindLabels = {birthday: '生日', anniversary: '纪念日', countdown: '倒计时'};
 
@@ -8,8 +9,14 @@ export function openingTasks(records, day, earliestVerification) {
   const yesterday = previousDay.toISOString().slice(0, 10);
   const previous = records.find(r => r.type === 'daily' && r.period === yesterday && ['completed', 'verified'].includes(r.status));
   const daily = records.find(r => r.type === 'daily' && r.period === day);
-  const pending = records.filter(r => r.status === 'completed' && r.data?.verifyDate &&
-    r.data.verifyDate <= day && earliestVerification(r) <= day);
+  const pending = [];
+  for (const record of records) {
+    if (record.status !== 'completed') continue;
+    const verifyDate = dailyCalendarValue(record.data?.verifyDate);
+    if (verifyDate && verifyDate <= day && earliestVerification(record) <= day) {
+      pending.push(verifyDate === record.data.verifyDate ? record : {...record, data: {...record.data, verifyDate}});
+    }
+  }
   return {
     plan: previous?.data?.action || previous?.data?.answers?.tomorrow?.[0] || '',
     dailyStatus: daily?.status || 'new',

@@ -274,7 +274,10 @@ export function createFinanceLedger({db,encryptData,decryptData,dataScope,now,re
     for(const item of clean.entries){
       if(item.kind!=='refund')continue;
       const original=entryById.get(item.refundOf);if(!original||original.id===item.id)throw problem('备份中的退款关联无效','finance_backup_invalid');
-      if(!item.deletedAt){if(original.kind!=='expense'||original.deletedAt)throw problem('备份中的退款关联已删除或已更正的支出','finance_backup_invalid');if((refundTotals.get(original.id)||0)>original.amountCents)throw problem('备份中的退款超过支出','finance_backup_invalid')}
+      if(item.deletedAt)continue;
+      if(original.kind!=='expense'||original.deletedAt)throw problem('备份中的退款关联已删除或已更正的支出','finance_backup_invalid');
+      if(item.date<original.date)throw problem('备份中的退款日期不能早于原支出日期','finance_backup_invalid');
+      if((refundTotals.get(original.id)||0)>original.amountCents)throw problem('备份中的退款超过支出','finance_backup_invalid');
     }
     for(const item of value.days){if(!plain(item)||!validDate(item.date)||dates.has(item.date)||!['zero','unrecorded'].includes(item.state)||!version(item.version)||!stamp(item.updatedAt))throw problem('备份中的花销日期状态无效','finance_backup_invalid');dates.add(item.date);clean.days.push({date:item.date,state:item.state,version:item.version,updatedAt:stamp(item.updatedAt)})}
     return clean;

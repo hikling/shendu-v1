@@ -58,11 +58,20 @@ valid_key() {
   [ "${#1}" -eq 64 ] || return 1
   case "$1" in *[!a-fA-F0-9]*) return 1 ;; esac
 }
+check_fresh_data() {
+  [ ! -L data ] || fail 'data 是符号链接且缺少 .env；请先恢复原配置与密钥，安装器不会生成替代密钥。'
+  [ -e data ] || return 0
+  [ -d data ] || fail 'data 已存在且不是目录，请先核对原数据与配置。'
+  first_entry=$(find data -mindepth 1 -print -quit) || fail '无法检查 data 目录，请先核对原数据与配置。'
+  [ -z "$first_entry" ] || fail '已有 data 内容但缺少 .env；请先恢复原配置与密钥，安装器不会生成替代密钥。'
+}
 
 requested_domain=$(normalize_domain "${1:-}")
+existing_env_digest=''
 [ ! -L .env ] || fail '.env 是符号链接；请按部署指南手动核对配置，安装器未修改它。'
 if [ -e .env ]; then
   [ -f .env ] || fail '.env 不是普通配置文件。'
+  existing_env_digest=$(sha256sum < .env) || fail '无法读取已有的 .env 配置。'
   domain=$(env_value SHENDU_DOMAIN) || fail '.env 中的 SHENDU_DOMAIN 缺失、重复或格式不支持，请手动核对。'
   domain=$(normalize_domain "$domain")
   valid_domain "$domain" || fail '.env 的域名无效。请填写实际域名，不带协议、路径或端口。'
@@ -77,10 +86,7 @@ if [ -e .env ]; then
   fi
   echo '保留已有域名与主密钥配置。'
 else
-  [ ! -L data ] || fail 'data 是符号链接且缺少 .env；请先恢复原配置与密钥，安装器不会生成替代密钥。'
-  if [ -d data ] && [ -n "$(find data -mindepth 1 -print -quit)" ]; then
-    fail '已有 data 内容但缺少 .env；请先恢复原配置与密钥，安装器不会生成替代密钥。'
-  fi
+  check_fresh_data
   domain=$requested_domain
   if [ -z "$domain" ]; then
     printf '请输入指向本机的域名（不带 https://）：'
@@ -142,7 +148,10 @@ if ! docker info >/dev/null 2>&1; then
   docker info >/dev/null 2>&1 || fail 'Docker 服务仍不可用，请先检查 Docker 日志。'
 fi
 
-if [ ! -f .env ]; then
+if [ -z "$existing_env_digest" ]; then
+  [ ! -e .env ] && [ ! -L .env ] || fail '安装期间出现了新的 .env，请核对配置后重新运行。'
+  # Data may have been restored while waiting for input or installing packages.
+  check_fresh_data
   key=$(openssl rand -hex 32) || fail '无法生成随机主密钥。'
   valid_key "$key" || fail '随机主密钥生成失败。'
   temp_env=$(mktemp "$app_dir/.env.install.XXXXXX")
@@ -156,6 +165,9 @@ if [ ! -f .env ]; then
   rm -f -- "$temp_env"
   temp_env=''
   echo '已生成域名配置与随机主密钥（权限 600）。'
+else
+  [ ! -L .env ] && [ -f .env ] && [ "$(sha256sum < .env)" = "$existing_env_digest" ] ||
+    fail '安装期间 .env 已变动，请核对原配置后重新运行。'
 fi
 chmod 600 .env
 mkdir -p data tmp backups

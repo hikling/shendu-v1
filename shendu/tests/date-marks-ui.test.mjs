@@ -212,6 +212,24 @@ test('上方按实际日期显示今天到第 30 天，删除和跨日后更新'
   assert.equal(f.document.activeElement, f.$('[data-date-upcoming] summary'));
 });
 
+test('未来的公历纪念日和生日显示首次日期，过期倒计时仍标记为已过去', async t => {
+  t.mock.timers.enable({apis:['Date'], now:new Date('2028-02-28T03:00:00Z')});
+  const entries = [
+    {...another, date:'2028-02-29'},
+    {...another, id:'birthday', kind:'birthday', date:'2028-02-29'},
+    {...existing, date:'2028-02-27'},
+  ];
+  const f = fixture(t, async () => ({revision:'initial', entries}));
+  await settle();
+  for (const kind of ['anniversary','birthday']) {
+    const card = f.$('.is-' + kind + ' .date-mark-card');
+    assert.doesNotMatch(card.textContent, /已越过目标日|原定于/);
+    assert.equal(card.querySelector('.date-mark-next time').dateTime, '2028-02-29');
+    assert.match(card.querySelector('.date-mark-metric').textContent, /还有1天/);
+  }
+  assert.match(f.$('.is-countdown .date-mark-card').textContent, /已越过目标日/);
+});
+
 test('农历生日可录入闰月，显示下次生日，编辑时转换到原公历日期', async t => {
   const f=fixture(t,async options=>options.method==='PUT'
     ? {revision:'saved-1',entries:options.body.entries}
@@ -287,6 +305,7 @@ test('冲突后的重新登录继续保留尚未补齐的农历日期', async t 
   await settle();
   assert.equal(f.controller.hasUnsavedDateForm(), false);
   f.closeModal(true);
+  assert.equal(f.controller.hasUnsavedDateForm(), true, '重新登录后待继续的草稿仍需离开提示');
   f.click('[data-date-action="resume"]');
   assert.equal(f.$('#date-mark-calendar').value, 'lunar');
   assert.equal(f.$('#date-mark-lunar-year').value, '');
@@ -295,6 +314,42 @@ test('冲突后的重新登录继续保留尚未补齐的农历日期', async t 
   assert.equal(f.$('input[name="avatarChoice"]:checked').value, 'avatar-05');
   assert.equal(f.$('#date-mark-note').value, '  需要保留这段编辑  ');
   assert.equal(f.controller.hasUnsavedDateForm(), true);
+  assert.equal(f.$('[data-date-refresh]').hidden, false, '失败的冲突处理仍需读取最新列表');
+});
+
+test('重新登录后在本页删除原日期，再继续旧编辑不能直接还原已删除的条目', async t => {
+  let data = {revision:'initial', entries:[existing]};
+  const f = fixture(t, async (options, calls) => {
+    if (calls.length === 2) {
+      f.expireSession();
+      throw Object.assign(new Error('请重新登录'), {status:401});
+    }
+    if (options.method === 'PUT') data = {revision:'deleted', entries:options.body.entries};
+    return data;
+  });
+  await settle();
+  f.click('[data-date-action="edit"]');
+  f.$('#date-mark-note').value = '保留的备注';
+  f.submit('#date-mark-form');
+  await settle();
+  f.closeModal(true);
+  f.click('[data-date-action="delete"]');
+  f.submit('#date-mark-delete-form');
+  await settle();
+  assert.equal(data.entries.length, 0);
+  f.click('[data-date-action="resume"]');
+  assert.equal(f.$('#date-mark-note').value, '保留的备注');
+  f.submit('#date-mark-form');
+  await settle();
+  assert.equal(data.entries.length, 0, '恢复的编辑不能借用新版本直接覆盖');
+  f.click('[data-date-refresh]');
+  await settle();
+  assert.equal(f.$('#date-mark-form button[type="submit"]').textContent, '另存为新日期');
+  f.submit('#date-mark-form');
+  await settle();
+  assert.equal(data.entries.length, 1);
+  assert.notEqual(data.entries[0].id, existing.id);
+  assert.equal(f.controller.hasUnsavedDateForm(), false);
 });
 
 test('日期读取失败可重试，创建时验证字段且只提交一次，成功后聚焦新卡片', async t => {

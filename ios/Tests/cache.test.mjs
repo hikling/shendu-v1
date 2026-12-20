@@ -12,7 +12,7 @@ const config={endpoint:'https://bucket.test',bucket:'b',pathStyle:true};
 const url=config.endpoint+'/b/receipts/'+id+'/image.jpg?X-Amz-Signature=temporary';
 const image=()=>new Response(bytes,{headers:{'Content-Type':'image/jpeg'}});
 
-async function fixture({wifi=true,limit=500*MiB,fetchImage=image,checksum=sha256}={}) {
+async function fixture({wifi=true,limit=500*MiB,fetchImage=image,checksum=sha256,writable=true}={}) {
   const disk=new Map(),requests=[],transfers=[];
   const bridge={postMessage({op,key,value,account:owner}){
     if (op==='open') return owner===account;
@@ -20,6 +20,7 @@ async function fixture({wifi=true,limit=500*MiB,fetchImage=image,checksum=sha256
     if (op==='stats') return {wifi,bytes:0,limit,images:disk.size};
     if (op==='get') return disk.get(key);
     if (op==='has') return disk.has(key);
+    if (op==='put'&&!writable) return false;
     if (op==='put') disk.set(key,value);
     if (op==='remove') disk.delete(key);
     if (op==='clear'||op==='logout') disk.clear();
@@ -99,6 +100,26 @@ test('bad checksums never render and CORS failures preserve the ordinary, unpers
   const blocked=await fixture({fetchImage:()=>{throw new TypeError('CORS')}});
   assert.equal((await blocked.read())[id],url);
   assert.equal(blocked.disk.size,0);
+});
+
+test('opening a receipt during preload shares the fallback or verified image even when it cannot be cached',async()=>{
+  for(const scenario of ['cors','full','corrupt']){
+    const started=Promise.withResolvers(),response=Promise.withResolvers();
+    const {cache,disk,read,transfers}=await fixture({
+      writable:scenario!=='full',checksum:scenario==='corrupt'?'0'.repeat(64):sha256,
+      fetchImage:()=>{started.resolve();return response.promise}
+    });
+    const warm=cache.warm({receiptIndex:true});
+    await started.promise;
+    const loading=read();
+    if(scenario==='cors')response.reject(new TypeError('CORS'));
+    else response.resolve(image());
+    if(scenario==='corrupt')await assert.rejects(loading,/完整性/);
+    else assert.equal((await loading)[id],scenario==='cors'?url:src);
+    assert.equal((await warm).failed,1);
+    assert.equal(transfers.length,1);
+    assert.equal(disk.size,0);
+  }
 });
 
 test('preload defaults to Wi-Fi and 30 days, deduplicates, and supports manual all-history',async()=>{

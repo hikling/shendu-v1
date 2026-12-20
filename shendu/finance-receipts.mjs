@@ -170,7 +170,12 @@ export function createFinanceReceipts(deps){
     const existing=exportUser(userId).receipts;
     if(!replace&&storageIdentity(current)&&storageIdentity(value.storage)&&storageIdentity(current)!==storageIdentity(value.storage)&&existing.length)throw bad('现有凭证与备份的存储位置不同，请先核对','finance_storage_conflict',409);
     if(!replace&&current&&value.storage&&current.version===value.storage.version&&stable(current)!==stable(value.storage))throw bad('同版本的图片存储配置不一致');
-    const replaceStorage=value.storage&&(!current||replace||value.storage.version>current.version||(!existing.length&&value.receipts.length));
+    // An empty index is also valid after disconnecting or rotating storage.
+    // Older metadata must not restore removed credentials during a merge.
+    const replaceStorage=value.storage&&(!current||replace||value.storage.version>current.version);
+    if(!replaceStorage&&value.receipts.length&&storageIdentity(current)!==storageIdentity(value.storage)){
+      throw bad('当前图片存储已更改或断开，请先核对原存储位置再合并凭证','finance_storage_conflict',409);
+    }
     let nextStorage=replaceStorage?value.storage:replace&&!value.storage?null:current;
     if(replace&&current){
       const version=nextStorageVersion(current.version,nextStorage?.version||0);

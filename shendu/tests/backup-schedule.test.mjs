@@ -87,6 +87,29 @@ test('a target edited while another upload is pending cannot be claimed using st
   }finally{db.close()}
 });
 
+test('a restored target with the same timestamp cannot run from a stale queue',async()=>{
+  const {db,insert,runner}=schedulerFixture(),first=insert(),second=insert(),calls=[];
+  let finish;
+  const run=runner(target=>{
+    calls.push([target.id,target.encrypted_config]);
+    if(target.id===first)return new Promise(resolve=>{finish=resolve});
+  });
+  try{
+    const pending=run();
+    assert.deepEqual(calls,[[first,'current']]);
+    // A site restore keeps updated_at and the schedule but re-seals credentials.
+    db.prepare('UPDATE backup_targets SET encrypted_config=? WHERE id=?').run('restored',second);
+    finish();
+    await pending;
+    assert.deepEqual(calls,[[first,'current']]);
+    const waiting=db.prepare('SELECT * FROM backup_targets WHERE id=?').get(second);
+    assert.equal(waiting.schedule_claim_token,null);
+    assert.equal(waiting.last_scheduled_slot,null);
+    await run();
+    assert.deepEqual(calls,[[first,'current'],[second,'restored']]);
+  }finally{db.close()}
+});
+
 test('an interrupted upload is retried after its lease expires and stale completion cannot clear the new lease',async()=>{
   const {db,insert,runner}=schedulerFixture();insert();let finishOld,finishNew,attempts=0;
   try{

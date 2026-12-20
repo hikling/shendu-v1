@@ -40,11 +40,14 @@ function encodeSite(text,payload){
   return JSON.stringify({...header,tag:cipher.getAuthTag().toString('base64'),data:bytes.toString('base64')});
 }
 
-before(async()=>{
+async function startServer(){
   const listener=net.createServer();listener.listen(0,'127.0.0.1');await once(listener,'listening');const port=listener.address().port;await new Promise(resolve=>listener.close(resolve));base=`http://127.0.0.1:${port}`;
   child=spawn(process.execPath,['server.mjs'],{cwd:appDir,env:{...process.env,SHENDU_PORT:String(port),SHENDU_DATA_DIR:root,SHENDU_MASTER_KEY:'',SHENDU_MASTER_KEY_PATH:join(root,'backup-master.key'),SHENDU_SECURE_COOKIE:'false'},stdio:['ignore','pipe','pipe']});
   let logs='';child.stdout.on('data',value=>{logs+=value});child.stderr.on('data',value=>{logs+=value});
   let ready=false;for(let attempt=0;attempt<200&&!ready;attempt++){try{ready=(await fetch(base+'/healthz')).ok}catch{}if(!ready)await new Promise(resolve=>setTimeout(resolve,20));}assert.ok(ready,logs);
+}
+before(async()=>{
+  await startServer();
   const registration=await api('/api/auth/register',{method:'POST',auth:'',body:{username:'schedule_owner',password}});assert.equal(registration.status,201);cookie=ownerCookie=registration.cookie;
   db=new DatabaseSync(join(root,'shendu.db'));db.exec('PRAGMA busy_timeout=5000');
 });
@@ -104,6 +107,19 @@ test('target API persists explicit schedules, safe edit fields and encrypted cre
   const other=await api(`/api/backup/targets/${id}`,{method:'PATCH',auth:ownerCookie,body:{name:'越权'}});assert.equal(other.status,404);
 });
 
+test('target API accepts its numeric enabled flag on round-trip and rejects ambiguous flags',async()=>{
+  const id=await target({schedule:'daily',enabled:0});
+  const read=async()=>(await api('/api/backup/targets')).value.targets[0].enabled;
+  const patch=enabled=>api('/api/backup/targets/'+id,{method:'PATCH',body:{enabled}});
+  const disabled=await read();
+  assert.equal(disabled,0);
+  assert.equal((await patch(true)).status,200);
+  assert.equal(await read(),1);
+  assert.equal((await patch(disabled)).status,200);
+  for(const value of ['unexpected',null,2])assert.equal((await patch(value)).status,400);
+  assert.equal(await read(),0);
+});
+
 test('connection tests never enter backup history or change backup status, while manual failures do',async()=>{
   const id=await target();
   const before=db.prepare('SELECT last_run_at,last_success_at,last_error,last_scheduled_slot FROM backup_targets WHERE id=?').get(id);
@@ -156,10 +172,31 @@ test('site backup restore preserves new schedule/log metadata, canonicalizes tim
   const cutoff=backupHistoryCutoff(),offset=stamp=>new Date(Date.parse(stamp)+8*3600000).toISOString().replace('Z','+08:00');
   history.created_at=offset(cutoff);payload.runs.push({...history,id:randomUUID(),created_at:offset(new Date(Date.parse(cutoff)-1).toISOString())});
   delete stored.scheduleTime;delete stored.scheduleWeekday;delete stored.schedule_anchor_at;delete stored.last_scheduled_slot;
+  stored.enabled=false;
   const beforeRestore=new Date().toISOString();
   const restored=await api('/api/admin/site-backup/restore',{method:'POST',auth:ownerCookie,body:{encryptedBackup:encodeSite(exported.text,payload),currentPassword:password,backupPassword:password,confirmation:'RESTORE_SITE'}});assert.equal(restored.status,200,restored.text);
   const login=await api('/api/auth/login',{method:'POST',auth:'',body:{username:'schedule_owner',password}});ownerCookie=login.cookie;
   const member=await api('/api/auth/login',{method:'POST',auth:'',body:{username:`schedule_member_${index}`,password}});cookie=member.cookie;
   const targetRow=db.prepare('SELECT * FROM backup_targets WHERE id=?').get(id);assert.equal(targetRow.schedule_time,'02:00');assert.equal(targetRow.schedule_weekday,1);assert.ok(targetRow.schedule_anchor_at>=beforeRestore);assert.equal(targetRow.schedule_claim_token,null);assert.equal(targetRow.schedule_claim_until,null);
+  assert.equal(targetRow.enabled,0,'a disabled target stays disabled across restore, including boolean flags');
   const runs=(await api('/api/backup/targets')).value.runs;assert.equal(runs.length,1);assert.equal(runs[0].created_at,cutoff);assert.equal(runs[0].target_name,'原目标名称');assert.equal(runs[0].trigger,'scheduled');
+});
+
+test('startup fills only missing legacy run metadata when the target name is already encrypted',async()=>{
+  const id=await target();
+  const noName=insertRun(id,{name:'',kind:'webdav'});
+  const noKind=insertRun(id,{name:'迁移前的名称',kind:''});
+  const stopped=once(child,'exit');child.kill('SIGTERM');await stopped;
+  await startServer();
+  const result=await api('/api/backup/targets');
+  assert.equal(result.status,200,result.text);
+  const byId=new Map(result.value.runs.map(run=>[run.id,run]));
+  assert.equal(byId.get(noName).target_name,'自己的对象存储');
+  assert.equal(byId.get(noName).target_kind,'webdav');
+  assert.equal(byId.get(noKind).target_name,'迁移前的名称');
+  assert.equal(byId.get(noKind).target_kind,'s3');
+  const targetName=db.prepare('SELECT name FROM backup_targets WHERE id=?').get(id).name;
+  const restoredName=db.prepare('SELECT target_name FROM backup_runs WHERE id=?').get(noName).target_name;
+  assert.match(restoredName,/^sd1\./);
+  assert.notEqual(restoredName,targetName);
 });

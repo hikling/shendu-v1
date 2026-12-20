@@ -309,7 +309,7 @@ ZIP 目录没有 Git 历史，不能直接运行更新脚本。先保留原目�
 
 ## 构建与维护资料
 
-- [安全与发布检查记录](security-audit.md)：最终版隔离测试、双架构构建、容器和下载验证结果；工作流配置仅保留维护者本地。
+- [历史安全检查记录](security-audit.md)保留当时的验证范围。当前版本请查阅[服务器构建](../.github/workflows/verify.yml)和 [iPhone 构建](../.github/workflows/ios-personal.yml)。
 - [组件接入说明](shadcn-adoption.md)：本地维护的 shadcn/ui、React 与 Radix UI 组件及原生业务边界。
 - [产品方向](../PRODUCT.md)、[设计约定](../DESIGN.md)、[交互契约](../UX-CONTRACT.md)：公开产品与开发约定；Trellis规范和任务记录仅保留本地，需另行交接。
 - [第三方声明](../THIRD-PARTY-NOTICES.md)及[插画来源](../art/record-library/README.md)：组件和素材来源。
