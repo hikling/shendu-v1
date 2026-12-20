@@ -4,7 +4,6 @@ import {overviewDateParts} from '../../shendu/public/overview-reel.js';
 import {reviewQuestions} from '../../shendu/public/review-schema.js';
 import {verificationMinimum} from '../../shendu/public/verification-policy.js';
 import {syncPhoneChapters} from './phone-chapters.js';
-import {periodIndex, tintCard} from './card-palettes.js';
 
 const group = prompt => prompt.step ?? prompt.stage;
 
@@ -53,8 +52,6 @@ export function createReviewLayout(flow, options) {
     cancelDailyTypewriter, setDailyImmersive, dailyPromptCopy, extendedPromptCopy, renderDailyCalendar,
     showDailyIssues, showExtendedIssues} = options;
   const type = state.current.type;
-  const offset = periodIndex(state.current.period);
-  flow.querySelectorAll('.daily-prompt').forEach((card, i) => tintCard(card, locked ? 'history' : type, offset + i));
   const daily = type === 'daily';
   const stages = daily ? DAILY_STEPS : EXTENDED_FLOW[type].stages;
   const get = selector => flow.querySelector(selector);

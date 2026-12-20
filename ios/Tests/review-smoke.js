@@ -36,6 +36,7 @@ async function reviewGlass(exit) {
   await material('.daily-flow-footer');
   await material('[data-daily-exit]');
   reachable('[data-daily-exit]');
+  clearGlass('#daily-editor .daily-prompt:not([hidden])');
   const rect = exit.getBoundingClientRect();
   const safeTop = parseFloat(getComputedStyle(select('#app > .app-shell')).paddingTop);
   const shade = getComputedStyle(select('#daily-editor'), '::before');
@@ -105,10 +106,14 @@ function readingSize(node) {
 }
 
 function clearGlass(selector) {
-  const card = select(selector);
-  const style = getComputedStyle(card);
-  check(style.backgroundImage === 'none' && !style.getPropertyValue('--card-glass') &&
-        style.backgroundColor !== 'rgba(0, 0, 0, 0)', 'Expected neutral glass on ' + selector);
+  const cards = document.querySelectorAll(selector);
+  check(cards.length, 'Missing glass on ' + selector);
+  for (const card of cards) {
+    const style = getComputedStyle(card);
+    check(style.backgroundImage === 'none' && !style.getPropertyValue('--card-glass') &&
+          !card.style.getPropertyValue('--card-start') && !card.style.getPropertyValue('--card-end') &&
+          style.backgroundColor !== 'rgba(0, 0, 0, 0)', 'Expected neutral glass on ' + card.className);
+  }
 }
 
 function checkCardWash(card, dark) {

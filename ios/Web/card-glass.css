@@ -1,5 +1,5 @@
-/* Dynamic lists receive their colours once, at render time. Keep the two
-   neutral summaries and the web-matched anniversary covers independent. */
+/* Dynamic lists receive their colours once, at render time. Neutral summaries,
+   review questions and web-matched anniversary covers stay independent. */
 @media screen {
   .type-weekly .phone-entry img { --card-start: #ffddae; --card-end: #f379ad; }
   .type-monthly .phone-entry img { --card-start: #f5f38b; --card-end: #86d56b; }
@@ -24,7 +24,7 @@
         0 1px 2px #1d3c4e05, 0 7px 21px -12px #1f374929;
     }
     #app #main-content :is(.overview-type-card:not(.type-daily) .phone-entry img,
-        .phone-recap, .daily-prompt, .history-record, .action-archive-card, .date-marks-upcoming,
+        .phone-recap, .history-record, .action-archive-card, .date-marks-upcoming,
         .finance-day-card, .finance-spread-day, .finance-spread-overview) {
       --card-mix: color-mix(in srgb, var(--card-end) 81%, var(--card-start));
       --card-wash: color-mix(in srgb, var(--card-mix) var(--card-strength), transparent);

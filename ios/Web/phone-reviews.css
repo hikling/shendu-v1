@@ -295,10 +295,11 @@
     width: 100%;
     margin: 0;
     padding: var(--m-pad);
-    border: .5px solid var(--m-rim);
-    border-top-color: var(--m-highlight);
+    border: .5px solid;
+    border-color: var(--m-highlight) #536e8719 #37536b16 #ffffffbc;
     border-radius: var(--m-radius);
-    background: var(--m-glass-surface);
+    background: var(--m-glass-clear);
+    background-clip: padding-box;
     -webkit-backdrop-filter: var(--m-glass-blur);
     backdrop-filter: var(--m-glass-blur);
     box-shadow: var(--m-shadow-glass);

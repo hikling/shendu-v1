@@ -171,6 +171,9 @@
   .phone-review-meta [data-state="dirty"], #daily-editor .gauge-baseline { color: var(--night-caution); }
   .phone-review-meta [data-state="error"], #daily-editor .mobile-folio-tag.is-required,
   .daily-flow-head .daily-top-actions .review-delete-draft { color: var(--night-alert); }
+  #daily-editor .daily-prompt:not([hidden]) {
+    border-color: rgb(226 246 255 / .27) rgb(225 247 255 / .10) rgb(222 238 254 / .095) rgb(228 248 255 / .16);
+  }
   #daily-editor .daily-prompt:not(.daily-finance-prompt) textarea,
   #daily-editor .daily-answer-preview { color: var(--m-ink); }
   #daily-editor .daily-prompt:not(.daily-finance-prompt) textarea:focus-visible,
