@@ -65,6 +65,93 @@ test('authenticated repeat boot restores a saved snapshot without the editor or 
   }
 });
 
+function oldJournal({state,files},records,parts=0) {
+  const {stage,theme,stats}=state;
+  const text=JSON.stringify({account:user.id,stage,theme,stats,records});
+  if(!parts)return files.set('journal-v1',text);
+  const revision='old',size=Math.ceil(text.length/parts);
+  for(let i=0;i<parts;i++)files.set('journal-v1:'+i,revision+':'+text.slice(i*size,(i+1)*size));
+  files.set('journal-v1',JSON.stringify({revision,parts}));
+}
+
+test('old journals lacking a usable legacy route reload once without evicting ledgers or receipts',async()=>{
+  const normal=row('fa0800e1-0a28-4031-9c04-bcc8c01a12fd');
+  const legacy=row('旧编号?#行动');
+  for(const [record,parts] of [
+    [legacy,0],[row(normal.id.toUpperCase()),3],
+    [{...legacy,routeId:'bad route'},2],[{...legacy,routeId:[normal.id]},0]
+  ]){
+    const f=await fixture();
+    const {cache,files,savedData,state}=f;
+    const page=savedData.ledger(period);
+    await page.put(ledger());
+    files.set('image:one','photo');
+    const before=cache.generation;
+    oldJournal(f,[normal,record],parts);
+    assert.equal(await savedData.open(profile,current),null);
+    assert.equal([...files.keys()].some(key=>key.startsWith('journal-v1')),false);
+    assert.equal(cache.generation,before);
+    assert.equal(files.get('restore-v1'),profile.cacheEpoch);
+    assert.equal(files.get('image:one'),'photo');
+    assert.deepEqual(await page.get(),ledger());
+    // A server that still omits aliases must not force a blocking load on every launch.
+    await savedData.save({...state,records:[legacy]});
+    assert.deepEqual((await savedData.open(profile,current)).records,[legacy]);
+  }
+});
+
+test('old UUID journals and server-issued aliases are immediately usable',async()=>{
+  const f=await fixture();
+  const uuid='fa0800e1-0a28-4031-9c04-bcc8c01a12fd';
+  for(const record of [row(uuid),{...row('旧编号?#行动'),routeId:uuid}]){
+    oldJournal(f,[record]);
+    assert.deepEqual((await f.savedData.open(profile,current)).records,[record]);
+  }
+});
+
+test('a cold upgrade fetches the missing alias once despite an unchanged record index',async()=>{
+  const f=await fixture(), legacy=row('旧编号?#行动'), routeId='0525fc81-bb0b-8117-b16d-fecdc1cae1dd';
+  oldJournal(f,[legacy]);
+  const {state}=f, calls=[], opened=[], server=Promise.withResolvers();
+  state.records=[];
+  state.queueSavedSync=()=>calls.push('revalidate');
+  const {boot}=shared({
+    state,location:{pathname:'/history'},browserNavigation:{suspend(){},start(){opened.push(state.records[0].routeId)}},
+    renderMarkup(){},cancelDailyTypewriter(){},setDailyImmersive(){},$(){},applyTheme(){},openAccountReminder(){},
+    request:async path=>{
+      calls.push(path);
+      if(path==='/api/me?sync=1')return {...profile,stage:state.stage,theme:state.theme,reviewIndex:index([legacy])};
+      if(path==='/api/stats')return state.stats;
+      if(path==='/api/records')return server.promise;
+      throw Error('unexpected request '+path);
+    }
+  },'boot','refreshData');
+  const first=boot(user,profile);
+  await flush();
+  assert.deepEqual(opened,[]);
+  server.resolve({records:[{...legacy,routeId}]});
+  await first;
+  state.records=[];
+  await boot(user,profile);
+  assert.deepEqual(opened,[routeId,routeId]);
+  assert.deepEqual(calls,['/api/me?sync=1','/api/records','/api/stats','revalidate']);
+});
+
+test('a slow obsolete journal read cannot remove a newer confirmed snapshot',async()=>{
+  const f=await fixture();
+  oldJournal(f,[row('旧编号')]);
+  const old=f.files.get('journal-v1'),pending=Promise.withResolvers(),get=f.cache.get;
+  f.cache.get=key=>key==='journal-v1'?pending.promise:get(key);
+  const read=f.savedData.open(profile,current);
+  await flush();
+  const records=[row('fa0800e1-0a28-4031-9c04-bcc8c01a12fd')];
+  await f.savedData.save({...f.state,records});
+  pending.resolve(old);
+  assert.equal(await read,null);
+  f.cache.get=get;
+  assert.deepEqual((await f.savedData.open(profile,current)).records,records);
+});
+
 test('incremental refresh fetches only changed rows, removes deletions and falls back on older servers',async()=>{
   const {state,events,savedData}=await fixture();
   state.records=[row(),row('gone')];

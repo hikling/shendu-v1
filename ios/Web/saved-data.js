@@ -3,6 +3,8 @@
 // from partially sanitized text, an optimistic edit, or a failed network write.
 const journalKey = 'journal-v1';
 const epochKey = 'restore-v1';
+// Match the canonical IDs and opaque aliases issued by server.mjs clientRecord().
+const routeUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const partSize = 2 * 1024 * 1024; // UTF-16 units, at most 6 MiB of UTF-8 per bridge message.
 const privateFields = /"(?:[^"]*(?:password|secret|token|signature|credentials?|authorization|cookie|urls?|accesskey|privatekey)|endpoint|objectkey|storage)"\s*:|[?&](?:x-amz-|x-goog-|signature=|token=)/i;
 const validStats = stats => ['total','week','pending'].every(key => Number.isSafeInteger(stats?.[key]) && stats[key] >= 0);
@@ -58,9 +60,12 @@ export function createSavedData(cache) {
       if (!current() || !await cache.open(id) || !current()) return null;
       const generation = cache.generation;
       if (await sync(profile, current)) return null;
-      if (!current() || !active(id, generation)) return null;
+      const owner = latest;
+      const readable = () => owner === latest && current() && active(id, generation);
+      await writing;
+      if (!readable()) return null;
       let snapshot = JSON.parse(await cache.get(journalKey));
-      if (!current() || !active(id, generation)) return null;
+      if (!readable()) return null;
       previousParts = 0;
       if (snapshot?.parts) {
         const {parts, revision} = snapshot;
@@ -68,17 +73,31 @@ export function createSavedData(cache) {
         previousParts = parts;
         const chunks = [];
         for (let i=0; i<parts; i++) {
-          if (!current() || !active(id, generation)) return null;
+          if (!readable()) return null;
           const chunk = await cache.get(journalKey + ':' + i);
           if (!chunk?.startsWith(revision + ':')) return null;
           chunks.push(chunk.slice(revision.length + 1));
         }
         snapshot = JSON.parse(chunks.join(''));
       }
-      if (!current() || !active(id, generation) || snapshot?.account !== id ||
+      if (!readable() || snapshot?.account !== id ||
           !validRecords(snapshot.records, id) || !validStats(snapshot.stats) ||
           !snapshot.stage || !snapshot.theme) return null;
       const {stage, theme, records, stats} = snapshot;
+      // The version/time index cannot reveal newly assigned legacy aliases.
+      // Refresh once, including when a slow older server still omits them.
+      const needsRefresh = records.some(row => row.routeId == null
+        ? snapshot.routeVersion !== 1 && !routeUUID.test(row.id)
+        : typeof row.routeId !== 'string' || !routeUUID.test(row.routeId));
+      if (needsRefresh) {
+        writing = writing.then(async () => {
+          if (!readable()) return;
+          await cache.remove(journalKey);
+          while (readable() && previousParts > 0) await cache.remove(journalKey + ':' + --previousParts);
+        }).catch(() => {});
+        await writing;
+        return null;
+      }
       return {stage, theme, records, stats};
     } catch { return null; }
   }
@@ -94,7 +113,7 @@ export function createSavedData(cache) {
     // before queueing, even when a previous multipart write is still running.
     const {total, week, pending} = stats;
     let text;
-    try { text = JSON.stringify({account, stage, theme, stats:{total, week, pending}, records}); }
+    try { text = JSON.stringify({account, routeVersion:1, stage, theme, stats:{total, week, pending}, records}); }
     catch { return; }
     const owner = latest = {};
     const current = () => owner === latest && active(account, generation);
