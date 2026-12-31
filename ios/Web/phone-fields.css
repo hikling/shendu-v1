@@ -1,0 +1,73 @@
+/* Shared fields follow the active chapter or page even in a body-level portal.
+   System appearance changes only the palette, leaving the live editor in place. */
+@media screen {
+  :root, body, .daily-editor, .workspace-page, .workspace-dialog, .finance-dialog {
+    --entry-accent: var(--m-main);
+  }
+
+  /* The phone keeps the magnifier and clear action inside the search bar. */
+  .finance-page .finance-search-field { height: auto; }
+  .finance-page .finance-search-field [data-finance-clear-search] { padding-inline: 0; }
+
+  /* A native date's intrinsic width can exceed its grid cell on WebKit. */
+  :is(#app, #modal-root) input:is([type="date"], [type="time"]):not([hidden], [aria-hidden="true"]) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    box-sizing: border-box;
+  }
+  :is(#app, #modal-root) input:is([type="date"], [type="time"])::-webkit-date-and-time-value {
+    text-align: start;
+  }
+
+  #daily-editor[data-daily-locked="false"] .daily-editor-content .daily-date-picker {
+    background: var(--entry-bg);
+    border: 1px solid var(--entry-edge);
+    border-radius: 12px;
+    padding: 8px 4px 0;
+  }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --entry-bg: #152632;
+    --entry-ink: #edf5f7;
+    --entry-edge: #435d6d;
+    --entry-muted: #aebfca;
+    --entry-disabled: #253845;
+    --entry-error: var(--night-alert);
+  }
+  .daily-editor {
+    --entry-edge: #7895a6;
+  }
+  .daily-art-flow:not(.extended-review-flow) .daily-editor {
+    --entry-bg: #142928;
+    --entry-edge: #72988f;
+  }
+
+  /* Keep the day number, almanac and selected date legible on the dark sheet. */
+  #daily-editor .sd-verification-calendar .rdp-day:not(.rdp-selected) button {
+    --almanac-muted: var(--entry-muted);
+    --almanac-term: var(--night-ok);
+    --almanac-festival: var(--night-caution);
+    color: var(--entry-ink);
+    background: transparent;
+    box-shadow: none;
+    border-color: transparent;
+  }
+  #daily-editor .sd-verification-calendar .rdp-selected button[aria-pressed="true"] {
+    color: var(--night-on-accent);
+    background: var(--entry-accent);
+    border-color: var(--entry-accent);
+    box-shadow: none;
+  }
+  #daily-editor .sd-verification-calendar .rdp-today button { outline-color: var(--night-caution); }
+  #modal-root .date-mark-solar-hint { color: var(--night-caution); }
+  .sd-surface:is(.finance-period-menu, .finance-day-menu) {
+    --primary: var(--entry-accent);
+    --primary-foreground: var(--night-on-accent);
+    --muted-foreground: var(--entry-muted);
+    --accent: var(--entry-disabled);
+    --accent-foreground: var(--entry-ink);
+    --ring: var(--entry-accent);
+  }
+}

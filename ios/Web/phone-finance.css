@@ -958,6 +958,85 @@
     #modal-root .finance-detail-dialog .finance-income-grid .field { row-gap: 3px; }
     #modal-root .finance-detail-dialog .finance-income-form .finance-form-actions { margin-top: 8px !important; }
   }
+  /* Match the screenshot review's single-column form to the dialog's own viewport. */
+  #modal-root .finance-screenshot-dialog {
+    --m-dialog-surface: linear-gradient(142deg, #fbfdff, #f1f7fc);
+    --receipt-inset: 16px;
+    --receipt-gap: 12px;
+    --receipt-height: 47px;
+    --receipt-label: var(--m-ink);
+  }
+  #modal-root .sd-dialog.modal.finance-screenshot-dialog [data-legacy-dialog-body] > .modal-head:has(.modal-close) {
+    min-height: 94px;
+    gap: 4px !important;
+    margin: 0 var(--receipt-inset) !important;
+    padding: 5px 33px 5px 0 !important;
+  }
+  #modal-root .finance-screenshot-dialog .modal-head h2 { font-size: 23px !important; }
+  #modal-root .finance-screenshot-dialog .modal-head p { font-size: 13px !important; }
+  #modal-root .finance-screenshot-dialog .finance-import-art { width: 76px; height: 76px; }
+  #modal-root .sd-dialog.modal.finance-screenshot-dialog .modal-head .modal-close { right: -6px !important; top: 11px !important; }
+  #modal-root #finance-import-form { padding: 0 var(--receipt-inset) 17px; }
+  #finance-import-form .finance-import-row { padding: 6px 0 13px; gap: var(--receipt-gap); }
+  #finance-import-form .finance-import-row:last-child { border-bottom: none; padding-bottom: 0; }
+  #finance-import-form .finance-import-row-head { gap: 9px; margin-bottom: -6px; }
+  #finance-import-form .finance-checkbox { min-height: 44px; font-size: 15px; }
+  #finance-import-form .finance-import-kind { padding: 3px 7px; font-size: 12px; }
+  #finance-import-form [data-import-remove] { min-height: 44px; font-size: 13px; }
+  #finance-import-form .finance-import-field { gap: 6px; }
+  #finance-import-form .finance-import-field label { font-size: 14px; }
+  #finance-import-form :is([data-import-category-hint], .finance-import-note label span) { font-size: 12px; }
+  #finance-import-form .finance-import-field :is(input:not([type="hidden"]), textarea, [data-slot="select-trigger"]) {
+    padding: 8px 13px; font-size: 16px; font-family: var(--mobile-sans);
+  }
+  #finance-import-form .finance-import-field textarea { min-height: 78px; padding-block: 11px; resize: none; }
+  #finance-import-form .finance-import-amount input[name] { min-height: 50px; padding-left: 31px; font-size: 20px; }
+  #finance-import-form .finance-import-amount > span[aria-hidden] { left: 13px; font-size: 19px; }
+  #finance-import-form .finance-import-date > svg { left: 13px; }
+  #finance-import-form .finance-import-date input[type="date"] { padding-left: 43px; }
+  #finance-import-form .finance-import-receipt-note { margin-top: -2px; font-size: 13px; gap: 7px; }
+  #finance-import-form :is(.finance-import-feedback, .finance-import-warnings, .finance-import-guidance) { font-size: 13px; }
+  #finance-import-form .finance-import-feedback { margin-block: -4px 0; }
+  #modal-root #finance-import-form .modal-actions {
+    margin: 16px 0 0 !important; padding: 0 !important; border: none !important; gap: 9px;
+  }
+  #finance-import-form .finance-import-summary {
+    flex-direction: column; align-items: flex-start; gap: 0; font-size: 12px;
+  }
+  #modal-root #finance-import-form [data-import-total] {
+    color: var(--entry-accent, var(--m-main)) !important; font-size: 22px;
+  }
+  #modal-root #finance-import-form .modal-actions .btn {
+    flex: 0 0 auto; min-height: 46px; min-width: 68px; padding: 0 14px;
+    font-size: 15px; white-space: nowrap;
+  }
+  #modal-root #finance-import-form .modal-actions .btn-primary { min-width: 120px; }
+  #modal-root #finance-import-form .modal-actions [data-close] {
+    border: 1px solid var(--entry-edge, var(--m-line)) !important;
+    color: var(--entry-ink, var(--m-ink)) !important; background: var(--entry-bg, #fff) !important;
+  }
+  @media (max-width: 359px) {
+    #modal-root .finance-screenshot-dialog { --receipt-inset: 12px; }
+    #modal-root .finance-screenshot-dialog .modal-head h2 { font-size: 21px !important; }
+    #modal-root .finance-screenshot-dialog .finance-import-art { width: 55px; height: 60px; }
+    #modal-root #finance-import-form .modal-actions .btn { min-width: 54px; padding-inline: 10px; font-size: 14px; }
+    #modal-root #finance-import-form .modal-actions .btn-primary { min-width: 104px; gap: 4px; }
+    #modal-root #finance-import-form [data-import-total] { font-size: 20px; }
+  }
+  @media (prefers-color-scheme: dark) {
+    #modal-root .finance-screenshot-dialog {
+      --m-dialog-surface: linear-gradient(142deg, #223442, #101b26);
+      --receipt-good: #9fe4d5; --receipt-tint: #24483e;
+    }
+    #modal-root #finance-import-form .sd-checkbox[data-state="checked"] { color: var(--night-on-accent); }
+    #modal-root #finance-import-form .modal-actions .btn-primary {
+      background: var(--entry-accent, var(--m-main)) !important;
+      color: var(--night-on-accent) !important;
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    #modal-root .finance-screenshot-dialog { --m-dialog-surface: var(--entry-bg); }
+  }
   #modal-root .finance-image-dialog .finance-receipt-head {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr);

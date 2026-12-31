@@ -6,6 +6,13 @@ const $=(selector,root)=>root.querySelector(selector),$$=(selector,root)=>[...ro
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const blank=()=>({text:'',expression:'',purpose:'',categoryId:'',note:'',receiptIds:[]});
 const automaticCategory=(purpose,categories,kind='expense')=>{const found=suggestFinanceCategory(purpose,categories,String(purpose??'').trim()?'expense':kind);return found==='uncategorized'?'':found};
+function applyCategorySuggestion(select,value,source){
+  if(select.value===value)return;
+  select.value=value;
+  // The Select bridge rereads its own change after the form handler returns.
+  // Only a suggestion caused by another field needs a local sync event.
+  if(source!==select)select.dispatchEvent(new Event('change'));
+}
 const money=value=>formatFinanceMoney(Number(value)||0);
 const id=()=>globalThis.crypto.randomUUID();
 const entryMoney=entry=>`${entry.kind==='transfer'?'':entry.kind==='expense'?'−':'+'}¥${money(entry.amountCents)}`;
@@ -19,6 +26,65 @@ let formSequence=0;
 function categoryOptions(categories,selected='',purpose='',kind='expense'){
   const values=categories.filter(category=>category.active!==false||category.id===selected);
   return `<option value="">${esc(purpose?`自动分类：${financeCategoryLabel(purpose,categories,kind)}`:'按用途自动分类')}</option>${values.map(category=>`<option value="${esc(category.id)}" ${category.id===selected?'selected':''}>${esc(category.name)}${category.active===false?'（已停用）':''}</option>`).join('')}`;
+}
+const receiptIconPaths={
+  expense:'M18 6 6 18M6 7v11h11',
+  remove:'M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7',
+  calendar:'M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8 14h.1m3.9 0h.1m3.9 0h.1M8 17h.1m3.9 0h.1m3.9 0h.1',
+  images:'M3 8v11a2 2 0 0 0 2 2h11M9 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm-2 11 4-4 3 3 4-4 3 3M12 7a.7.7 0 1 1-1.4 0A.7.7 0 1 1 12 7Z',
+  attached:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Zm-14 0 3 3 5-6',
+  check:'m4 12 5 5L20 6'
+};
+const receiptIcon=name=>`<svg aria-hidden="true" class="finance-import-icon is-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${receiptIconPaths[name]}"/></svg>`;
+
+function receiptFields(row,index,checked,day,categories){
+  const prefix=`finance-import-${index}`,expense=row.kind==='expense';
+  return `<section class="finance-import-row" data-import-index="${index}" aria-labelledby="${prefix}-title">
+    <div class="finance-import-row-head">
+      <label class="finance-checkbox"><input name="select-${index}" type="checkbox" ${checked?'checked':''}><span id="${prefix}-title">第 ${index+1} 笔</span></label>
+      <input type="hidden" name="kind-${index}" value="expense">
+      <span class="finance-entry-tag finance-import-kind">${expense?receiptIcon('expense'):''}${esc(FINANCE_KINDS[row.kind]||'待核对')}</span>
+      <button class="link-button" type="button" data-import-remove="${index}" aria-label="移除第 ${index+1} 笔">${receiptIcon('remove')}移除</button>
+    </div>
+    <div class="finance-import-feedback">
+      ${row.duplicate?'<p>疑似重复，确认仍需保留时勾选。</p>':''}
+      ${!expense?'<p>这张截图可能是收入或退款，请从收入记账或原支出退款入口登记。</p>':''}
+      ${row.confidence!=='high'?'<p>识别结果可能有误，请仔细核对。</p>':''}
+      ${row.warnings?.length?`<p>${row.warnings.map(esc).join('；')}</p>`:''}
+      <p data-import-conflict hidden></p>
+      <p class="finance-import-result" data-import-result role="status"></p>
+    </div>
+    <div class="finance-money-row">
+      <div class="finance-import-field">
+        <label for="${prefix}-expression">金额 / 算式</label>
+        <div class="finance-import-amount"><span aria-hidden="true">¥</span><input id="${prefix}-expression" name="expression-${index}" value="${esc(row.expression||'')}" inputmode="decimal" autocomplete="off" maxlength="240" placeholder="输入金额或算式" aria-describedby="${prefix}-calculation"></div>
+        <output id="${prefix}-calculation" data-import-calculation aria-live="polite"></output>
+      </div>
+      <div class="finance-import-field">
+        <label for="${prefix}-purpose">用途</label>
+        <input id="${prefix}-purpose" name="purpose-${index}" value="${esc(row.purpose||'')}" maxlength="160" autocomplete="off" placeholder="例如早餐、打车" aria-describedby="${prefix}-purpose-error">
+        <span id="${prefix}-purpose-error" data-import-purpose-error class="is-error" hidden>请填写这笔账的用途</span>
+      </div>
+    </div>
+    <div class="finance-form-top">
+      <div class="finance-import-field">
+        <label for="${prefix}-date">日期</label>
+        <div class="finance-import-date">${receiptIcon('calendar')}<input id="${prefix}-date" name="date-${index}" type="date" value="${esc(row.date||day)}" required max="9999-12-31" aria-describedby="${prefix}-date-error"></div>
+        <span id="${prefix}-date-error" data-import-date-error class="is-error" hidden>请选择有效日期</span>
+      </div>
+      <div class="finance-import-field">
+        <div class="finance-import-label"><label for="${prefix}-category">分类</label><span id="${prefix}-hint" data-import-category-hint><span></span><span class="sr-only"></span></span></div>
+        <select data-finance-compact data-finance-category id="${prefix}-category" name="category-${index}" aria-describedby="${prefix}-hint">${categoryOptions(categories,row.categoryId,'',row.kind)}</select>
+      </div>
+    </div>
+    <div data-category-panel></div>
+    <div class="finance-import-field finance-import-note">
+      <label for="${prefix}-note">备注 <span>选填</span></label>
+      <textarea id="${prefix}-note" name="note-${index}" rows="2" maxlength="500" placeholder="添加备注">${esc(row.note||'')}</textarea>
+    </div>
+    ${row.receiptIds.length?`<p class="finance-import-receipt-note">${receiptIcon('images')}<span>已附 ${row.receiptIds.length} 张<span class="sr-only">压缩</span>截图</span>${receiptIcon('attached')}</p>`:''}
+    ${!row.receiptIds.length?'<p class="is-error">截图未保存，不能确认支出。</p>':row.receiptIds.length>10?'<p class="is-error">每笔最多关联 10 张截图，请减少图片后重试。</p>':''}
+  </section>`;
 }
 function hasDraft(draft){return Boolean(String(draft.text||'').trim()||String(draft.expression||'').trim()||String(draft.purpose||'').trim()||String(draft.note||'').trim()||draft.receiptIds?.length)}
 function safeImageUrl(value){
@@ -186,7 +252,7 @@ function createWorkspace(container,options,mode='month'){
     };
     refreshQuick=()=>{
       const parsed=parseFinanceLines(textarea.value,{categories,kind:'expense'});reconcile(parsed);
-      render($('[data-finance-line-preview]',form),quickRows.map(row=>`<div class="finance-line-row"><span class="finance-line-number">${row.line}</span><span class="finance-line-purpose">${esc(row.purpose)}</span><strong>¥${money(row.amountCents)}</strong><select data-finance-compact data-line-category="${esc(row.id)}" ${row.attemptedBody?'disabled':''} aria-label="第 ${row.line} 行分类">${categoryOptions(categories,row.categoryId,row.purpose)}</select></div>`).join(''));
+      render($('[data-finance-line-preview]',form),quickRows.map(row=>`<div class="finance-line-row"><span class="finance-line-number">${row.line}</span><span class="finance-line-purpose">${esc(row.purpose)}</span><strong>¥${money(row.amountCents)}</strong><select data-finance-compact data-finance-category data-line-category="${esc(row.id)}" ${row.attemptedBody?'disabled':''} aria-label="第 ${row.line} 行分类">${categoryOptions(categories,row.categoryId,row.purpose)}</select></div>`).join(''));
       $('[data-finance-line-errors]',form).textContent=parsed.errors.map(error=>`第 ${error.line} 行：${error.message}`).join('\n');
       const output=$('[data-finance-calculation]',form);output.textContent=`${quickRows.length} 笔待入账 · 合计 ¥${money(parsed.totalCents)}`;output.classList.toggle('is-error',Boolean(parsed.errors.length));
       const legacy=$('[data-finance-legacy-note]',form);legacy.textContent=[draft.note?`首笔备注：${draft.note}`:'',draft.receiptIds?.length?`首笔保留 ${draft.receiptIds.length} 张截图`:''].filter(Boolean).join(' · ');legacy.hidden=!legacy.textContent;
@@ -227,7 +293,7 @@ function createWorkspace(container,options,mode='month'){
     if(income){
       return `<fieldset><input type="hidden" name="kind" value="${kind}"><input type="hidden" name="categoryId" value=""><div class="finance-income-grid"><div class="field finance-income-date"><label for="${prefix}-date">日期</label><input id="${prefix}-date" name="date" type="date" required value="${esc(entry.date||day)}"></div><div class="field finance-income-amount finance-money-hero"><label for="${prefix}-amount">金额 / 算式</label><div class="finance-amount-composer"><input id="${prefix}-amount" name="expression" inputmode="decimal" autocomplete="off" maxlength="240" required value="${esc(entry.expression||'')}" placeholder="例如 3200+450" aria-describedby="${prefix}-calculation"><output id="${prefix}-calculation" data-finance-calculation>输入金额，自动计算合计</output></div></div><div class="field finance-income-purpose"><label for="${prefix}-purpose">收入来源</label><input id="${prefix}-purpose" name="purpose" maxlength="160" value="${esc(entry.purpose||'')}" placeholder="例如 工资、奖金、报销"></div><div class="field finance-income-note"><label for="${prefix}-note">备注（选填）</label><input id="${prefix}-note" name="note" maxlength="500" value="${esc(entry.note||'')}" placeholder="补充说明（可不填）"></div></div><p class="error-text" data-form-error role="status" aria-live="polite"></p><div class="finance-form-actions"><button class="btn btn-ghost" type="button" data-clear-entry>取消</button><button class="btn btn-primary" type="submit">确认入账</button></div></fieldset>`;
     }
-    return `<fieldset><input type="hidden" name="kind" value="${kind}"><div class="finance-form-top is-two-col"><div class="field"><label for="${prefix}-date">日期</label><input id="${prefix}-date" name="date" type="date" required value="${esc(entry.date||day)}"></div><div class="field"><label for="${prefix}-category">分类</label><div data-category-host><select data-finance-compact id="${prefix}-category" name="categoryId">${categoryOptions(categories,entry.categoryId,'',kind)}</select></div><span class="help" data-category-hint>${esc(entry.purpose?`自动分类：${financeCategoryLabel(entry.purpose,categories,kind)}`:'常见用途归入对应类别，其他用途直接作为分类。')}</span></div></div><div class="finance-money-row"><div class="field"><label for="${prefix}-amount">金额 / 算式</label><input id="${prefix}-amount" name="expression" inputmode="decimal" autocomplete="off" maxlength="240" required value="${esc(entry.expression||'')}" placeholder="例如 8+8+8-1" aria-describedby="${prefix}-calculation"><output id="${prefix}-calculation" data-finance-calculation>输入金额，自动计算合计</output></div><div class="field"><label for="${prefix}-purpose">用途</label><input id="${prefix}-purpose" name="purpose" maxlength="160" value="${esc(entry.purpose||'')}" placeholder="例如 退款项目说明"></div></div><div class="finance-refund-source" data-refund-source><label for="${prefix}-refund">对应的原支出</label><select data-finance-compact id="${prefix}-refund" name="refundOf"><option value="">选择原支出</option>${refunds.map(row=>`<option value="${esc(row.id)}" ${row.id===entry.refundOf?'selected':''}>${esc(row.date)} · ${esc(row.purpose||categoryName(row.categoryId))} · ¥${money(row.amountCents)}</option>`).join('')}</select><span class="help">到账后确认金额和对应支出，明细入账后锁定。</span></div><div class="finance-form-bottom"><div class="field"><label for="${prefix}-note">备注（选填）</label><input id="${prefix}-note" name="note" maxlength="500" value="${esc(entry.note||'')}" placeholder="补充说明（可不填）"></div></div><p class="error-text" data-form-error role="status" aria-live="polite"></p><div class="finance-form-actions"><button class="btn btn-ghost" type="button" data-clear-entry>取消</button><button class="btn btn-primary" type="submit">确认入账</button></div></fieldset>`;
+    return `<fieldset><input type="hidden" name="kind" value="${kind}"><div class="finance-form-top is-two-col"><div class="field"><label for="${prefix}-date">日期</label><input id="${prefix}-date" name="date" type="date" required value="${esc(entry.date||day)}"></div><div class="field"><label for="${prefix}-category">分类</label><div data-category-host><select data-finance-compact data-finance-category id="${prefix}-category" name="categoryId">${categoryOptions(categories,entry.categoryId,'',kind)}</select></div><span class="help" data-category-hint>${esc(entry.purpose?`自动分类：${financeCategoryLabel(entry.purpose,categories,kind)}`:'常见用途归入对应类别，其他用途直接作为分类。')}</span></div></div><div class="finance-money-row"><div class="field"><label for="${prefix}-amount">金额 / 算式</label><input id="${prefix}-amount" name="expression" inputmode="decimal" autocomplete="off" maxlength="240" required value="${esc(entry.expression||'')}" placeholder="例如 8+8+8-1" aria-describedby="${prefix}-calculation"><output id="${prefix}-calculation" data-finance-calculation>输入金额，自动计算合计</output></div><div class="field"><label for="${prefix}-purpose">用途</label><input id="${prefix}-purpose" name="purpose" maxlength="160" value="${esc(entry.purpose||'')}" placeholder="例如 退款项目说明"></div></div><div class="finance-refund-source" data-refund-source><label for="${prefix}-refund">对应的原支出</label><select data-finance-compact id="${prefix}-refund" name="refundOf"><option value="">选择原支出</option>${refunds.map(row=>`<option value="${esc(row.id)}" ${row.id===entry.refundOf?'selected':''}>${esc(row.date)} · ${esc(row.purpose||categoryName(row.categoryId))} · ¥${money(row.amountCents)}</option>`).join('')}</select><span class="help">到账后确认金额和对应支出，明细入账后锁定。</span></div><div class="finance-form-bottom"><div class="field"><label for="${prefix}-note">备注（选填）</label><input id="${prefix}-note" name="note" maxlength="500" value="${esc(entry.note||'')}" placeholder="补充说明（可不填）"></div></div><p class="error-text" data-form-error role="status" aria-live="polite"></p><div class="finance-form-actions"><button class="btn btn-ghost" type="button" data-clear-entry>取消</button><button class="btn btn-primary" type="submit">确认入账</button></div></fieldset>`;
   }
 
   function bindForm(form,entry){
@@ -236,23 +302,19 @@ function createWorkspace(container,options,mode='month'){
       const output=$('[data-finance-calculation]',form),text=form.elements.expression.value.trim();
       try{const amount=parseMoneyExpression(text);output.textContent=amount>0?`合计 ¥${money(amount)}`:'入账金额需要大于 0';output.classList.toggle('is-error',amount<=0)}catch{output.textContent=text?'请检查算式，只支持数字、小数、加减。':'输入金额，自动计算合计';output.classList.toggle('is-error',Boolean(text))}
     };
-    let suggesting=false;
-    const refreshSuggestion=()=>{
+    const refreshSuggestion=source=>{
       const purpose=form.elements.purpose.value;
       const hint=$('[data-category-hint]',form);
       if(hint)hint.textContent=purpose.trim()?`自动分类：${financeCategoryLabel(purpose,categories,kind)}`:'常见用途归入对应类别，其他用途直接作为分类。';
       if(categoryChosen)return;
-      suggesting=true;
-      form.elements.categoryId.value=automaticCategory(purpose,categories,kind);
-      form.elements.categoryId.dispatchEvent(new Event('change',{bubbles:true}));
-      suggesting=false;
+      applyCategorySuggestion(form.elements.categoryId,automaticCategory(purpose,categories,kind),source);
     };
-    form.addEventListener('input',event=>{if(!alive()||pending)return;if(event.target.name==='purpose')refreshSuggestion();refreshCalculation()});
+    form.addEventListener('input',event=>{if(!alive()||pending)return;if(event.target.name==='purpose')refreshSuggestion(event.target);refreshCalculation()});
     form.addEventListener('change',event=>{
-      if(!alive()||pending||suggesting)return;
+      if(!alive()||pending)return;
       if(event.target.name==='categoryId'){
         categoryChosen=Boolean(event.target.value);
-        if(!categoryChosen)refreshSuggestion();
+        if(!categoryChosen)refreshSuggestion(event.target);
       }
     });
     $('[data-clear-entry]',form).addEventListener('click',()=>{if(!pending)options.closeModal?.()});
@@ -852,11 +914,65 @@ function createWorkspace(container,options,mode='month'){
       for(const id of row.receiptIds)candidateCounts.set(id,(candidateCounts.get(id)||0)+1);
     }
     const initiallySelected=row=>row.kind==='expense'&&!row.duplicate&&row.receiptIds.every(id=>!existingUsage.has(id)&&candidateCounts.get(id)===1);
-    const rowFields=(row,index)=>`<div class="finance-import-row-head"><label class="finance-checkbox"><input name="select-${index}" type="checkbox" ${initiallySelected(row)?'checked':''}>第 ${index+1} 笔${row.duplicate?' · 疑似重复，确认仍需保留时勾选':''}${row.confidence!=='high'?' · 请仔细核对':''}</label><button class="link-button" type="button" data-import-remove="${index}" aria-label="移除第 ${index+1} 笔">移除</button></div><div class="finance-form-top"><label>日期<input name="date-${index}" type="date" value="${esc(row.date||day)}" required></label><input type="hidden" name="kind-${index}" value="expense"><div class="finance-income-kind"><span>类型</span><strong>支出</strong></div></div><div class="finance-money-row"><label>金额 / 算式<input name="expression-${index}" value="${esc(row.expression||'')}" inputmode="decimal" maxlength="240" placeholder="例如 8+8+8-1"><output data-import-calculation aria-live="polite"></output></label><label>用途<input name="purpose-${index}" value="${esc(row.purpose||'')}" maxlength="160" placeholder="例如 早餐、打车"></label></div><label>分类<select data-finance-compact name="category-${index}">${categoryOptions(categories,row.categoryId,'',row.kind)}</select><span class="help" data-import-category-hint>${esc(row.purpose?`自动分类：${financeCategoryLabel(row.purpose,categories,row.kind)}`:'根据用途自动分类')}</span></label><label>备注（选填）<input name="note-${index}" value="${esc(row.note||'')}" maxlength="500"></label>${row.kind!=='expense'?'<p class="help">这张截图可能是收入或退款，请从收入记账或原支出退款入口登记。</p>':''}${row.receiptIds?.length?`<p class="finance-import-receipt-note">已附 ${row.receiptIds.length} 张压缩截图 · 确认入账后可在收支明细查看</p>`:'<p class="help">截图未保存，不能确认支出。</p>'}${row.warnings?.length?`<p class="help">${row.warnings.map(esc).join('；')}</p>`:''}<p class="help" data-import-conflict hidden></p><p class="finance-import-result" data-import-result></p>`;
-    options.openModal?.(`<div class="modal-head"><div><h2>核对截图账目</h2><p>请核对日期、金额和用途，明细入账后锁定。</p></div><button class="modal-close" type="button" data-close aria-label="关闭弹窗">×</button></div>${warnings.length?`<div class="finance-import-warnings" role="status">${warnings.map(warning=>`<p>${esc(warning)}</p>`).join('')}</div>`:''}<form id="finance-import-form"><fieldset><div class="finance-import-rows">${rows.map((row,index)=>`<section class="finance-import-row" data-import-index="${index}">${rowFields(row,index)}</section>`).join('')}</div><p class="error-text" data-form-error role="status"></p><div class="modal-actions"><button class="btn" type="button" data-close>取消</button><button class="btn btn-primary" type="submit">确认选中账目入账</button></div></fieldset></form>`,'workspace-dialog finance-dialog finance-import-dialog');
+    options.openModal?.(`<div class="modal-head">
+      <div><h2>核对截图账目</h2><p>确认入账后，明细将锁定。</p></div>
+      <img class="finance-import-art" src="/assets/finance/ledger.webp?v=1.0.0-morandi2" alt="" width="128" height="112" aria-hidden="true" draggable="false">
+      <button class="modal-close" type="button" data-close aria-label="关闭弹窗">×</button>
+    </div>
+    <form id="finance-import-form" novalidate><fieldset>
+      ${warnings.length?`<div class="finance-import-warnings" role="status">${warnings.map(warning=>`<p>${esc(warning)}</p>`).join('')}</div>`:''}
+      <div class="finance-import-rows">${rows.map((row,index)=>receiptFields(row,index,initiallySelected(row),day,categories)).join('')}</div>
+      <p class="error-text" data-form-error role="status"></p>
+      <p class="finance-import-guidance" role="status" hidden>请至少选择一笔待入账记录。</p>
+      <div class="modal-actions">
+        <div class="finance-import-summary"><span>合计</span><output data-import-total aria-live="polite">—</output></div>
+        <div class="finance-import-buttons">
+          <button class="btn" type="button" data-close>取消</button>
+          <button class="btn btn-primary" type="submit" disabled>${receiptIcon('check')}确认入账</button>
+        </div>
+      </div>
+    </fieldset></form>`,'workspace-dialog finance-dialog finance-import-dialog finance-screenshot-dialog');
     const form=container.ownerDocument.querySelector('#finance-import-form');if(!form)return;
     const editable=()=>alive()&&form.isConnected&&!pending;
-    const refreshCalculation=section=>{const index=Number(section.dataset.importIndex),text=form.elements[`expression-${index}`].value.trim(),output=$('[data-import-calculation]',section);try{const amount=parseMoneyExpression(text);output.textContent=amount>0?`合计 ¥${money(amount)}`:'入账金额需要大于 0';output.classList.toggle('is-error',amount<=0)}catch{output.textContent=text?'请检查算式，只支持数字、小数、加减。':'输入金额，自动计算合计';output.classList.toggle('is-error',Boolean(text))}};
+    const submitButton=$('[type="submit"]',form),total=$('[data-import-total]',form),errorNode=$('[data-form-error]',form);
+    const updateTotals=(sections=$$('[data-import-index]',form))=>{
+      let totalCents=0,count=0,valid=true,amountsValid=true;
+      for(const section of sections){
+        const index=Number(section.dataset.importIndex),row=rows[index];
+        const field=name=>form.elements[`${name}-${index}`];
+        const selected=!row.done&&(row.attemptedBody||field('select').checked);
+        const expression=field('expression'),purpose=field('purpose'),date=field('date');
+        const text=row.attemptedBody?.expression??expression.value;
+        let cents=0,issue='';
+        try{
+          cents=parseMoneyExpression(text);
+          if(cents<=0)issue='金额需要大于 0 元';
+        }catch(error){issue=text.trim()?error.message:'未识别到金额，请手动填写'}
+        const calculation=$('[data-import-calculation]',section);
+        const message=issue||(sections.length>1?`小计 ¥${money(cents)}`:'');
+        if(calculation.textContent!==message)calculation.textContent=message;
+        calculation.classList.toggle('is-error',Boolean(issue));
+        expression.setAttribute('aria-invalid',String(Boolean(issue)));
+        // Validate only selected rows. An incomplete native date can have
+        // badInput even after required is removed on an unchecked row.
+        date.required=Boolean(selected);
+        const missingPurpose=Boolean(selected&&!purpose.value.trim()),missingDate=Boolean(selected&&(!date.value||!date.validity.valid));
+        purpose.setAttribute('aria-invalid',String(missingPurpose));
+        date.setAttribute('aria-invalid',String(missingDate));
+        $('[data-import-purpose-error]',section).hidden=!missingPurpose;
+        $('[data-import-date-error]',section).hidden=!missingDate;
+        if(!selected)continue;
+        count++;
+        if(issue)amountsValid=false;
+        if(missingPurpose||missingDate||row.kind!=='expense'||!row.receiptIds.length||row.receiptIds.length>10)valid=false;
+        totalCents+=cents;
+      }
+      const display=count&&amountsValid?`¥${money(totalCents)}`:'—';
+      if(total.textContent!==display)total.textContent=display;
+      $('.finance-import-guidance',form).hidden=count>0;
+      submitButton.disabled=!count||!amountsValid||!valid;
+      return !submitButton.disabled;
+    };
     const updateRowActions=()=>{
       const sections=$$('[data-import-index]',form),owners=new Map(existingUsage);
       for(const [index,row] of rows.entries()){
@@ -876,53 +992,77 @@ function createWorkspace(container,options,mode='month'){
         hint.hidden=other===undefined;
         hint.textContent=other===undefined?'':other<0||rows[other].done?'这张截图已用于入账。':`这张截图已选给第 ${other+1} 笔。`;
       }
+      return updateTotals(sections);
     };
-    let suggesting=false;
-    const suggestRow=(index)=>{
-      const select=form.elements[`category-${index}`],purpose=form.elements[`purpose-${index}`].value,kind=form.elements[`kind-${index}`].value;
+    const categoryHint=index=>{
+      const select=form.elements[`category-${index}`],purpose=form.elements[`purpose-${index}`].value;
       const hint=$('[data-import-category-hint]',select.closest('[data-import-index]'));
-      if(hint)hint.textContent=purpose.trim()?`自动分类：${financeCategoryLabel(purpose,categories,kind)}`:'根据用途自动分类';
-      if(rows[index].categoryChosen)return;
-      suggesting=true;
-      select.value=automaticCategory(purpose,categories,kind);
-      select.dispatchEvent(new Event('change',{bubbles:true}));
-      suggesting=false;
+      const manual=rows[index].categoryChosen;
+      const name=manual?select.selectedOptions[0].textContent:financeCategoryLabel(purpose,categories);
+      const mode=manual?'手动选择':select.value?'自动匹配':'自动分类';
+      hint.firstElementChild.textContent=mode;
+      hint.lastElementChild.textContent=`：${name}`;
+      hint.lastElementChild.classList.toggle('sr-only',Boolean(select.value||!purpose.trim()));
     };
-    form.addEventListener('input',event=>{if(!editable())return;const section=event.target.closest('[data-import-index]');if(!section)return;const index=Number(section.dataset.importIndex);if(event.target.name===`purpose-${index}`)suggestRow(index);refreshCalculation(section)});
-    form.addEventListener('change',event=>{
-      if(!editable()||suggesting)return;
+    const suggestRow=(index,source)=>{
+      const select=form.elements[`category-${index}`],purpose=form.elements[`purpose-${index}`].value;
+      if(!rows[index].categoryChosen){
+        applyCategorySuggestion(select,automaticCategory(purpose,categories),source);
+      }
+      categoryHint(index);
+    };
+    form.addEventListener('input',event=>{
+      if(!editable())return;
       const section=event.target.closest('[data-import-index]');if(!section)return;
       const index=Number(section.dataset.importIndex);
+      if(rows[index].attemptedBody)return;
+      if(event.target.name===`purpose-${index}`)suggestRow(index,event.target);
+      if(event.target.name===`expression-${index}`||event.target.name===`purpose-${index}`||event.target.name===`date-${index}`)updateTotals();
+    });
+    form.addEventListener('change',event=>{
+      if(!editable())return;
+      const section=event.target.closest('[data-import-index]');if(!section)return;
+      const index=Number(section.dataset.importIndex);
+      if(rows[index].attemptedBody)return;
       if(event.target.name===`category-${index}`){
         rows[index].categoryChosen=Boolean(event.target.value);
-        if(!rows[index].categoryChosen)suggestRow(index);
+        suggestRow(index,event.target);
       }
-      if(event.target.name===`kind-${index}`)suggestRow(index);
+      if(event.target.name===`kind-${index}`)suggestRow(index,event.target);
       if(event.target.name===`select-${index}`)updateRowActions();
+      if(event.target.name===`date-${index}`)updateTotals();
     });
     form.addEventListener('click',event=>{
       if(!editable())return;const button=event.target.closest('button');
 
       if(button?.matches('[data-import-remove]')){const index=Number(button.dataset.importRemove);if(rows[index]?.done||rows[index]?.attemptedBody||rows.filter(row=>!row.removed).length<=1)return;const section=button.closest('[data-import-index]'),neighbor=section.nextElementSibling||section.previousElementSibling;rows[index].removed=true;render(section,'');section.remove();updateRowActions();$('input[name^="expression-"]',neighbor)?.focus()}
     });
-    for(const section of $$('[data-import-index]',form))refreshCalculation(section);updateRowActions();
-    form.addEventListener('submit',event=>{event.preventDefault();if(!editable())return;updateRowActions();const values=new FormData(form),selected=rows.flatMap((row,index)=>!row.removed&&!row.done&&(row.attemptedBody||values.get(`select-${index}`)==='on')?[{row,index,body:row.attemptedBody||{id:row.id,date:String(values.get(`date-${index}`)||day),kind:'expense',expression:String(values.get(`expression-${index}`)||''),purpose:String(values.get(`purpose-${index}`)||''),categoryId:String(values.get(`category-${index}`)||''),receiptIds:row.receiptIds,note:String(values.get(`note-${index}`)||''),source:daily?'daily':'finance'}}]:[]);
+    rows.forEach((_,index)=>categoryHint(index));
+    updateRowActions();
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      if(!editable()||!updateRowActions())return;
+      errorNode.textContent='';
+      const values=new FormData(form),selected=rows.flatMap((row,index)=>!row.removed&&!row.done&&(row.attemptedBody||values.get(`select-${index}`)==='on')?[{row,index,body:row.attemptedBody||{id:row.id,date:String(values.get(`date-${index}`)||day),kind:'expense',expression:String(values.get(`expression-${index}`)||''),purpose:String(values.get(`purpose-${index}`)||''),categoryId:String(values.get(`category-${index}`)||''),receiptIds:row.receiptIds,note:String(values.get(`note-${index}`)||''),source:daily?'daily':'finance'}}]:[]);
       if(!selected.length){$('[data-form-error]',form).textContent='请至少选择一笔待入账记录。';return}
-      try{for(const item of selected){if(!item.row.receiptIds?.length)throw new Error(`第 ${item.index+1} 笔未保存截图，请配置图片存储后重新上传。`);if(item.row.receiptIds.length>10)throw new Error(`第 ${item.index+1} 笔最多关联10张截图，请减少图片后重试。`);if(item.row.kind!=='expense')throw new Error('收入或退款截图请使用对应记账入口。');if(parseMoneyExpression(item.body.expression)<=0)throw new Error(`请检查第 ${item.index+1} 笔金额。`)}}catch(error){$('[data-form-error]',form).textContent=error.message;return}
       write(form,async current=>{let expandedBatchDay=false,committed=0,allDone=false;try{for(const item of selected){
-        item.row.attemptedBody=item.body;const locked=$(`[data-import-index="${item.index}"]`,form);for(const control of $$('input,select,button',locked))control.disabled=true;
+        item.row.attemptedBody=item.body;const locked=$(`[data-import-index="${item.index}"]`,form);for(const control of $$('input,textarea,select,button',locked))control.disabled=true;
         try{await request('/api/finance/entries',{method:'POST',body:item.body},current)}catch(error){
           // A definitive validation rejection committed nothing; let this row be
           // corrected. Uncertain failures keep their original idempotent payload.
           if(rejectedFinanceWrite(error)&&current()){
             delete item.row.attemptedBody;
-            for(const control of $$('input,select,button',locked))control.disabled=false;
+            $('[data-import-result]',locked).textContent='';
+            for(const control of $$('input,textarea,select,button',locked))control.disabled=false;
             if(error.code==='finance_receipt_in_use'&&item.row.receiptIds.length===1)existingUsage.set(item.row.receiptIds[0],-1);
+            updateRowActions();
+          }else if(current()){
+            $('[data-import-result]',locked).textContent='入账结果待确认，请重试。重试会保留原内容和截图。';
             updateRowActions();
           }
           throw error;
         }
-        if(!current())return;const section=$(`[data-import-index="${item.index}"]`,form);item.row.done=true;committed++;if(!daily&&!expandedBatchDay){expandedLedgerDay=item.body.date;expandedBatchDay=true}$('[data-import-result]',section).textContent='已入账';for(const control of $$('input,select,button',section))control.disabled=true;section.dataset.importDone='true';
+        if(!current())return;const section=$(`[data-import-index="${item.index}"]`,form);item.row.done=true;committed++;if(!daily&&!expandedBatchDay){expandedLedgerDay=item.body.date;expandedBatchDay=true}$('[data-import-result]',section).textContent='已入账';for(const control of $$('input,textarea,select,button',section))control.disabled=true;section.dataset.importDone='true';
         updateRowActions();
       }allDone=true;if(current()){options.closeModal?.(true);await load();notify('选中账目已入账。','success')}}finally{if(committed&&!allDone&&current()){try{await load()}catch{}}}});
     });

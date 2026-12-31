@@ -8,6 +8,8 @@ enum Palette {
     static let teal = pair(0x08635c, 0x80dfcd)
     static let onAccent = pair(0xffffff, 0x092e2c)
     static let warning = pair(0xa62b21, 0xffaba0)
+    static let field = pair(0xffffff, 0x162431)
+    static let fieldEdge = pair(0xcad8e5, 0x455c6e)
 
     private static func pair(_ day: Int, _ night: Int) -> UIColor {
         UIColor { traits in
@@ -112,7 +114,7 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         let label = caption("服务器地址", style: .headline, color: Palette.ink)
         address.keyboardType = .URL
         address.attributedPlaceholder = NSAttributedString(string: "https://你的域名", attributes: [
-            .foregroundColor: Palette.note.withAlphaComponent(0.85)
+            .foregroundColor: Palette.note
         ])
         address.text = initial?.origin.absoluteString
         address.borderStyle = .none
@@ -129,8 +131,16 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         address.delegate = self
         address.accessibilityLabel = "慎独服务器地址"
         address.accessibilityIdentifier = "site"
-        address.backgroundColor = Palette.ink.withAlphaComponent(0.045)
-        address.layer.cornerRadius = 14
+        address.backgroundColor = Palette.field
+        address.tintColor = Palette.teal
+        address.layer.cornerRadius = 12
+        address.layer.cornerCurve = .continuous
+        address.addTarget(self, action: #selector(addressChanged), for: .editingChanged)
+        if #available(iOS 17.0, *) {
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: ConnectionController, _: UITraitCollection) in
+                controller.updateAddressBorder()
+            }
+        }
         address.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 13, height: 1))
         address.leftViewMode = .always
         address.heightAnchor.constraint(greaterThanOrEqualToConstant: 52).isActive = true
@@ -140,6 +150,7 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         warning.adjustsFontForContentSizeCategory = true
         warning.numberOfLines = 0
         warning.isHidden = true
+        updateAddressBorder()
         let rule = UIView()
         rule.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale).isActive = true
         rule.backgroundColor = Palette.ink.withAlphaComponent(0.13)
@@ -234,8 +245,34 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
     }
 
     func textFieldDidBeginEditing(_ textField: UITextField) {
-        warning.isHidden = true
+        updateAddressBorder()
         requestAddressReveal()
+    }
+
+    func textFieldDidEndEditing(_ textField: UITextField) {
+        updateAddressBorder()
+    }
+
+    @objc private func addressChanged() {
+        if !warning.isHidden {
+            warning.isHidden = true
+            updateAddressBorder()
+        }
+    }
+
+    private func updateAddressBorder() {
+        let color = warning.isHidden ? (address.isEditing ? Palette.teal : Palette.fieldEdge) : Palette.warning
+        address.layer.borderColor = color.resolvedColor(with: traitCollection).cgColor
+        address.layer.borderWidth = address.isEditing || !warning.isHidden ? 1.5 : 1
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if #unavailable(iOS 17.0) {
+            if traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
+                updateAddressBorder()
+            }
+        }
     }
 
     private func requestAddressReveal() {
@@ -271,6 +308,7 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         guard let origin = SiteURL.parse(address.text ?? "") else {
             warning.text = "请填写可信的 HTTPS 域名，地址里不要带账号或密码。"
             warning.isHidden = false
+            updateAddressBorder()
             requestAddressReveal()
             UIAccessibility.post(notification: .announcement, argument: warning.text)
             return

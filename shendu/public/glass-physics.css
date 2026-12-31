@@ -3,12 +3,19 @@
    1. Ambient caustic light pools behind surfaces so backdrop-filter refracts
       real depth & organic color gradients instead of flat milky white.
    2. 4-edge directional crystal bevels (lit top/left, grounded mineral bottom)
-      paired with inverted-polarity carved input wells.
+      paired with solid, clearly bounded writing surfaces.
    3. Cursor-reactive optical spotlight (--mx, --my) & 3D magnetic card physics.
    4. Spring entrance choreography for routes, cards, dialogs, and menus.
    ========================================================================== */
 
 :root {
+  --entry-bg: #fff;
+  --entry-ink: #142b3e;
+  --entry-edge: #ccdae7;
+  --entry-muted: #586d7f;
+  --entry-accent: #176b67;
+  --entry-error: #b03440;
+  --entry-disabled: #edf2f6;
   --orb-1: rgba(68, 178, 160, 0.24);
   --orb-2: rgba(112, 168, 232, 0.22);
   --orb-3: rgba(226, 182, 128, 0.17);
@@ -139,98 +146,122 @@ body:not(:has(.daily-immersive))::before {
   box-shadow: none !important;
 }
 
-/* Sculpted Crystal Input & Search Wells across all surfaces */
-:is(
-  .field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
-  .field textarea,
-  .field select,
-  .control,
-  .history-page .history-search,
-  .history-page .history-filter-select .sd-select > [data-slot="select-trigger"],
-  .finance-page .finance-quick-form textarea,
-  .finance-page .finance-filters input[type="search"],
-  .finance-page .finance-filters [data-slot="select-trigger"],
-  .sd-select > [data-slot="select-trigger"],
-  .date-mark-solar-bar,
-  .sd-dialog.modal input:not([type="checkbox"]):not([type="radio"]):not(.date-mark-solar-manual),
-  .sd-dialog.modal select,
-  .sd-dialog.modal textarea
-) {
-  border-style: solid;
-  border-width: 1.5px;
-  border-top-color: rgba(71, 85, 105, 0.28);
-  border-left-color: rgba(71, 85, 105, 0.22);
-  border-right-color: rgba(100, 116, 139, 0.20);
-  border-bottom-color: rgba(100, 116, 139, 0.18);
-  box-shadow:
-    inset 0 2px 5px -1px rgba(15, 23, 42, 0.065),
-    inset 0 0 0 0.5px rgba(15, 23, 42, 0.05),
-    0 1px 0 rgba(255, 255, 255, 0.88);
-  transition:
-    border-color 0.22s var(--spring-out),
-    background-color 0.22s var(--spring-out),
-    box-shadow 0.24s var(--spring-out),
-    transform 0.2s var(--spring-out);
+/* The field owns its paint. Pages keep their existing dimensions, type,
+   adornments and hit targets. The mobile bundle supplies night colours. */
+body { --entry-accent: var(--route-accent, var(--primary)); }
+.daily-editor {
+  --entry-accent: var(--daily-stage-color, var(--daily-accent, #13655e));
+  --entry-edge: #71849b;
+}
+.workspace-page, .workspace-dialog { --entry-accent: var(--workspace-tone, var(--primary)); }
+.finance-dialog { --entry-accent: var(--route-accent, #25659a); }
+.daily-editor .daily-answer-number { color: var(--entry-accent); }
+
+/* Keep the overrides in one layer. Important paint here takes precedence
+   over page-specific glass, including the mobile night and error rules,
+   without escalating selector specificity or changing form layout. */
+@layer entry-fields {
+  :where(
+    input:is(:not([type]), [type="text"], [type="password"], [type="search"],
+      [type="number"], [type="tel"], [type="url"], [type="email"], [type="date"],
+      [type="time"], [type="week"], [type="month"], [type="datetime-local"]),
+    textarea, select, [data-slot="select-trigger"],
+    .gauge-number-field, .date-mark-solar-bar, .finance-search-field
+  ):not(:where(
+    [hidden], [aria-hidden="true"], [role="switch"], .sd-choice-native, .date-mark-date-native-sync,
+    [data-daily-locked="true"] *, [data-gauge-input], .date-mark-solar-manual, .finance-search-field input
+  )) {
+    background: var(--entry-surface, var(--entry-bg)) !important;
+    color: var(--entry-text, var(--entry-ink)) !important;
+    caret-color: var(--entry-accent);
+    border: 1px solid var(--entry-stroke, var(--entry-edge)) !important;
+    border-radius: 12px !important;
+    outline: var(--entry-outline, 0px) solid var(--entry-stroke, var(--entry-edge)) !important;
+    outline-offset: 0 !important;
+    box-shadow: var(--entry-shadow, 0 1px 2px #18375208) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    opacity: 1 !important;
+  }
+
+  /* The input is still the actual editor. Its parent draws the single
+     perimeter around both the value and the adjacent unit, icon or action. */
+  :where(input[data-gauge-input], input.date-mark-solar-manual, .finance-search-field input[type="search"]):not(:where([data-daily-locked="true"] *)) {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    color: inherit !important;
+    caret-color: var(--entry-accent);
+  }
+  :where(input, textarea)[placeholder]:not(:where([hidden], [aria-hidden="true"], [readonly]))::placeholder {
+    color: var(--entry-muted) !important;
+    opacity: 1 !important;
+  }
+  :where([data-slot="select-trigger"]) > span:first-child {
+    color: inherit !important;
+  }
+
+  @media (hover: hover) {
+    :where(input, textarea, select, [data-slot="select-trigger"],
+      .gauge-number-field, .date-mark-solar-bar, .finance-search-field):hover {
+      --entry-stroke: color-mix(in srgb, var(--entry-accent) 50%, var(--entry-edge));
+    }
+  }
+  :where(input, textarea, select, [data-slot="select-trigger"],
+    .gauge-number-field, .date-mark-solar-bar, .finance-search-field):is(:focus-within, [data-state="open"]),
+  .date-mark-solar-bar:has([data-solar-picker-trigger][aria-expanded="true"]) {
+    --entry-stroke: var(--entry-accent);
+    --entry-outline: 1px;
+    --entry-shadow: 0 0 0 4px color-mix(in srgb, var(--entry-stroke) 15%, transparent);
+  }
+  :where(input, textarea, select, [data-slot="select-trigger"]):is([aria-invalid="true"], :user-invalid),
+  :is(.gauge-number-field, .date-mark-solar-bar):has(input:is([aria-invalid="true"], :user-invalid)),
+  .date-mark-solar-bar.is-invalid {
+    --entry-stroke: var(--entry-error);
+    --entry-shadow: 0 0 0 3px color-mix(in srgb, var(--entry-error) 15%, transparent);
+  }
+  :where(input, textarea, select, [data-slot="select-trigger"]):is(:disabled, [aria-disabled="true"]),
+  :is(.gauge-number-field, .date-mark-solar-bar, .finance-search-field):has(input:disabled) {
+    --entry-surface: var(--entry-disabled);
+    --entry-text: var(--entry-muted);
+    --entry-stroke: var(--entry-edge);
+    --entry-shadow: none;
+  }
+  :where(input, textarea)[readonly] {
+    --entry-surface: var(--entry-disabled);
+  }
+
+  /* Portaled calendars must completely cover the controls underneath. */
+  :where(.sd-solar-picker-popover, .finance-period-menu, .finance-day-menu) {
+    background: var(--entry-bg) !important;
+    color: var(--entry-ink) !important;
+    border-color: var(--entry-edge) !important;
+    box-shadow: 0 12px 34px -10px #152d4733, 0 2px 6px #152d470a !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
 }
 
-/* Dedicated High-Contrast Writing Sheets for ALL Six Review Flows */
-:is(
-  .daily-art-flow .daily-editor .daily-prompt textarea,
-  .daily-art-flow .daily-editor .action-lock input,
-  .daily-art-flow .daily-editor .risk-note input,
-  .daily-art-flow.extended-review-flow .extended-title-input,
-  .daily-art-flow .daily-editor .gauge-number-field,
-  .daily-art-flow .daily-editor .metric-status-control :is(select, [data-slot="select-trigger"])
-) {
-  border-style: solid;
-  border-width: 1.5px;
-  border-color: color-mix(in srgb, var(--daily-accent, #254997) 40%, rgba(51, 65, 85, 0.38));
-  border-top-color: color-mix(in srgb, var(--daily-accent, #254997) 50%, rgba(30, 41, 59, 0.46));
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 255, 0.93) 100%);
-  box-shadow:
-    inset 0 2px 6px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 10px 26px -14px color-mix(in srgb, var(--daily-accent, #254997) 24%, rgba(15, 23, 42, 0.16)),
-    0 2px 6px -2px rgba(15, 23, 42, 0.05);
-  transition:
-    border-color 0.22s var(--spring-out),
-    background 0.22s var(--spring-out),
-    box-shadow 0.24s var(--spring-out);
+.finance-search-field { height: 44px; }
+.finance-search-field [data-finance-clear-search] { padding-inline: 0 12px; }
+.daily-editor[data-daily-locked="false"] .daily-date-picker {
+  background: var(--entry-bg);
+  border-color: var(--entry-edge);
+  box-shadow: 0 1px 2px #18375208;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
-.daily-art-flow .daily-finance .finance-quick-form textarea {
-  border: 1.5px solid color-mix(in srgb, var(--daily-accent, #254997) 42%, rgba(51, 65, 85, 0.38));
-  border-top-color: color-mix(in srgb, var(--daily-accent, #254997) 50%, rgba(30, 41, 59, 0.46));
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(246, 249, 254, 0.92) 100%);
-  box-shadow:
-    inset 0 2px 6px rgba(15, 23, 42, 0.08),
-    0 1px 0 rgba(255, 255, 255, 0.92);
+/* Read-only chapters retain their selectable text and keyboard focus. */
+.daily-editor[data-daily-locked="true"] .daily-prompt :is(textarea[readonly], .gauge-number-field) {
+  box-shadow: none;
+  background: transparent;
+  border-color: transparent;
 }
-
-.daily-art-flow :is(.daily-editor .daily-prompt textarea, .daily-editor .action-lock input, .daily-editor .risk-note input, .extended-title-input):hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--daily-accent, #254997) 64%, rgba(51, 65, 85, 0.38));
-  background: #ffffff;
-}
-
-:is(
-  .field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
-  .field textarea,
-  .field select,
-  .control,
-  .history-page .history-search,
-  .finance-page .finance-quick-form textarea,
-  .finance-page .finance-filters input[type="search"],
-  .daily-art-flow .daily-editor .daily-prompt textarea,
-  .daily-art-flow .daily-editor .action-lock input,
-  .daily-art-flow .daily-editor .risk-note input,
-  .daily-art-flow.extended-review-flow .extended-title-input
-):focus {
-  border-color: color-mix(in srgb, var(--daily-accent, var(--route-accent, var(--primary))) 82%, #1e293b);
-  background: #ffffff;
-  box-shadow:
-    0 0 0 4px color-mix(in srgb, var(--daily-accent, var(--route-accent, var(--primary))) 17%, transparent),
-    0 14px 30px -12px color-mix(in srgb, var(--daily-accent, var(--route-accent, var(--primary))) 26%, rgba(15, 23, 42, 0.14)),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+.daily-editor[data-daily-locked="true"] .daily-prompt textarea[readonly]:focus-visible {
+  outline: 2px solid var(--entry-accent);
+  outline-offset: 3px;
 }
 
 /* Interactive Cursor Specular Spotlight Layer on Hoverable Glass Cards */

@@ -219,9 +219,86 @@ test('stored low-confidence screenshot drafts retain duplicate selection and can
 });
 
 test('screenshot validation rejection unlocks only the rejected row for correction without losing completed rows',async()=>{
- const f=fixture({receiptClient:{processReceiptFiles:async()=>({imageStatus:'stored',receiptIds:['first-photo','second-photo'],candidates:[{expression:'8',kind:'expense',purpose:'早餐',receiptIds:['first-photo']},{expression:'12',kind:'expense',purpose:'',receiptIds:['second-photo']}]})},handler:(path,args)=>{if(path==='/api/finance/entries'&&!args.body.purpose)return Promise.reject(Object.assign(new Error('请填写这笔账的用途'),{status:400,code:'finance_purpose_required'}))}});await flush();selectScreenshot(f);await flush();const form=$('#finance-import-form');submit(form);await flush();
+ const f=fixture({receiptClient:{processReceiptFiles:async()=>({imageStatus:'stored',receiptIds:['first-photo','second-photo'],candidates:[{expression:'8',kind:'expense',purpose:'早餐',receiptIds:['first-photo']},{expression:'12',kind:'expense',purpose:'待核对',receiptIds:['second-photo']}]})},handler:(path,args)=>{if(path==='/api/finance/entries'&&args.body.purpose==='待核对')return Promise.reject(Object.assign(new Error('请填写这笔账的用途'),{status:400,code:'finance_purpose_required'}))}});await flush();selectScreenshot(f);await flush();const form=$('#finance-import-form');submit(form);await flush();
+ assert.equal(form.elements['note-0'].disabled,true);
+ assert.equal(form.elements['note-1'].disabled,false);
+ assert.equal($('[data-import-total]',form).textContent,'¥12.00');
  assert.equal(f.calls.filter(call=>call.path==='/api/finance/entries').length,2);assert.equal(form.elements['purpose-0'].disabled,true);assert.equal(form.elements['purpose-1'].disabled,false);assert.equal(form.elements['select-1'].checked,true);assert.equal(form.elements['expression-1'].value,'12');assert.match($('[data-form-error]',form).textContent,/用途/);
  input(form,'purpose-1','午餐');submit(form);await flush();const writes=f.calls.filter(call=>call.path==='/api/finance/entries');assert.equal(writes.length,3);assert.equal(writes[2].args.body.id,writes[1].args.body.id);assert.equal(writes[2].args.body.purpose,'午餐');assert.deepEqual(writes[2].args.body.receiptIds,['second-photo']);assert.equal($('#finance-import-form'),null);
+});
+
+test('receipt totals include only valid selected amounts and prevent partial writes while a selected row needs correction',async()=>{
+ const f=fixture({receiptClient:{processReceiptFiles:async()=>({
+   imageStatus:'stored',receiptIds:['one','two'],candidates:[
+     {expression:'26 + 12.80',kind:'expense',purpose:'午餐和咖啡',receiptIds:['one']},
+     {expression:'',kind:'expense',purpose:'',receiptIds:['two']}
+   ]
+ })}});
+ await flush();selectScreenshot(f);await flush();
+ const form=$('#finance-import-form'),total=$('[data-import-total]',form),confirm=$('button[type="submit"]',form);
+ const writes=()=>f.calls.filter(call=>call.path==='/api/finance/entries');
+ assert.equal($$('[data-category-panel]',form).length,2);
+ assert.equal($$('select[data-finance-category]',form).length,2);
+ assert.equal(confirm.disabled,true);
+ assert.equal(total.textContent,'—');
+ assert.equal(form.elements['expression-1'].getAttribute('aria-invalid'),'true');
+ input(form,'expression-1','1.10+2.20');
+ assert.equal(total.textContent,'¥42.10');
+ assert.equal(confirm.disabled,true);
+ submit(form);await flush();assert.equal(writes().length,0);
+ input(form,'purpose-1','地铁');
+ assert.equal(confirm.disabled,false);
+ input(form,'date-1','10000-01-01');
+ assert.equal(confirm.disabled,true);
+ assert.equal(form.elements['date-1'].getAttribute('aria-invalid'),'true');
+ submit(form);await flush();assert.equal(writes().length,0);
+ input(form,'date-1','');
+ assert.equal(confirm.disabled,true);
+ // A partially entered native date can remain invalid even when optional.
+ form.elements['date-1'].setCustomValidity('日期未填完');
+ change(form,'select-1',false);
+ assert.equal(form.elements['date-1'].required,false);
+ assert.equal(total.textContent,'¥38.80');
+ assert.equal(confirm.disabled,false);
+ input(form,'note-0','一碗牛肉面\n一杯拿铁');
+ change(form,'select-0',false);
+ assert.equal(confirm.disabled,true);
+ change(form,'select-0',true);
+ form.requestSubmit();await flush();
+ assert.equal(writes().length,1);
+ assert.equal(writes()[0].args.body.note,'一碗牛肉面\n一杯拿铁');
+ assert.deepEqual(writes()[0].args.body.receiptIds,['one']);
+});
+
+test('removing a row without a saved receipt keeps the next row, its edited values and its own image',async()=>{
+ const f=fixture({receiptClient:{processReceiptFiles:async()=>({
+   imageStatus:'stored',receiptIds:['saved'],candidates:[
+     {expression:'7',kind:'expense',purpose:'早饭',receiptIds:[]},
+     {expression:'9',kind:'expense',purpose:'晚饭',receiptIds:['saved']}
+   ]
+ })}});
+ await flush();selectScreenshot(f);await flush();
+ const form=$('#finance-import-form'),confirm=$('button[type="submit"]',form);
+ const expression=input(form,'expression-1','9.30+2');
+ change(form,'category-1','shopping');
+ input(form,'purpose-1','面包');
+ input(form,'date-1','2026-11-14');
+ const note=input(form,'note-1','明天的早餐');
+ assert.equal(confirm.disabled,true);
+ submit(form);await flush();
+ assert.equal(f.calls.some(call=>call.path==='/api/finance/entries'),false);
+ $('[data-import-remove="0"]',form).click();await flush();
+ assert.equal(document.activeElement,expression);
+ assert.equal(form.elements['note-1'],note);
+ assert.equal($('[data-import-total]',form).textContent,'¥11.30');
+ assert.equal(confirm.disabled,false);
+ confirm.click();await flush();
+ const writes=f.calls.filter(call=>call.path==='/api/finance/entries');
+ assert.equal(writes.length,1);
+ assert.deepEqual(writes[0].args.body,{
+   id:writes[0].args.body.id,date:'2026-11-14',kind:'expense',expression:'9.30+2',
+   purpose:'面包',categoryId:'shopping',receiptIds:['saved'],note:'明天的早餐',source:'finance'
+ });
 });
 
 test('uncertain screenshot conflict retains its exact attempted payload and disabled fields',async()=>{
@@ -493,7 +570,10 @@ test('registering a refund lets the user resume automatic classification and the
   $('[data-entry-action="refund"]',f.root).click();
   const form=$('#finance-refund-form');
   assert.equal(form.elements.categoryId.value,'shopping');
+  let changes=0;
+  form.elements.categoryId.addEventListener('change',()=>changes++);
   change(form,'categoryId','');
+  assert.equal(changes,1);
   assert.equal(form.elements.categoryId.value,'food');
   assert.match($('[data-category-hint]',form).textContent,/餐饮/);
   input(form,'purpose','上网');
@@ -519,7 +599,14 @@ test('screenshot review returns to automatic classification after a manual choic
   change(form,'category-0','shopping');
   input(form,'purpose-0','上网');
   assert.equal(form.elements['category-0'].value,'shopping');
-  change(form,'category-0','');
+  const trigger=$('[data-ui-select-for="finance-import-0-category"]',form),events=[];
+  for(const type of ['input','change'])form.elements['category-0'].addEventListener(type,event=>events.push(event.type));
+  trigger.focus();
+  trigger.dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+  await flush();
+  $('[data-category-panel] [role="option"]',form).click();await flush();
+  assert.deepEqual(events,['input','change']);
+  assert.match(trigger.textContent,/娱乐/);
   assert.equal(form.elements['category-0'].value,'entertainment');
   assert.match($('[data-import-category-hint]',form).textContent,/娱乐/);
   dispatchSubmit(form);await flush();

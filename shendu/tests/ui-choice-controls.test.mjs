@@ -26,6 +26,70 @@ test('finance compact shadcn Select retains one native form value, real selectio
   const fieldset=$('fieldset');fieldset.disabled=true;await settle();assert.equal(trigger.disabled,true);fieldset.disabled=false;await settle();assert.equal(trigger.disabled,false);
 });
 
+function renderReceiptCategory(){
+  renderMarkup(root,`<form class="finance-dialog"><section class="finance-import-row">
+    <label>分类<select name="category-0" data-finance-compact data-finance-category>
+      <option value="">按用途自动分类</option><option value="food" selected>餐饮</option>
+      <option value="old" disabled>已停用</option><option value="custom">我的分类</option>
+    </select></label><div data-category-panel></div><textarea name="note-0">保留这份备注</textarea>
+  </section></form>`);
+  const trigger=$('[data-ui-select-for="category-0"]');
+  const open=async()=>{
+    trigger.focus();
+    trigger.dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+    await settle();
+  };
+  return {trigger,open,select:$('select')};
+}
+
+test('receipt categories expand in their own panel and keep a single native value and event pair',async()=>{
+  const {trigger,open,select}=renderReceiptCategory(), note=$('textarea'), events=[];
+  for(const name of ['input','change'])select.addEventListener(name,event=>events.push(event.type));
+  await open();
+  const panel=$('[data-category-panel] [role=listbox]');
+  assert.equal(panel.dataset.categoryLayout,'inline');
+  const choices=panel.querySelectorAll('[role=option]');
+  assert.equal(choices.length,4);
+  assert.equal(panel.querySelectorAll('.sd-category-icon').length,4);
+  assert.equal(choices[2].getAttribute('aria-disabled'),'true');
+  choices[3].click();await settle();
+  assert.deepEqual(events,['input','change']);
+  assert.deepEqual(new win.FormData($('form')).getAll('category-0'),['custom']);
+  assert.equal($('textarea'),note);
+  assert.equal(note.value,'保留这份备注');
+  assert.equal(document.activeElement,trigger);
+  assert.equal($('[data-category-panel]').childElementCount,0);
+  await open();
+  $('select[data-finance-category]:has(+ [data-state="open"])').dispatchEvent(new win.Event('shendu:close-category'));
+  await settle();
+  assert.equal(document.querySelector('[role=listbox]'),null);
+  assert.equal(document.activeElement,trigger);
+  assert.equal(select.value,'custom');
+  assert.equal(note.value,'保留这份备注');
+  await open();select.disabled=true;await settle();
+  assert.equal(document.querySelector('[role=listbox]'),null);
+  assert.equal(trigger.disabled,true);
+});
+
+test('iPhone category picker closes without dismissing the form and cleans up its portal',async t=>{
+  document.documentElement.dataset.shenduClient='iphone';
+  t.after(()=>{disposeUi(root);delete document.documentElement.dataset.shenduClient;});
+  const {trigger,open,select}=renderReceiptCategory();
+  await open();
+  const panel=document.querySelector('[data-category-layout="phone"]');
+  assert.equal(panel.getAttribute('role'),'dialog');
+  assert.equal(panel.getAttribute('aria-label'),'选择分类');
+  assert.ok(panel.querySelector('[role=listbox]'));
+  assert.equal($('[data-category-panel]').childElementCount,0);
+  panel.querySelector('button[aria-label="收起分类"]').click();await settle();
+  assert.equal(panel.isConnected,false);
+  assert.equal(document.activeElement,trigger);
+  assert.equal(select.value,'food');
+  await open();disposeUi(root);await settle();
+  assert.equal(document.querySelector('[data-category-layout="phone"]'),null);
+  assert.notEqual(document.body.style.pointerEvents,'none');
+});
+
 test('history filters use downward Radix Select with native sync and dynamic month options',async()=>{
   renderMarkup(root,'<section class="history-page"><form><label>复盘类型<select id="history-type" name="type"><option value="all">全部类型</option><option value="daily" selected>每日复盘</option></select><span class="select-chevron" aria-hidden="true"></span></label><label>年份<select id="history-year" name="year"><option value="all">全部年份</option><option value="2026" selected>2026 年</option></select><span class="select-chevron" aria-hidden="true"></span></label><label>月份<select id="history-month" name="month" disabled><option value="all">先选年份</option><option value="11">11 月</option></select><span class="select-chevron" aria-hidden="true"></span></label></form></section>');
   assert.equal($$('.sd-history-select [data-slot="select-trigger"]').length,3);

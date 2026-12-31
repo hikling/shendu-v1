@@ -2,7 +2,7 @@ import {showOpeningReminder} from './opening-reminder.js?v=1.1.18-audit1';
 import {backupScheduleLabel} from './backup-schedule.js?v=1.0.0-backups1';
 import {normalizeReviewMetricIds,reconcileReviewMetrics} from './review-metrics.js?v=1.0.0-custom1';
 import {reviewQuestions,reviewDisabledFields} from './review-schema.js?v=1.0.0-finance1';
-import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar,showDateMarksCalendar,showDateMarkSolarPicker} from './ui/shadcn.js?v=1.1.18-audit1';
+import {renderMarkup,disposeUi,prepareDialogContainer,initializeToasts,showDialog,dismissDialog,showMenu,showVerificationCalendar,showFinanceMonthPicker,showFinanceDayPicker,showFinancePie,showToast,dateMarkLunar,showDateMarksCalendar,showDateMarkSolarPicker} from './ui/shadcn.js?v=1.1.19-fields1';
 import {overviewRecordAppearances,overviewVerifiedRecords,overviewRecordExcerpt,overviewLoopMetrics,overviewRecordTitle,overviewDateParts} from './overview-reel.js?v=1.0.0-audit1';
 import {DAILY_STEPS,dailyStepIssues,dailyPrompts,dailyPromptIssues,dailyPromptNeighbor,dailyPromptOwner} from './daily-flow.js?v=1.0.0-finance-audit1';
 import {dailyCalendarModel,dailyCalendarDateLabel} from './daily-calendar.js?v=1.1.18-audit1';
@@ -12,7 +12,7 @@ import {createBrowserNavigator} from './browser-navigation.js?v=1.0.0-remove-sta
 import {createReviewNavigator} from './review-navigation.js?v=1.0.0-remove-stage-calendar1';
 import {attachReviewWheel} from './review-wheel.js?v=1.0.0-wheel1';
 import {createReviewTransition} from './review-transition.js?v=1.0.0-glass17';
-import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.1.18-audit1';
+import {mountFinancePage,mountFinanceAnnualPage,mountDailyFinance} from './finance-ui.js?v=1.1.19-fields1';
 import {mountDateMarksPage} from './date-marks-ui.js?v=1.1.18-audit1';
 import {RECORD_ART,recordArtAssignments} from './record-art.js?v=1.0.0-records1';
 import {createReviewIntroPicker,reviewIntroLines,reviewIntroLayout} from './review-intros.js?v=1.0.0-intros2';
@@ -1918,7 +1918,17 @@ function restoreBrowserRoute(target){
   navigate(target.route);return target;
 }
 
-const browserNavigation=createBrowserNavigator({window,guard:(next,cancel)=>attemptNavigate(next,cancel),restore:restoreBrowserRoute});
+const browserNavigation=createBrowserNavigator({window,guard:(next,cancel)=>{
+  // A Back gesture dismisses the open category layer before the route guard
+  // can replace the receipt dialog or navigate away from its unsaved values.
+  const category=$('select[data-finance-category]:has(+ [data-state="open"])');
+  if(category){
+    category.dispatchEvent(new Event('shendu:close-category'));
+    cancel();
+    return;
+  }
+  attemptNavigate(next,cancel);
+},restore:restoreBrowserRoute});
 
 window.addEventListener('beforeunload',e=>{
   if(state.dirty||(state.route==='date-marks'&&$('#date-marks-workspace')?.dateMarksController?.hasUnsavedDateForm())){

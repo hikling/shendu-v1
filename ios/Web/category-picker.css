@@ -1,0 +1,83 @@
+/* Only the dedicated iPhone client opens the category list at the center
+   of the visual viewport, even when nested in an editing dialog. */
+body > [data-radix-popper-content-wrapper]:has(> [data-category-layout="phone"]) {
+  position:fixed !important;
+  inset:var(--ios-top,0px) 0 auto !important;
+  transform:none !important;
+  min-width:0 !important;
+  width:100%;
+  height:var(--ios-height,100dvh);
+  box-sizing:border-box;
+  display:grid;
+  grid-template-rows:minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr);
+  place-items:center;
+  padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right))
+          max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+  background:rgb(12 29 46 / 32%);
+  -webkit-backdrop-filter:var(--m-glass-blur);
+  backdrop-filter:var(--m-glass-blur);
+  pointer-events:auto;
+}
+body.sd-surface .sd-select-menu.finance-select-menu[data-category-layout="phone"] {
+  min-width:0;
+  width:100%;
+  max-width:384px;
+  max-height:100%;
+  border-radius:24px;
+  overflow:hidden;
+  font-family:var(--mobile-sans);
+}
+.sd-category-header {
+  display:flex;
+  flex:none;
+  align-items:center;
+  justify-content:space-between;
+  margin:0 16px;
+  min-height:60px;
+  border-bottom:1px solid var(--entry-edge,#d4dfe8);
+}
+.sd-category-header strong { font-size:18px; color:var(--entry-ink,#13283c); }
+.sd-category-header button {
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  margin-right:-7px;
+  border:0;
+  padding:0;
+  border-radius:50%;
+  color:var(--entry-muted,#53697c);
+  background:none;
+}
+.sd-category-header button svg {
+  box-sizing:content-box;
+  padding:6px;
+  border-radius:50%;
+  background:color-mix(in srgb,currentColor 10%,var(--entry-bg,#fff));
+}
+.sd-select-menu[data-category-layout="phone"] .sd-select-viewport {
+  --category-columns:2;
+  min-height:0;
+  padding:10px 13px 14px;
+}
+.sd-select-menu[data-category-layout="phone"] [data-slot="select-item"] {
+  min-height:50px;
+  font:500 15px/1.4 var(--mobile-sans);
+  border-radius:12px;
+}
+@media (max-width:365px) {
+  .sd-select-menu[data-category-layout="phone"] .sd-select-viewport { padding:8px; gap:4px 2px; }
+  .sd-select-menu[data-category-layout="phone"] [data-slot="select-item"] {
+    padding-inline:5px 22px;
+    font-size:14px;
+  }
+  .sd-select-menu[data-category-layout="phone"] [data-slot="select-item"] > span:last-child { right:5px; }
+  .sd-select-menu[data-category-layout="phone"] .sd-category-name { gap:5px; }
+}
+@media (prefers-color-scheme:dark) {
+  .sd-category-icon {
+    color:color-mix(in srgb,var(--category-color) 43%,white);
+    background:color-mix(in srgb,var(--category-color) 24%,var(--entry-bg,#162431));
+  }
+}

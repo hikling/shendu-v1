@@ -7,6 +7,7 @@ import {Textarea} from './components/ui/textarea.jsx';
 import {NativeSelect} from './components/ui/native-select.jsx';
 import {RadioGroup,RadioGroupItem} from './components/ui/radio-group.jsx';
 import {Select,SelectValue,SelectTrigger,SelectContent,SelectItem} from './components/ui/select.jsx';
+import {CategoryHeader, CategoryName, moveInCategoryGrid} from './category-choice.jsx';
 import {Label} from './components/ui/label.jsx';
 import {Badge} from './components/ui/badge.jsx';
 import {Card} from './components/ui/card.jsx';
@@ -216,24 +217,53 @@ function readOptions(select) {
   }));
 }
 
-// Compact selects (history filters and finance fields) use Radix Select so the
-// menu reliably unfurls downward with paper styling while keeping native form
-// semantics and events on the hidden select.
+// A single Radix Select owns keyboard handling and dismissal in every layout.
+// Its portal can also occupy an empty slot in the current receipt row.
 function CompactSelect({initial, nativeProps, options, html, variant = 'finance'}) {
   const native = useRef(null), trigger = useRef(null);
   const [optionList, setOptionList] = useState(options);
   const [value, setValue] = useState(initial), [disabled, setDisabled] = useState(Boolean(nativeProps.disabled)), [invalid, setInvalid] = useState(false);
-  const [menuBounds, setMenuBounds] = useState({avoidCollisions: false, maxHeight: 320});
+  const category = nativeProps['data-finance-category'] !== undefined;
+  const [open, setOpen] = useState(false);
+  const [menu, setMenu] = useState({});
+  const grid = Boolean(menu.phone || menu.container);
+  function changeOpen(next) {
+    if (next && trigger.current) {
+      const phone = category && document.documentElement.dataset.shenduClient === 'iphone';
+      const container = category && !phone
+        ? trigger.current.closest('.finance-import-row')?.querySelector(':scope > [data-category-panel]')
+        : undefined;
+      if (phone || container) {
+        setMenu({phone, container});
+      } else {
+        const below = Math.floor(window.innerHeight - trigger.current.getBoundingClientRect().bottom - 14);
+        setMenu({avoidCollisions:below < 132, maxHeight:below < 132 ? 280 : Math.min(320, below)});
+      }
+    }
+    setOpen(next);
+  }
+  useEffect(() => {
+    if (!open || !menu.container) return;
+    // An inline grid can extend below the visible part of a long receipt.
+    const frame = requestAnimationFrame(() => {
+      menu.container.scrollIntoView?.({block:'nearest', inline:'nearest', behavior:'instant'});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, menu.container]);
   useEffect(() => {
     const select = native.current;
     const sync = () => {
+      const unavailable = select.matches(':disabled');
+      if (unavailable) setOpen(false);
       setValue(select.value);
-      setDisabled(select.matches(':disabled'));
+      setDisabled(unavailable);
       setInvalid(select.getAttribute('aria-invalid') === 'true');
       setOptionList(readOptions(select));
     };
     const reset = () => queueMicrotask(sync);
     const changed = () => {sync(); queueMicrotask(() => {if (select.isConnected) sync();});};
+    const closeCategory = () => setOpen(false);
+    if (category) select.addEventListener('shendu:close-category', closeCategory);
     const observer = new MutationObserver(sync);
     observer.observe(select, {
       attributes: true,
@@ -256,6 +286,7 @@ function CompactSelect({initial, nativeProps, options, html, variant = 'finance'
       labels.forEach(label => label.removeEventListener('click', preventHiddenSelectActivation));
       select.removeEventListener('input', changed);
       select.removeEventListener('change', changed);
+      if (category) select.removeEventListener('shendu:close-category', closeCategory);
       select.form?.removeEventListener('reset', reset);
     };
   }, []);
@@ -263,13 +294,7 @@ function CompactSelect({initial, nativeProps, options, html, variant = 'finance'
   const wrapperClass = variant === 'finance' ? 'sd-select sd-finance-select' : 'sd-select sd-history-select';
   return <span className={wrapperClass} data-ui-native="">
     <select {...nativeProps} ref={native} defaultValue={initial} className="sd-choice-native" data-slot="native-select" tabIndex={-1} aria-hidden="true" onMouseDown={event => event.preventDefault()} onClick={event => event.preventDefault()} onFocus={focus} onInvalid={event => {event.preventDefault(); setInvalid(true); focus();}} dangerouslySetInnerHTML={{__html: html}}/>
-    <Select value={selected < 0 ? '' : `option-${selected}`} disabled={disabled}
-      onOpenChange={open => {
-        if (!open || !trigger.current) return;
-        const rect = trigger.current.getBoundingClientRect();
-        const below = Math.floor(window.innerHeight - rect.bottom - 14);
-        setMenuBounds(below >= 132 ? {avoidCollisions: false, maxHeight: Math.min(320, below)} : {avoidCollisions: true, maxHeight: 280});
-      }}
+    <Select value={selected < 0 ? '' : `option-${selected}`} disabled={disabled} open={open} onOpenChange={changeOpen}
       onValueChange={key => {
         const option = optionList[Number(key.slice(7))], select = native.current;
         if (!option || option.disabled || select.matches(':disabled') || select.value === option.value) return;
@@ -279,8 +304,18 @@ function CompactSelect({initial, nativeProps, options, html, variant = 'finance'
         select.dispatchEvent(new Event('input', {bubbles: true}));
         select.dispatchEvent(new Event('change', {bubbles: true}));
       }}>
-      <SelectTrigger ref={trigger} aria-label={nativeProps['aria-label']} aria-labelledby={nativeProps['aria-labelledby']} aria-describedby={native.current?.getAttribute('aria-describedby') || nativeProps['aria-describedby']} aria-invalid={invalid || undefined} aria-required={nativeProps.required || undefined} data-ui-select-for={nativeProps.id || nativeProps.name || ''}><SelectValue/></SelectTrigger>
-      <SelectContent side="bottom" align="start" sideOffset={6} avoidCollisions={menuBounds.avoidCollisions} style={{maxHeight: `${menuBounds.maxHeight}px`}} className="sd-surface sd-select-menu finance-select-menu">{optionList.map((option, index) => <SelectItem key={index} value={`option-${index}`} disabled={option.disabled}>{option.label}</SelectItem>)}</SelectContent>
+      <SelectTrigger ref={trigger} aria-label={nativeProps['aria-label']} aria-labelledby={nativeProps['aria-labelledby']} aria-describedby={native.current?.getAttribute('aria-describedby') || nativeProps['aria-describedby']} aria-invalid={invalid || undefined} aria-required={nativeProps.required || undefined} aria-haspopup={menu.phone ? 'dialog' : 'listbox'} data-ui-select-for={nativeProps.id || nativeProps.name || ''}><SelectValue/></SelectTrigger>
+      <SelectContent container={menu.container} avoidCollisions={!!menu.avoidCollisions}
+        className="sd-surface sd-select-menu finance-select-menu" style={grid ? undefined : {maxHeight:menu.maxHeight}}
+        data-category-layout={menu.phone ? 'phone' : menu.container ? 'inline' : undefined}
+        scrollButtons={!grid} onKeyDown={grid ? moveInCategoryGrid : undefined}
+        {...(menu.phone && {role:'dialog', 'aria-modal':true, 'aria-label':'选择分类',
+          header:<CategoryHeader onClose={() => setOpen(false)}/>})}>
+        {optionList.map((option, index) =>
+          <SelectItem key={index} value={`option-${index}`} disabled={option.disabled}>
+            {category ? <CategoryName option={option}/> : option.label}
+          </SelectItem>)}
+      </SelectContent>
     </Select>
   </span>;
 }
