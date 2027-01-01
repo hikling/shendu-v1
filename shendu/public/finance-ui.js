@@ -1,6 +1,6 @@
-import {parseMoneyExpression,parseFinanceLines,formatFinanceMoney,DEFAULT_FINANCE_CATEGORIES,FINANCE_KINDS,suggestFinanceCategory,financeCategoryLabel} from './finance-domain.js?v=1.0.0-finance-audit1';
+import {parseMoneyExpression,parseFinanceLines,formatFinanceMoney,DEFAULT_FINANCE_CATEGORIES,FINANCE_KINDS,suggestFinanceCategory,financeCategoryLabel} from './finance-domain.js?v=1.1.21-ocr2';
 
-import {matchFinanceReceipts} from './finance-receipt-matching.js?v=1.0.0-finance-audit1';
+import {matchFinanceReceipts} from './finance-receipt-matching.js?v=1.1.21-ocr2';
 
 const $=(selector,root)=>root.querySelector(selector),$$=(selector,root)=>[...root.querySelectorAll(selector)];
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -37,21 +37,27 @@ const receiptIconPaths={
 };
 const receiptIcon=name=>`<svg aria-hidden="true" class="finance-import-icon is-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${receiptIconPaths[name]}"/></svg>`;
 
+const CRITICAL_IMPORT_WARNING=/不一致|未识别到金额|手动填写|多个不同|已用于入账|重复记账/;
+
 function receiptFields(row,index,checked,day,categories){
   const prefix=`finance-import-${index}`,expense=row.kind==='expense';
-  return `<section class="finance-import-row" data-import-index="${index}" aria-labelledby="${prefix}-title">
+  const rawWarnings=Array.isArray(row.warnings)?row.warnings.filter(Boolean):[];
+  const criticalWarnings=rawWarnings.filter(value=>CRITICAL_IMPORT_WARNING.test(value));
+  const routineWarnings=rawWarnings.filter(value=>!CRITICAL_IMPORT_WARNING.test(value));
+  return `<section class="finance-import-row${checked?'':' is-unchecked'}" data-import-index="${index}" aria-labelledby="${prefix}-title">
     <div class="finance-import-row-head">
       <label class="finance-checkbox"><input name="select-${index}" type="checkbox" ${checked?'checked':''}><span id="${prefix}-title">第 ${index+1} 笔</span></label>
       <input type="hidden" name="kind-${index}" value="expense">
-      <span class="finance-entry-tag finance-import-kind">${expense?receiptIcon('expense'):''}${esc(FINANCE_KINDS[row.kind]||'待核对')}</span>
+      <span class="finance-entry-tag finance-import-kind${expense?'':' is-non-expense'}">${expense?receiptIcon('expense'):''}${esc(FINANCE_KINDS[row.kind]||'待核对')}</span>
       <button class="link-button" type="button" data-import-remove="${index}" aria-label="移除第 ${index+1} 笔">${receiptIcon('remove')}移除</button>
     </div>
     <div class="finance-import-feedback">
-      ${row.duplicate?'<p>疑似重复，确认仍需保留时勾选。</p>':''}
-      ${!expense?'<p>这张截图可能是收入或退款，请从收入记账或原支出退款入口登记。</p>':''}
-      ${row.confidence!=='high'?'<p>识别结果可能有误，请仔细核对。</p>':''}
-      ${row.warnings?.length?`<p>${row.warnings.map(esc).join('；')}</p>`:''}
-      <p data-import-conflict hidden></p>
+      ${!expense?'<p class="is-danger">这张截图可能是收入或退款，请从收入记账或原支出退款入口登记。</p>':''}
+      ${row.duplicate?'<p class="is-warn">疑似重复，确认仍需保留时勾选。</p>':''}
+      ${criticalWarnings.length?`<p class="is-warn">${criticalWarnings.map(esc).join('；')}</p>`:''}
+      ${routineWarnings.length?`<p class="is-note">${routineWarnings.map(esc).join('；')}</p>`:''}
+      ${row.confidence!=='high'&&!criticalWarnings.length?'<p class="is-note">识别结果可能有误，请仔细核对。</p>':''}
+      <p class="is-danger" data-import-conflict hidden></p>
       <p class="finance-import-result" data-import-result role="status"></p>
     </div>
     <div class="finance-money-row">
@@ -82,7 +88,7 @@ function receiptFields(row,index,checked,day,categories){
       <label for="${prefix}-note">备注 <span>选填</span></label>
       <textarea id="${prefix}-note" name="note-${index}" rows="2" maxlength="500" placeholder="添加备注">${esc(row.note||'')}</textarea>
     </div>
-    ${row.receiptIds.length?`<p class="finance-import-receipt-note">${receiptIcon('images')}<span>已附 ${row.receiptIds.length} 张<span class="sr-only">压缩</span>截图</span>${receiptIcon('attached')}</p>`:''}
+    ${row.receiptIds.length?`<div class="finance-import-receipt-box"><div class="finance-import-receipt-note">${receiptIcon('images')}<span>已附 ${row.receiptIds.length} 张<span class="sr-only">压缩</span>截图</span>${receiptIcon('attached')}<span class="finance-import-preview-links">${row.receiptIds.map((receiptId,photoIndex)=>{const label=row.receiptIds.length>1?`查看截图 ${photoIndex+1}`:'查看截图';return `<button type="button" class="link-button" data-import-preview="${esc(receiptId)}" data-preview-label="${esc(label)}" aria-expanded="false">${label}</button>`}).join('')}</span></div><div class="finance-import-preview-host" data-import-image hidden></div></div>`:''}
     ${!row.receiptIds.length?'<p class="is-error">截图未保存，不能确认支出。</p>':row.receiptIds.length>10?'<p class="is-error">每笔最多关联 10 张截图，请减少图片后重试。</p>':''}
   </section>`;
 }
@@ -242,7 +248,7 @@ function createWorkspace(container,options,mode='month'){
 
   function mountQuickEntry(host){
     const prefix=`finance-lines-${++formSequence}`;
-    render(host,`<form data-finance-create class="finance-quick-form" data-finance-dropzone><fieldset><div class="finance-quick-split"><div class="finance-quick-input-pane"><div class="finance-quick-label-row"><label class="finance-quick-label" for="${prefix}">每行一笔，先写金额，再写用途</label><div class="finance-quick-hints" aria-hidden="true"><span>60 打车</span><span>8+8-1 早餐</span></div></div><textarea id="${prefix}" name="text" rows="5" maxlength="6000" placeholder="60 打车&#10;50 吃饭" aria-describedby="${prefix}-help ${prefix}-total">${esc(draft.text)}</textarea><p class="help" id="${prefix}-help">支持加减算式与多行连续记账，也可直接拖拽或粘贴消费截图。</p></div><div class="finance-quick-desk"><div class="finance-desk-head"><span class="finance-desk-title"><i aria-hidden="true"></i>待入账清单</span><span class="finance-desk-tag" data-finance-desk-badge>支持拖拽 / 粘贴截图</span></div><div class="finance-desk-body"><div class="finance-desk-empty" data-finance-desk-empty><span class="finance-desk-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="m21 15-4.5-4.5a1.5 1.5 0 0 0-2.1 0L7 18"/></svg></span><strong>拖入、粘贴消费截图，或点此选择</strong><span>左侧写下金额与用途后，此处会实时拆分并自动归类</span></div><div class="finance-line-preview" data-finance-line-preview></div><p class="finance-line-errors" data-finance-line-errors role="status" aria-live="polite"></p><p class="finance-legacy-note" data-finance-legacy-note></p></div><div class="finance-quick-footer"><output id="${prefix}-total" data-finance-calculation aria-live="polite"></output><div class="finance-quick-actions"><button class="btn btn-ghost" type="button" data-clear-entry>清空</button><button class="btn btn-primary" type="submit" data-upload-expenses>上传截图</button></div></div><p class="error-text" data-form-error role="status" aria-live="polite"></p></div></div></fieldset></form>`);
+    render(host,`<form data-finance-create class="finance-quick-form" data-finance-dropzone><div class="finance-import-progress" data-finance-import-progress hidden role="status" aria-live="polite"><span class="finance-import-progress-dot" aria-hidden="true"></span><span class="finance-import-progress-text" data-finance-import-progress-text></span><button type="button" class="link-button" data-cancel-import-inline>取消处理</button></div><fieldset><div class="finance-quick-split"><div class="finance-quick-input-pane"><div class="finance-quick-label-row"><label class="finance-quick-label" for="${prefix}">每行一笔，先写金额，再写用途</label><div class="finance-quick-hints" aria-hidden="true"><span>60 打车</span><span>8+8-1 早餐</span></div></div><textarea id="${prefix}" name="text" rows="5" maxlength="6000" placeholder="60 打车&#10;50 吃饭" aria-describedby="${prefix}-help ${prefix}-total">${esc(draft.text)}</textarea><p class="help" id="${prefix}-help">支持加减算式与多行连续记账，也可直接拖拽或粘贴消费截图。</p></div><div class="finance-quick-desk"><div class="finance-desk-head"><span class="finance-desk-title"><i aria-hidden="true"></i>待入账清单</span><span class="finance-desk-tag" data-finance-desk-badge>支持拖拽 / 粘贴截图</span></div><div class="finance-desk-body"><div class="finance-desk-empty" data-finance-desk-empty><span class="finance-desk-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="m21 15-4.5-4.5a1.5 1.5 0 0 0-2.1 0L7 18"/></svg></span><strong>拖入、粘贴消费截图，或点此选择</strong><span>左侧写下金额与用途后，此处会实时拆分并自动归类</span></div><div class="finance-line-preview" data-finance-line-preview></div><p class="finance-line-errors" data-finance-line-errors role="status" aria-live="polite"></p><p class="finance-legacy-note" data-finance-legacy-note></p></div><div class="finance-quick-footer"><output id="${prefix}-total" data-finance-calculation aria-live="polite"></output><div class="finance-quick-actions"><button class="btn btn-ghost" type="button" data-clear-entry>清空</button><button class="btn btn-primary" type="submit" data-upload-expenses>上传截图</button></div></div><p class="error-text" data-form-error role="status" aria-live="polite"></p></div></div></fieldset></form>`);
     const form=$('[data-finance-create]',host),textarea=form.elements.text;
     let composing=false;
     const reconcile=parsed=>{
@@ -769,7 +775,7 @@ function createWorkspace(container,options,mode='month'){
       render(host,`<img alt="${esc(title)}的${esc(kind)}凭证，第${index+1}张" hidden>`);const image=$('img',host);
       const failed=error=>{if(!accepted()||!image.isConnected)return;image.hidden=true;message.hidden=false;message.textContent=error?.message||'截图加载失败，可能是授权已过期或网络暂时不可用。请重新读取。';retry.hidden=false;retry.disabled=false};
       image.addEventListener('error',()=>failed(),{once:true});image.addEventListener('load',()=>{if(accepted()&&image.isConnected){message.hidden=true;image.hidden=false}},{once:true});
-      try{const {loadReceiptUrls}=options.receiptClient||await import('./receipt-client.js?v=1.1.7-cache1');if(!accepted())return;const urls=await loadReceiptUrls([receiptId],'image',{request,isCurrent:accepted});if(!accepted())return;const url=safeImageUrl(urls[receiptId]);if(!url)throw new Error('这张截图暂时无法读取，请检查凭证存储后重试。');message.textContent='正在载入截图…';image.src=url;image.hidden=false}
+      try{const {loadReceiptUrls}=options.receiptClient||await import('./receipt-client.js?v=1.1.21-ocr2');if(!accepted())return;const urls=await loadReceiptUrls([receiptId],'image',{request,isCurrent:accepted});if(!accepted())return;const url=safeImageUrl(urls[receiptId]);if(!url)throw new Error('这张截图暂时无法读取，请检查凭证存储后重试。');message.textContent='正在载入截图…';image.src=url;image.hidden=false}
       catch(error){failed(error)}finally{if(accepted()){loading=false;retry.disabled=false}}
     }
     function changeImage(offset){
@@ -859,7 +865,7 @@ function createWorkspace(container,options,mode='month'){
       const button=event.target.closest('[data-match-preview]');if(!button||!live()||pending)return;const receiptId=button.dataset.matchPreview,host=$$('[data-match-image]',form).find(node=>node.dataset.matchImage===receiptId),owner={};if(!host)return;previewOwners.set(receiptId,owner);
       if(!host.hidden){host.hidden=true;return}host.hidden=false;render(host,'<p class="help" role="status">正在读取截图…</p>');
       const current=()=>live()&&!host.hidden&&previewOwners.get(receiptId)===owner;
-      try{const module=options.receiptClient||await import('./receipt-client.js?v=1.1.7-cache1');if(!current())return;const urls=await module.loadReceiptUrls([receiptId],'image',{request,isCurrent:current});if(!current())return;const url=safeImageUrl(urls[receiptId]);if(!url)throw new Error('截图暂时无法读取，请点击重新查看。');render(host,`<img src="${esc(url)}" alt="截图 ${number(receiptId)}，用于核对花销" loading="lazy">`);const image=$('img',host);image.addEventListener('error',()=>{if(current())render(host,'<p class="help">图片未能载入，请收起后重新查看。</p>')},{once:true})}
+      try{const module=options.receiptClient||await import('./receipt-client.js?v=1.1.21-ocr2');if(!current())return;const urls=await module.loadReceiptUrls([receiptId],'image',{request,isCurrent:current});if(!current())return;const url=safeImageUrl(urls[receiptId]);if(!url)throw new Error('截图暂时无法读取，请点击重新查看。');render(host,`<img src="${esc(url)}" alt="截图 ${number(receiptId)}，用于核对花销" loading="lazy">`);const image=$('img',host);image.addEventListener('error',()=>{if(current())render(host,'<p class="help">图片未能载入，请收起后重新查看。</p>')},{once:true})}
       catch(error){if(current())render(host,`<p class="help" role="status">${esc(error.message||'截图读取失败，请重试。')}</p>`)}
     });
     update();
@@ -925,7 +931,7 @@ function createWorkspace(container,options,mode='month'){
       <p class="error-text" data-form-error role="status"></p>
       <p class="finance-import-guidance" role="status" hidden>请至少选择一笔待入账记录。</p>
       <div class="modal-actions">
-        <div class="finance-import-summary"><span>合计</span><output data-import-total aria-live="polite">—</output></div>
+        <div class="finance-import-summary"><div class="finance-import-summary-meta"><span>合计</span><small class="finance-import-count" data-import-count></small></div><output data-import-total aria-live="polite">—</output></div>
         <div class="finance-import-buttons">
           <button class="btn" type="button" data-close>取消</button>
           <button class="btn btn-primary" type="submit" disabled>${receiptIcon('check')}确认入账</button>
@@ -933,8 +939,10 @@ function createWorkspace(container,options,mode='month'){
       </div>
     </fieldset></form>`,'workspace-dialog finance-dialog finance-import-dialog finance-screenshot-dialog');
     const form=container.ownerDocument.querySelector('#finance-import-form');if(!form)return;
-    const editable=()=>alive()&&form.isConnected&&!pending;
-    const submitButton=$('[type="submit"]',form),total=$('[data-import-total]',form),errorNode=$('[data-form-error]',form);
+    const live=()=>alive()&&form.isConnected&&container.ownerDocument.querySelector('#finance-import-form')===form;
+    const editable=()=>live()&&!pending;
+    const previewOwners=new Map();
+    const submitButton=$('[type="submit"]',form),total=$('[data-import-total]',form),countNode=$('[data-import-count]',form),errorNode=$('[data-form-error]',form);
     const updateTotals=(sections=$$('[data-import-index]',form))=>{
       let totalCents=0,count=0,valid=true,amountsValid=true;
       for(const section of sections){
@@ -961,6 +969,8 @@ function createWorkspace(container,options,mode='month'){
         date.setAttribute('aria-invalid',String(missingDate));
         $('[data-import-purpose-error]',section).hidden=!missingPurpose;
         $('[data-import-date-error]',section).hidden=!missingDate;
+        section.classList.toggle('is-unchecked',!selected&&!row.done);
+        section.classList.toggle('is-needs-attention',Boolean(selected&&(issue||missingPurpose||missingDate||row.kind!=='expense')));
         if(!selected)continue;
         count++;
         if(issue)amountsValid=false;
@@ -969,6 +979,8 @@ function createWorkspace(container,options,mode='month'){
       }
       const display=count&&amountsValid?`¥${money(totalCents)}`:'—';
       if(total.textContent!==display)total.textContent=display;
+      const countText=`已选 ${count} / ${sections.length} 笔`;
+      if(countNode&&countNode.textContent!==countText)countNode.textContent=countText;
       $('.finance-import-guidance',form).hidden=count>0;
       submitButton.disabled=!count||!amountsValid||!valid;
       return !submitButton.disabled;
@@ -1034,8 +1046,33 @@ function createWorkspace(container,options,mode='month'){
     });
     form.addEventListener('click',event=>{
       if(!editable())return;const button=event.target.closest('button');
-
-      if(button?.matches('[data-import-remove]')){const index=Number(button.dataset.importRemove);if(rows[index]?.done||rows[index]?.attemptedBody||rows.filter(row=>!row.removed).length<=1)return;const section=button.closest('[data-import-index]'),neighbor=section.nextElementSibling||section.previousElementSibling;rows[index].removed=true;render(section,'');section.remove();updateRowActions();$('input[name^="expression-"]',neighbor)?.focus()}
+      if(button?.matches('[data-import-preview]')){
+        const section=button.closest('[data-import-index]'),host=section&&$('[data-import-image]',section),receiptId=button.dataset.importPreview;
+        if(!section||!host||!receiptId)return;
+        const index=Number(section.dataset.importIndex),owner={},activeId=host.dataset.importImageId;
+        previewOwners.set(index,owner);
+        for(const trigger of $$('[data-import-preview]',section)){
+          trigger.setAttribute('aria-expanded','false');
+          trigger.textContent=trigger.dataset.previewLabel||'查看截图';
+        }
+        if(!host.hidden&&activeId===receiptId){host.hidden=true;delete host.dataset.importImageId;render(host,'');return}
+        button.setAttribute('aria-expanded','true');button.textContent='收起截图';
+        host.dataset.importImageId=receiptId;host.hidden=false;
+        render(host,'<p class="help" role="status">正在读取截图…</p>');
+        const current=()=>live()&&section.isConnected&&!host.hidden&&previewOwners.get(index)===owner;
+        (async()=>{
+          try{
+            const module=options.receiptClient||await import('./receipt-client.js?v=1.1.21-ocr2');if(!current())return;
+            const urls=await module.loadReceiptUrls([receiptId],'image',{request,isCurrent:current});if(!current())return;
+            const url=safeImageUrl(urls[receiptId]);if(!url)throw new Error('截图暂时无法读取，请点击重新查看。');
+            render(host,`<img src="${esc(url)}" alt="第 ${index+1} 笔对应截图，用于核对账目" loading="lazy">`);
+            const image=$('img',host);
+            image?.addEventListener('error',()=>{if(current())render(host,'<p class="help">图片未能载入，请收起后重新查看。</p>')},{once:true});
+          }catch(error){if(current())render(host,`<p class="help" role="status">${esc(error.message||'截图读取失败，请重试。')}</p>`)}
+        })();
+        return;
+      }
+      if(button?.matches('[data-import-remove]')){const index=Number(button.dataset.importRemove);if(rows[index]?.done||rows[index]?.attemptedBody||rows.filter(row=>!row.removed).length<=1)return;const section=button.closest('[data-import-index]'),neighbor=section.nextElementSibling||section.previousElementSibling;previewOwners.delete(index);rows[index].removed=true;render(section,'');section.remove();updateRowActions();$('input[name^="expression-"]',neighbor)?.focus()}
     });
     rows.forEach((_,index)=>categoryHint(index));
     updateRowActions();
@@ -1076,12 +1113,18 @@ function createWorkspace(container,options,mode='month'){
     const anchor=quick||container,owner=new AbortController();importController=owner;
     const stop=()=>owner.abort();aborter.signal.addEventListener('abort',stop,{once:true});
     const cancel=$('[data-cancel-import]',container);cancel.hidden=false;
+    const setImportProgress=message=>{
+      const banner=$('[data-finance-import-progress]',container),label=$('[data-finance-import-progress-text]',container);
+      if(banner)banner.hidden=!message;
+      if(label)label.textContent=message||'';
+    };
     let onAbort;
     try{await write(anchor,async current=>{
       const active=()=>current()&&!owner.signal.aborted;
+      const report=message=>{status(message);setImportProgress(message)};
       try{
-        status('正在本地读取截图…');receiptModule=options.receiptClient||await import('./receipt-client.js?v=1.1.7-cache1');if(!active())return;
-        const task=receiptModule.processReceiptFiles(files,{request,isCurrent:active,signal:owner.signal,categories,date:day,upload:true,onProgress:progress=>{if(active())status(typeof progress==='string'?progress:progress?.message||'正在本地识别截图…')}});
+        report('正在本地读取截图…');receiptModule=options.receiptClient||await import('./receipt-client.js?v=1.1.21-ocr2');if(!active())return;
+        const task=receiptModule.processReceiptFiles(files,{request,isCurrent:active,signal:owner.signal,categories,date:day,upload:true,onProgress:progress=>{if(active())report(typeof progress==='string'?progress:progress?.message||'正在本地识别截图…')}});
         const result=await Promise.race([task,new Promise((_,reject)=>{onAbort=()=>reject(new DOMException('已取消图片处理','AbortError'));owner.signal.addEventListener('abort',onAbort,{once:true});if(owner.signal.aborted)onAbort()})]);if(!active())return;
         if(result.imageStatus!=='stored'||!result.receiptIds?.length)throw new Error('截图尚未保存，不能确认支出。请先在图片存储设置中配置并测试S3，再重新上传。');
         const usedReceiptIds=result.usedReceiptIds||[];
@@ -1092,11 +1135,11 @@ function createWorkspace(container,options,mode='month'){
         if(candidates.length===1&&!candidates[0].receiptIds?.length)candidates[0].receiptIds=result.receiptIds||[];
         status(result.receiptIds?.length?`已上传 ${result.receiptIds.length} 张压缩截图，尚未入账。请核对并确认，入账后在明细点击“查看截图”。`:'截图已识别，未保存图片。请核对后确认入账。');importPreview(candidates,result.warnings||[],{usedReceiptIds});
       }catch(error){if(error.name!=='AbortError'){if(current())status(error.message||'图片未能保存，尚未入账。',true);throw error}if(current())status('已取消截图处理，未入账。')}
-    })}finally{if(onAbort)owner.signal.removeEventListener('abort',onAbort);aborter.signal.removeEventListener('abort',stop);if(importController===owner){importController=null;cancel.hidden=true}}
+    })}finally{if(onAbort)owner.signal.removeEventListener('abort',onAbort);aborter.signal.removeEventListener('abort',stop);if(importController===owner){importController=null;cancel.hidden=true;setImportProgress('')}}
   }
 
   function onClick(event){
-    if(!alive())return;const button=event.target.closest('button');if(!button||!container.contains(button))return;if(button.matches('[data-cancel-import]')){importController?.abort();receiptModule?.disposeReceiptWorker?.();return}if(pending)return;
+    if(!alive())return;const button=event.target.closest('button');if(!button||!container.contains(button))return;if(button.matches('[data-cancel-import],[data-cancel-import-inline]')){importController?.abort();receiptModule?.disposeReceiptWorker?.();return}if(pending)return;
     if(button.matches('[data-finance-retry]'))load();
     if(button.matches('[data-finance-more]'))load(true);
     if(button.matches('[data-finance-refresh]'))load();

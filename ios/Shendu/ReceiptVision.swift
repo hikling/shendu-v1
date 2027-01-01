@@ -20,20 +20,73 @@ enum ReceiptReader {
         let lines: [Line]
     }
 
-    // Keep the second read independent from the full-page scale. A small
-    // amount line gets a larger grayscale render in memory, never a file.
+    // Keep the second read independent from the full-page scale. A small or
+    // dark/colored amount line gets a clean padded dark-on-light grayscale render
+    // in memory, never a file.
     private static func enlargedLine(_ part: CGImage) -> CGImage {
-        let scale = min(4, 144 / CGFloat(part.height), 1400 / CGFloat(part.width))
-        guard scale > 1 else { return part }
-        let width = Int(CGFloat(part.width) * scale), height = Int(CGFloat(part.height) * scale)
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                                      bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(),
+        let scale = max(1, min(4, 144 / CGFloat(part.height), 1400 / CGFloat(part.width)))
+        let innerW = max(1, Int(CGFloat(part.width) * scale))
+        let innerH = max(1, Int(CGFloat(part.height) * scale))
+        let pad = 16
+        let width = innerW + pad * 2, height = innerH + pad * 2
+        var pixels = [UInt8](repeating: 255, count: width * height)
+        guard let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
                                       bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return part }
-        let rect = CGRect(x: 0, y: 0, width: width, height: height)
         context.setFillColor(gray: 1, alpha: 1)
-        context.fill(rect)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         context.interpolationQuality = .high
-        context.draw(part, in: rect)
+        context.draw(part, in: CGRect(x: pad, y: pad, width: innerW, height: innerH))
+        // Sample the perimeter and intensity histogram of the drawn crop, then
+        // stretch contrast to crisp dark ink on a pure white background (auto-
+        // inverting dark-mode or colored headers such as Alipay blue).
+        var borderSum = 0, borderCount = 0
+        for x in pad..<(pad + innerW) {
+            borderSum += Int(pixels[pad * width + x]) + Int(pixels[(pad + innerH - 1) * width + x])
+            borderCount += 2
+        }
+        for y in pad..<(pad + innerH) {
+            borderSum += Int(pixels[y * width + pad]) + Int(pixels[y * width + pad + innerW - 1])
+            borderCount += 2
+        }
+        var histogram = [Int](repeating: 0, count: 256)
+        let innerCount = innerW * innerH
+        for y in pad..<(pad + innerH) {
+            let row = y * width
+            for x in pad..<(pad + innerW) {
+                histogram[Int(pixels[row + x])] += 1
+            }
+        }
+        func percentile(_ fraction: Double) -> Int {
+            let threshold = max(1, Int(Double(innerCount) * fraction))
+            var total = 0
+            for level in 0..<256 {
+                total += histogram[level]
+                if total >= threshold { return level }
+            }
+            return 255
+        }
+        let low = percentile(0.02)
+        let high = percentile(0.98)
+        let median = percentile(0.50)
+        let invert = borderCount > 0 ? (borderSum / borderCount < 155) : (median - low < high - median)
+        if high - low >= 8 {
+            let span = Double(high - low)
+            for y in pad..<(pad + innerH) {
+                let row = y * width
+                for x in pad..<(pad + innerW) {
+                    let stretched = max(0.0, min(255.0, Double(Int(pixels[row + x]) - low) * 255.0 / span))
+                    pixels[row + x] = UInt8((invert ? 255.0 - stretched : stretched).rounded())
+                }
+            }
+        } else if invert {
+            for y in pad..<(pad + innerH) {
+                let row = y * width
+                for x in pad..<(pad + innerW) {
+                    pixels[row + x] = 255 &- pixels[row + x]
+                }
+            }
+        }
         return context.makeImage() ?? part
     }
 
@@ -69,7 +122,7 @@ enum ReceiptReader {
         request.usesCPUOnly = true
 #endif
         request.recognitionLevel = .accurate
-        request.recognitionLanguages = crop == nil ? ["zh-Hans", "en-US"] : ["en-US", "zh-Hans"]
+        request.recognitionLanguages = ["zh-Hans", "en-US"]
         request.usesLanguageCorrection = false
         request.minimumTextHeight = 0.006
         try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])

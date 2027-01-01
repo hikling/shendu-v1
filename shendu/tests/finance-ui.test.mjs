@@ -972,3 +972,56 @@ test('dedicated annual page displays yearly summary, pie, 12-month rhythm, expan
   $('[data-finance-back]',f.root).click();
   assert.equal(back.length,1);
 });
+
+test('import review loads receipt previews strictly on demand, shows semantic warnings, selected count, and inline cancel stays clickable',async()=>{
+  const reads=[];let resolveImport,abortCount=0;
+  const f=fixture({receiptClient:{
+    loadReceiptUrls:async(ids,variant)=>{reads.push({ids,variant});return {[ids[0]]:'https://private.example.com/'+ids[0]+'.webp'}},
+    processReceiptFiles:async(_files,{onProgress,signal})=>{
+      onProgress({message:'正在本地识别第1/2张截图'});
+      return new Promise((resolve,reject)=>{
+        resolveImport=resolve;
+        signal.addEventListener('abort',()=>{abortCount++;reject(new DOMException('已取消','AbortError'))},{once:true});
+      });
+    }
+  }});
+  await flush();
+  selectScreenshot(f);await flush();
+  const progress=$('[data-finance-import-progress]',f.root),inlineCancel=$('[data-cancel-import-inline]',f.root);
+  assert.equal(progress.hidden,false);
+  assert.match($('[data-finance-import-progress-text]',f.root).textContent,/正在本地识别第1\/2张截图/);
+  assert.equal(inlineCancel.disabled,false,'inline cancel stays clickable outside disabled fieldset');
+  inlineCancel.click();await flush();
+  assert.equal(abortCount,1);
+  assert.equal(progress.hidden,true);
+  assert.match($('[data-finance-status]',f.root).textContent,/已取消/);
+
+  selectScreenshot(f);await flush();
+  resolveImport({
+    imageStatus:'stored',receiptIds:['r-1','r-2'],warnings:[],
+    candidates:[
+      {kind:'expense',expression:'19.00',purpose:'早餐',receiptIds:['r-1'],confidence:'medium',warnings:['请核对金额、日期和分类后入账']},
+      {kind:'expense',expression:'',purpose:'',receiptIds:['r-2'],confidence:0,warnings:['两次识别的金额不一致，请核对截图后手动填写。']}
+    ]
+  });
+  await flush();
+  assert.equal(progress.hidden,true);
+  assert.equal(reads.length,0,'opening review modal must never eagerly fetch receipt images');
+  const form=$('#finance-import-form'),rows=$$('[data-import-index]',form);
+  assert.equal($('[data-import-count]',form).textContent,'已选 2 / 2 笔');
+  assert.ok($('.finance-import-feedback .is-warn',rows[1]),'critical warning uses semantic warning styling');
+  assert.equal(rows[1].classList.contains('is-needs-attention'),true);
+  const previewBtn=$('[data-import-preview="r-2"]',rows[1]),host=$('[data-import-image]',rows[1]);
+  assert.equal(host.hidden,true);
+  previewBtn.click();await flush();
+  assert.equal(reads.length,1);assert.deepEqual(reads[0],{ids:['r-2'],variant:'image'});
+  assert.equal(host.hidden,false);assert.equal(previewBtn.getAttribute('aria-expanded'),'true');
+  assert.equal($('img',host).src,'https://private.example.com/r-2.webp');
+  previewBtn.click();await flush();
+  assert.equal(host.hidden,true);assert.equal(previewBtn.getAttribute('aria-expanded'),'false');
+  const box1=$('[data-slot="checkbox"]',form.elements['select-1'].closest('label'));
+  box1.click();await flush();
+  assert.equal(rows[1].classList.contains('is-unchecked'),true);
+  assert.equal($('[data-import-count]',form).textContent,'已选 1 / 2 笔');
+  assert.equal($('[data-import-total]',form).textContent,'¥19.00');
+});

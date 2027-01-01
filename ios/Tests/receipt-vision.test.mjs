@@ -57,7 +57,11 @@ test('WeChat, Alipay, transfers, order receipts, receipts in English and decimal
     [['支付成功','已付款 RMB 90.00','支付金额 ￥90.00'],'90.00','expense'],
     [['退款成功','+¥17.88','已退款'],'17.88','refund'],
     [['Amount paid: CNY 42.10','Discount ¥10.00','Order ID 4567288'],'42.10','expense'],
-    [['账单详情','支付成功',line('26.40',232,255,290,86),'当前状态 支付成功','余额 ￥856.99'],'26.40','expense']
+    [['账单详情','支付成功',line('26.40',232,255,290,86),'当前状态 支付成功','余额 ￥856.99'],'26.40','expense'],
+    [['示例好友 已收款',line('¥ 18.90',820,320,160,80),'转账时间 2026年12月26日 19:41:29','账单详情'],'18.90','expense'],
+    [['你已收款','¥ 88.00','转账时间 2026年12月26日'],'88.00','income'],
+    [['微信支付','已支付 ¥10.00 支付成功','示例商家',line('¥ 10.00',600,260,280,90)],'10.00','expense'],
+    [[line('支付成功',80),line('¥ 729.35',220,220,360,90),line('示例公寓 ¥ 730.00',400),line('到店支付立减券 -¥ 0.65',480),line('红包过期提醒 仅剩02天',720),line('¥ 0.65',820,60,180,82),line('到店支付立减红包',820,280,420,40)],'729.35','expense']
   ]) {
     const rows = await draft(scan(...items));
     assert.deepEqual(rows.map(({expression,kind}) => [expression,kind]),[[expression,kind]],JSON.stringify(items));
@@ -73,7 +77,13 @@ test('date, order, balance, coupon, phone, fees, pending, failed, and foreign cu
     ['当前状态：交易已关闭','实付金额 ￥50.30'], ['支付失败，请重试','实付 30.00'],
     ['订单状态','待付款','应付金额 32.10','实付 32.10'], ['付款金额 $18.00'],
     ['退款中','实付金额 ￥41.20'],['实付金额：20261012'],['实付 12.345'],['无标记','188.00'],
-    ['支付成功','实付金额','订单编号 42200345','原价 ¥28.00'],['支付金额 +¥15.00']
+    ['支付成功','实付金额','订单编号 42200345','原价 ¥28.00'],['支付金额 +¥15.00'],
+    ['支付成功','你有一个1.05元满减券待领取'],
+    ['我的零钱','¥ 888.00'],
+    ['示例耳机','¥ 199.00','加入购物车','立即购买'],
+    ['购物车','¥ 88.00','去结算'],
+    ['可用额度','¥ 20,000.00'],
+    ['消费券','¥ 15.00']
   ]) {
     const rows = await draft(scan(...items));
     assert.ok(rows.every(row => row.expression === ''),JSON.stringify(items));
@@ -99,7 +109,7 @@ test('equally strong conflicting amounts stay manual, duplicate evidence is not 
 test('rechecks just the amount for lookalikes and small/low-confidence fields with no guessing',async () => {
   for (const [first,second] of [
     ['实付 ￥I2.O0','实付 ￥12.00'], ['实付 12。00','实付 12.00'],
-    ['实际付款 12.0〇','实际付款 12.00'], ['Y12.00','￥12.00']
+    ['实际付款 12.0〇','实际付款 12.00'], ['Y12.00','￥12.00'], ['x12.00','¥12.00']
   ]) {
     const page = scan('支付成功',line(first,312,190,420,92),'交易时间 2026-10-10');
     const rows = await draft(page,async rect => {
@@ -169,5 +179,11 @@ test('aborted OCR releases callers without waiting for Vision and suppresses lat
   assert.equal(await result,null);
   complete(scan('支付成功',line('Y42.00',315,180,440,85)));
   await new Promise(resolve => setImmediate(resolve));
+  assert.equal((await draft(scan('支付成功',line('¥4.60',920,260,280,90)))).map(r=>r.expression).join(''),'4.60');
+  const cropped={width:1206,height:1255,lines:[line('支付成功',120,460,280,50),line('示例商户',680,450,300,45),line('4.60',920,420,360,100)]};
+  assert.deepEqual((await draft(cropped)).map(r=>[r.expression,r.kind]),[['4.60','expense']]);
+  const partialCard={width:1000,height:800,lines:[line('示例咖啡店',220,360,280,45),line('Y19.90',360,330,340,86)]};
+  assert.deepEqual((await draft(partialCard,async () => scan('¥19.90'))).map(r=>[r.expression,r.kind]),[['19.90','expense']]);
+  assert.equal(await interpretReceipt(partialCard,async () => scan('19.90')),null);
   assert.equal(calls,1);
 });

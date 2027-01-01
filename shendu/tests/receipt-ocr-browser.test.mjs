@@ -35,21 +35,109 @@ const fixtures=[
     ['账户余额 ¥983.60',60,255,55],
     ['优惠金额 ¥12.00',60,375,55],
     ['下单时间 2026-10-03',60,495,55]
-  ],expected:{expression:''}}
+  ],expected:{expression:''}},
+  {name:'wechat-dark-hero',size:[1177,2200],background:'#232323',color:'#ececec',rows:[
+    ['支付成功',480,220,44,'sans-serif','500','#26b864'],
+    ['示例商铺',495,520,40,'sans-serif','400','#cccccc'],
+    ['¥ 19.00',410,700,98,'Arial','700','#f5f5f5']
+  ],expected:{expression:'19.00',kind:'expense'}},
+  {name:'wechat-coupon-hero',size:[1177,2200],background:'#ffffff',color:'#111111',rows:[
+    ['支付成功',480,220,44,'sans-serif','500','#26b864'],
+    ['示例商城',495,520,40],
+    ['¥ 9.80',430,700,98,'Arial','700','#111111'],
+    ['你有一个1.05元满减券待领取',220,980,36,'sans-serif','400','#555555']
+  ],expected:{expression:'9.80',kind:'expense'}},
+  {name:'alipay-blue-multi',size:[1177,2200],background:'#1677ff',color:'#ffffff',rects:[
+    [0,920,1177,1280,'#f6f7f9'],
+    [70,960,1037,320,'#ffffff']
+  ],rows:[
+    ['支付成功',480,220,44,'sans-serif','500','#ffffff'],
+    ['¥ 729.35',370,420,98,'Arial','700','#ffffff'],
+    ['示例公寓',90,580,36,'sans-serif','400','#e8f2ff'],
+    ['¥ 730.00',880,580,36,'Arial','400','#e8f2ff'],
+    ['到店支付立减券',90,650,36,'sans-serif','400','#e8f2ff'],
+    ['-¥ 0.65',900,650,36,'Arial','400','#e8f2ff'],
+    ['交易方式',90,720,36,'sans-serif','400','#e8f2ff'],
+    ['余额宝',900,720,36,'sans-serif','400','#e8f2ff'],
+    ['红包过期提醒 仅剩02天',120,1030,38,'sans-serif','600','#222222'],
+    ['¥ 0.65',120,1170,74,'Arial','700','#e53935'],
+    ['到店支付立减红包',420,1145,42,'sans-serif','600','#d32f2f']
+  ],expected:{expression:'729.35',kind:'expense'}},
+  {name:'alipay-blue-failed',size:[1177,2200],background:'#1677ff',color:'#ffffff',rects:[
+    [0,920,1177,1280,'#f6f7f9'],
+    [70,960,1037,320,'#ffffff']
+  ],rows:[
+    ['支付失败',480,220,44,'sans-serif','600','#ffffff'],
+    ['¥ 50.00',410,420,98,'Arial','700','#ffffff'],
+    ['到店支付立减红包',420,1145,42,'sans-serif','600','#d32f2f'],
+    ['¥ 0.65',120,1170,74,'Arial','700','#e53935']
+  ],expected:{expression:''}},
+  {name:'wallet-balance-dark',size:[1177,2200],background:'#191919',color:'#f0f0f0',rows:[
+    ['我的零钱',495,520,44,'sans-serif','400','#dddddd'],
+    ['¥ 888.00',390,700,98,'Arial','700','#f5f5f5']
+  ],expected:{expression:''}},
+  {name:'wechat-redpacket-bill',size:[1177,2200],background:'#ffffff',color:'#111111',rows:[
+    ['微信红包-发给示例朋友',340,540,42],
+    ['-30.00',460,700,72,'Arial','700','#111111'],
+    ['当前状态  支付成功',110,980,36],
+    ['支付时间  2026年12月16日 14:50:42',110,1120,36],
+    ['支付方式  零钱',110,1200,36],
+    ['交易单号  1800008896261216000501217406040',110,1280,36]
+  ],expected:{expression:'30.00',kind:'expense',date:'2026-12-16'}},
+  {name:'product-page-unpaid',size:[1177,2200],background:'#ffffff',color:'#111111',rows:[
+    ['示例蓝牙耳机',440,420,44],
+    ['¥ 199.00',390,640,98,'Arial','700','#111111'],
+    ['加入购物车',180,1920,44],
+    ['立即购买',740,1920,44]
+  ],expected:{expression:''}},
+  {name:'cart-checkout-unpaid',size:[1177,2200],background:'#ffffff',color:'#111111',rows:[
+    ['购物车',500,220,44],
+    ['¥ 88.00',410,640,98,'Arial','700','#111111'],
+    ['去结算',760,1920,44]
+  ],expected:{expression:''}},
+  {name:'credit-limit-promo',size:[1177,2200],background:'#ffffff',color:'#111111',rows:[
+    ['可用额度',485,500,44],
+    ['¥ 20,000.00',320,700,98,'Arial','700','#111111'],
+    ['消费券 ¥ 15.00',420,980,40]
+  ],expected:{expression:''}},
+  {name:'wechat-gold-income',size:[1177,2200],background:'#ffffff',color:'#111111',rows:[
+    ['收款成功',480,220,44,'sans-serif','500','#07c160'],
+    ['示例收款方',475,520,40],
+    ['+18.00',420,700,98,'Arial','700','#fa9d3b']
+  ],expected:{expression:'18.00',kind:'income'}},
+  {name:'explicit-yuan-integer',size:[1177,2200],background:'#ffffff',color:'#111111',rows:[
+    ['支付成功',480,220,44,'sans-serif','500','#26b864'],
+    ['示例咖啡馆',475,520,40],
+    ['¥ 50',475,700,98,'Arial','700','#111111']
+  ],expected:{expression:'50.00',kind:'expense'}},
+  {name:'explicit-yuan-one-decimal',size:[1177,2200],background:'#ffffff',color:'#111111',rows:[
+    ['支付成功',480,220,44,'sans-serif','500','#26b864'],
+    ['示例面馆',490,520,40],
+    ['¥ 12.5',430,700,98,'Arial','700','#111111']
+  ],expected:{expression:'12.50',kind:'expense'}},
+  {name:'landscape-desktop-receipt',size:[1600,900],background:'#ffffff',color:'#111111',rows:[
+    ['支付成功',715,170,38,'sans-serif','500','#26b864'],
+    ['示例书店',720,310,34],
+    ['¥ 68.00',670,450,64,'Arial','700','#111111']
+  ],expected:{expression:'68.00',kind:'expense'}}
 ];
 
 async function scanFixtures(fixtures){
   while(document.readyState!=='complete')await new Promise(resolve=>setTimeout(resolve,10));
   const client=await import('/receipt-client.js'),results=[];
   try{
-    for(const {name,size,rows,background='#fff',color='#111'} of fixtures){
+    for(const {name,size,rows,rects=[],background='#fff',color='#111'} of fixtures){
       const canvas=document.createElement('canvas');
       [canvas.width,canvas.height]=size;
       const context=canvas.getContext('2d');
       context.fillStyle=background;
       context.fillRect(0,0,canvas.width,canvas.height);
-      context.fillStyle=color;
-      for(const [label,x,y,size,font='"Microsoft YaHei", "Noto Sans CJK SC", sans-serif',weight='400'] of rows){
+      for(const [rx,ry,rw,rh,fill] of rects){
+        context.fillStyle=fill;
+        context.fillRect(rx,ry,rw,rh);
+      }
+      for(const [label,x,y,size,font='"Microsoft YaHei", "Noto Sans CJK SC", sans-serif',weight='400',fill=color] of rows){
+        context.fillStyle=fill;
         context.font=weight+' '+size+'px '+font;
         context.fillText(label,x,y);
       }
@@ -85,7 +173,7 @@ function connectCdp(url){
   };
 }
 
-test('real Chrome runs self-hosted receipt OCR under strict CSP without external requests',{timeout:60000},async t=>{
+test('real Chrome runs self-hosted receipt OCR under strict CSP without external requests',{timeout:120000},async t=>{
   if(process.env.SHENDU_BROWSER_OCR_SMOKE!=='1'){t.skip('Set SHENDU_BROWSER_OCR_SMOKE=1 in a browser-capable environment');return}
   const executable=await chromeExecutable();if(!executable){t.skip('Chrome is not installed; local OCR asset and client unit tests remain required');return}
   const profile=await mkdtemp(join(tmpdir(),'shendu-receipt-ocr-'));
@@ -149,7 +237,7 @@ test('real Chrome runs self-hosted receipt OCR under strict CSP without external
   }
   const expression='('+scanFixtures.toString()+')('+JSON.stringify(fixtures)+')';
   let result;
-  try{result=await cdp.send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true},sessionId,45000)}catch(error){
+  try{result=await cdp.send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true},sessionId,75000)}catch(error){
     t.diagnostic(`Isolated Chrome exit: ${chrome.exitCode}; ${browserLog}`);
     t.diagnostic('Requests: '+JSON.stringify(requested)+' Errors: '+JSON.stringify(runtimeErrors));
     throw error;

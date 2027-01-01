@@ -1,4 +1,4 @@
-import {RECEIPT_NON_AMOUNT_FIELD,normalizeReceiptCurrencyAmount,parseReceiptText} from './finance-domain.js?v=1.0.0-finance-audit1';
+import {RECEIPT_NON_AMOUNT_FIELD,isUnsettledReceipt,normalizeReceiptCurrencyAmount,parseReceiptText} from './finance-domain.js?v=1.1.21-ocr2';
 
 export const RECEIPT_LIMITS=Object.freeze({files:20,fileBytes:20*1024*1024,pixels:32*1024*1024,imageBytes:2*1024*1024,thumbBytes:96*1024});
 const OCR_TIMEOUT=90000;
@@ -167,12 +167,294 @@ async function sharpenAmountCrop(image,isCurrent,signal){
 }
 
 const amountCropText=text=>text.normalize('NFKC').trim();
-const yuanLookalike=text=>/^[Yy]/.test(text)?normalizeReceiptCurrencyAmount(text.replace(/^[Yy]/,'¥')):'';
+const yuanLookalike=text=>/^[YyXx]/.test(text)?normalizeReceiptCurrencyAmount(text.replace(/^[YyXx]/,'¥')):'';
+const PAYMENT_CUE=/(?:支付|付款|扣款|收款|转账|退款|交易|账单|实付|待付|微信支付|支付宝)/;
+
+function strictHeroAmount(value,allowDashKanji=false){
+  let cleaned=amountCropText(value||'').replace(/[−–—‑‒﹣]/g,'-').replace(/[ \t]+/g,'');
+  if(allowDashKanji)cleaned=cleaned.replace(/^一(?=\d+(?:,\d{3})*\.\d{2}$)/,'-');
+  const currency=normalizeReceiptCurrencyAmount(cleaned);
+  if(currency)return currency;
+  if(/^[-+](?:\d{1,9}|\d{1,3}(?:,\d{3}){1,2})\.\d{2}$/.test(cleaned)&&/[1-9]/.test(cleaned))return cleaned;
+  return '';
+}
+
+function medianByte(values){
+  const sorted=[...values].sort((a,b)=>a-b);
+  return sorted[sorted.length>>1]||0;
+}
+
+function inspectReceiptCanvas(bitmap){
+  const ow=bitmap.width||bitmap.naturalWidth,oh=bitmap.height||bitmap.naturalHeight;
+  if(ow<200||oh<=120)return null;
+  const sw=240,sh=Math.max(1,Math.round(oh*sw/ow));
+  const canvas=document.createElement('canvas');
+  canvas.width=sw;canvas.height=sh;
+  try{
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    if(!ctx||typeof ctx.getImageData!=='function')return null;
+    ctx.drawImage(bitmap,0,0,sw,sh);
+    const data=ctx.getImageData(0,0,sw,sh).data;
+    const rowBg=new Array(sh),rowMinX=new Int32Array(sh).fill(-1),rowMaxX=new Int32Array(sh).fill(-1);
+    const rowCount=new Int32Array(sh),rowEdgeSpread=new Float32Array(sh);
+    const eL0=2,eL1=Math.max(4,Math.floor(sw*.08)),eR0=Math.min(sw-4,Math.floor(sw*.92)),eR1=sw-2;
+    const xStart=Math.floor(sw*.1),xEnd=Math.ceil(sw*.9);
+    for(let y=0;y<sh;y++){
+      const rs=[],gs=[],bs=[];
+      for(let x=eL0;x<eL1;x++){const o=(y*sw+x)*4;rs.push(data[o]);gs.push(data[o+1]);bs.push(data[o+2])}
+      for(let x=eR0;x<eR1;x++){const o=(y*sw+x)*4;rs.push(data[o]);gs.push(data[o+1]);bs.push(data[o+2])}
+      const br=medianByte(rs),bg=medianByte(gs),bb=medianByte(bs);
+      rowBg[y]=[br,bg,bb];
+      let spread=0;
+      for(let i=0;i<rs.length;i++)spread+=Math.abs(rs[i]-br)+Math.abs(gs[i]-bg)+Math.abs(bs[i]-bb);
+      rowEdgeSpread[y]=spread/Math.max(1,rs.length);
+      let cnt=0,mn=sw,mx=-1;
+      for(let x=xStart;x<xEnd;x++){
+        const o=(y*sw+x)*4;
+        if(Math.abs(data[o]-br)+Math.abs(data[o+1]-bg)+Math.abs(data[o+2]-bb)>75){cnt++;if(x<mn)mn=x;if(x>mx)mx=x}
+      }
+      rowCount[y]=cnt;rowMinX[y]=mn;rowMaxX[y]=mx;
+    }
+    const upperStart=Math.floor(sh*.1),upperEnd=Math.min(sh,Math.ceil(sh*.45));
+    const upperLumas=[],upperSpreads=[];
+    for(let y=upperStart;y<upperEnd;y++){
+      const [br,bg,bb]=rowBg[y];
+      upperLumas.push((77*br+150*bg+29*bb)>>8);
+      upperSpreads.push(rowEdgeSpread[y]);
+    }
+    const upperBgLuma=medianByte(upperLumas);
+    const upperUniform=upperSpreads.length>0&&medianByte(upperSpreads)<28;
+    const yMin=Math.floor(sh*.06),yMax=Math.min(sh,Math.ceil(sh*(oh<ow*1.6?.88:.62)));
+    const bands=[],scale=ow/sw;
+    let inBand=false,y0=0;
+    const shortEdge=Math.min(ow,oh);
+    for(let y=yMin;y<=yMax;y++){
+      const active=y<yMax&&rowCount[y]>=3;
+      if(active&&!inBand){inBand=true;y0=y}
+      else if(!active&&inBand){
+        inBand=false;
+        const bh=y-y0;
+        let x0=sw,x1=-1,spreadSum=0,fgPix=0,uxSum=0,uySum=0,uzSum=0;
+        for(let yy=y0;yy<y;yy++){
+          if(rowMinX[yy]>=0&&rowMinX[yy]<x0)x0=rowMinX[yy];
+          if(rowMaxX[yy]>x1)x1=rowMaxX[yy];
+          spreadSum+=rowEdgeSpread[yy];
+          const [br,bg,bb]=rowBg[yy];
+          for(let x=rowMinX[yy];x<=rowMaxX[yy];x++){
+            const o=(yy*sw+x)*4;
+            const dr=data[o]-br,dg=data[o+1]-bg,db=data[o+2]-bb;
+            if(Math.abs(dr)+Math.abs(dg)+Math.abs(db)>75){
+              fgPix++;
+              const norm=Math.hypot(dr,dg,db)||1;
+              uxSum+=dr/norm;uySum+=dg/norm;uzSum+=db/norm;
+            }
+          }
+        }
+        const bw=x1-x0+1,cx=(x0+x1)/(2*sw),aspect=bw/Math.max(1,bh);
+        const avgSpread=spreadSum/Math.max(1,bh),colorCoherence=Math.hypot(uxSum,uySum,uzSum)/Math.max(1,fgPix);
+        const fillRatio=fgPix/Math.max(1,bw*bh),bhOrig=Math.round(bh*scale);
+        if(bhOrig>=shortEdge*.042&&bhOrig<=shortEdge*.16&&aspect>=1.6&&bw<=sw*.78&&cx>=.3&&cx<=.7&&avgSpread<25&&colorCoherence>=.85&&fillRatio>=.05&&fillRatio<=.72){
+          bands.push({
+            left:Math.max(0,Math.floor((x0-bh*.45)*scale)),
+            top:Math.max(0,Math.floor((y0-bh*.3)*scale)),
+            right:Math.min(ow,Math.ceil((x1+bh*.45)*scale)),
+            bottom:Math.min(oh,Math.ceil((y+bh*.3)*scale)),
+            bh:bhOrig,bw:Math.round(bw*scale),bg:rowBg[(y0+y)>>1]
+          });
+        }
+      }
+    }
+    bands.sort((a,b)=>b.bh-a.bh);
+    return {upperBgLuma,upperUniform,bands};
+  }finally{canvas.width=1;canvas.height=1}
+}
+
+async function renderHeroBandCrop(bitmap,band,targetHeight=56){
+  const cw=band.right-band.left,ch=band.bottom-band.top;
+  if(cw<8||ch<8)return null;
+  const scale=Math.min(2.5,Math.max(.4,targetHeight/Math.max(16,band.bh)));
+  const width=Math.max(1,Math.round(cw*scale)),height=Math.max(1,Math.round(ch*scale)),padding=24;
+  const canvas=document.createElement('canvas');
+  canvas.width=width+2*padding;canvas.height=height+2*padding;
+  try{
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    if(!ctx||typeof ctx.getImageData!=='function')return null;
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(bitmap,band.left,band.top,cw,ch,padding,padding,width,height);
+    const region=ctx.getImageData(padding,padding,width,height),pixels=region.data,count=width*height;
+    const [br,bg,bb]=band.bg,dists=new Float32Array(count),histogram=new Uint32Array(256);
+    for(let i=0;i<count;i++){
+      const o=i*4,dr=pixels[o]-br,dg=pixels[o+1]-bg,db=pixels[o+2]-bb;
+      const d=Math.sqrt(dr*dr+dg*dg+db*db);
+      dists[i]=d;histogram[Math.min(255,Math.round(d))]++;
+    }
+    const peak=contrastLevel(histogram,.99,count);
+    if(peak<24)return null;
+    const lo=Math.max(12,peak*.16),hi=Math.max(lo+20,peak*.78);
+    for(let i=0;i<count;i++){
+      const t=Math.min(1,Math.max(0,(dists[i]-lo)/(hi-lo))),gray=Math.round((1-t)*255),o=i*4;
+      pixels[o]=pixels[o+1]=pixels[o+2]=gray;pixels[o+3]=255;
+    }
+    ctx.putImageData(region,padding,padding);
+    return await toBlob(canvas,'image/png');
+  }finally{canvas.width=1;canvas.height=1}
+}
+
+async function renderNormalizedPage(bitmap){
+  const ow=bitmap.width||bitmap.naturalWidth,oh=bitmap.height||bitmap.naturalHeight;
+  const scale=Math.min(1,960/ow);
+  const width=Math.max(1,Math.round(ow*scale)),height=Math.max(1,Math.round(oh*scale));
+  const canvas=document.createElement('canvas');
+  canvas.width=width;canvas.height=height;
+  try{
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    if(!ctx||typeof ctx.getImageData!=='function')return null;
+    ctx.drawImage(bitmap,0,0,width,height);
+    const region=ctx.getImageData(0,0,width,height),pixels=region.data;
+    const eL0=2,eL1=Math.max(4,Math.floor(width*.06)),eR0=Math.min(width-4,Math.floor(width*.94)),eR1=width-2;
+    for(let y=0;y<height;y++){
+      const rs=[],gs=[],bs=[];
+      for(let x=eL0;x<eL1;x+=2){const o=(y*width+x)*4;rs.push(pixels[o]);gs.push(pixels[o+1]);bs.push(pixels[o+2])}
+      for(let x=eR0;x<eR1;x+=2){const o=(y*width+x)*4;rs.push(pixels[o]);gs.push(pixels[o+1]);bs.push(pixels[o+2])}
+      const br=medianByte(rs),bg=medianByte(gs),bb=medianByte(bs);
+      const luma=(77*br+150*bg+29*bb)>>8;
+      if(luma<175){
+        for(let x=0;x<width;x++){
+          const o=(y*width+x)*4,dr=pixels[o]-br,dg=pixels[o+1]-bg,db=pixels[o+2]-bb;
+          const d=Math.sqrt(dr*dr+dg*dg+db*db);
+          const gray=Math.max(0,Math.min(255,Math.round(255-(d-18)*255/110)));
+          pixels[o]=pixels[o+1]=pixels[o+2]=gray;pixels[o+3]=255;
+        }
+      }else{
+        for(let x=0;x<width;x++){
+          const o=(y*width+x)*4,gray=(77*pixels[o]+150*pixels[o+1]+29*pixels[o+2])>>8;
+          pixels[o]=pixels[o+1]=pixels[o+2]=gray;pixels[o+3]=255;
+        }
+      }
+    }
+    ctx.putImageData(region,0,0);
+    return {blob:await toBlob(canvas,'image/png'),scale};
+  }finally{canvas.width=1;canvas.height=1}
+}
+
+function scaledLines(blocks,factor=1){
+  return receiptLines(blocks).map(line=>({
+    text:line.text,
+    confidence:line.confidence,
+    bbox:{x0:line.bbox.x0*factor,y0:line.bbox.y0*factor,x1:line.bbox.x1*factor,y1:line.bbox.y1*factor}
+  }));
+}
+
+function bandPrecededByNonAmount(band,lines){
+  let closest=null;
+  for(const line of lines){
+    const b=line.bbox;
+    if(b.y1>band.top+band.bh*.25||b.y1<band.top-band.bh*3.6)continue;
+    if(b.x1<band.left-band.bw*.5||b.x0>band.right+band.bw*.5)continue;
+    if(!closest||b.y1>closest.bbox.y1)closest=line;
+  }
+  return Boolean(closest&&RECEIPT_NON_AMOUNT_FIELD.test(closest.text.replace(/\s/g,'')));
+}
+
+function hasReadableHeaderAbove(band,lines){
+  const limit=band?band.top+band.bh*.15:Infinity;
+  return lines.some(line=>line.bbox.y1<=limit&&/[\p{Script=Han}\d]{2,}/u.test(line.text.replace(/\s/g,'')));
+}
+
+const heroAmountValue=amount=>amount.replace(/^[-+¥]/,'').replace(/,/g,'');
+
+function bandLineAmounts(band,lines,minConfidence=0){
+  const values=[];
+  for(const line of lines){
+    const b=line.bbox;
+    const overlapY=Math.min(b.y1,band.bottom)-Math.max(b.y0,band.top);
+    if(overlapY<Math.min(b.y1-b.y0,band.bottom-band.top)*.4||b.x1<band.left||b.x0>band.right)continue;
+    if(Number.isFinite(line.confidence)&&line.confidence<minConfidence)continue;
+    const amount=strictHeroAmount(line.text,false);
+    if(amount)values.push(heroAmountValue(amount));
+  }
+  return [...new Set(values)];
+}
+
+function pass1MatchesHeroBand(band,lines,expression){
+  return bandLineAmounts(band,lines,0).includes(expression);
+}
+
+async function recoverVisualReceipt(engine,image,{text,blocks,initialParsed,isCurrent,signal}){
+  const bitmap=await decode(image.blob);
+  try{
+    assertCurrent(isCurrent,signal);
+    const info=inspectReceiptCanvas(bitmap);
+    if(!info)return null;
+    const pass1Lines=scaledLines(blocks,1);
+    let effectiveText=text,lines=pass1Lines,parsed=initialParsed;
+    const compactText=text.replace(/\s/g,'');
+    const missingHeader=info.bands.length>0&&!hasReadableHeaderAbove(info.bands[0],lines);
+    if(info.upperBgLuma<170&&info.upperUniform&&(missingHeader||!PAYMENT_CUE.test(compactText))){
+      const normalized=await renderNormalizedPage(bitmap);
+      assertCurrent(isCurrent,signal);
+      if(normalized){
+        const pageScan=await engine.recognize(normalized.blob,{},{blocks:true});
+        assertCurrent(isCurrent,signal);
+        const pageText=pageScan.data?.text||'';
+        if(pageText.trim()){
+          effectiveText=[pageText,text].filter(Boolean).join('\n');
+          lines=[...scaledLines(pageScan.data?.blocks,1/normalized.scale),...lines];
+          if(isUnsettledReceipt(effectiveText))return {text:effectiveText};
+          parsed=parseReceiptText(effectiveText);
+          if(parsed.length===1&&parsed[0].confidence==='medium'&&parsed[0].expression)return {text:effectiveText};
+        }
+      }
+    }
+    if(isUnsettledReceipt(effectiveText))return {text:effectiveText};
+    if(!info.bands.length)return effectiveText!==text?{text:effectiveText}:null;
+    if(parsed.length===1&&parsed[0].expression&&pass1MatchesHeroBand(info.bands[0],lines,parsed[0].expression)){
+      return effectiveText!==text?{text:effectiveText}:null;
+    }
+    const hasPaymentCue=PAYMENT_CUE.test(effectiveText.replace(/\s/g,''));
+    const found=[];
+    for(const band of info.bands.slice(0,3)){
+      if(found.length&&band.bh<found[0].bh*.85)break;
+      if(bandPrecededByNonAmount(band,lines))continue;
+      const cropBlob=await renderHeroBandCrop(bitmap,band,56);
+      assertCurrent(isCurrent,signal);
+      if(!cropBlob)continue;
+      const scan=await engine.recognize(cropBlob,{tessedit_pageseg_mode:'7'});
+      assertCurrent(isCurrent,signal);
+      let amount=scan.data?.confidence>=55?strictHeroAmount(scan.data?.text,hasPaymentCue):'';
+      if(!amount&&scan.data?.confidence>=55){
+        const expected=yuanLookalike(amountCropText(scan.data?.text||''));
+        if(expected){
+          const largerCrop=await renderHeroBandCrop(bitmap,band,76);
+          assertCurrent(isCurrent,signal);
+          if(largerCrop){
+            const confirm=await engine.recognize(largerCrop,{tessedit_pageseg_mode:'7'});
+            assertCurrent(isCurrent,signal);
+            const confirmed=normalizeReceiptCurrencyAmount(confirm.data?.text);
+            if(confirm.data?.confidence>=55&&confirmed===expected)amount=confirmed;
+          }
+        }
+      }
+      if(amount){
+        const sameBandPass1=bandLineAmounts(band,pass1Lines,55);
+        if(sameBandPass1.some(value=>value!==heroAmountValue(amount))){
+          return {text:effectiveText,amountConflict:true};
+        }
+        found.push({amount,bh:band.bh});
+      }
+    }
+    if(!found.length)return effectiveText!==text?{text:effectiveText}:null;
+    const distinct=new Set(found.map(item=>heroAmountValue(item.amount)));
+    if(distinct.size>1)return {text:effectiveText,amountConflict:true};
+    return {text:effectiveText,primaryAmount:found[0].amount};
+  }finally{bitmap.close?.()}
+}
 
 async function readSmallAmount(engine,image,{text,isCurrent,signal}){
   if(image.height>64||image.width>240||image.width<image.height*1.5||image.height<12)return null;
   const original=amountCropText(text);
-  if(original&&!/^[¥Yy\d., \t]+$/.test(original))return null;
+  if(original&&!/^[¥YyXx\d., \t]+$/.test(original))return null;
   const [originalDraft]=parseReceiptText(original);
   const originalAmount=originalDraft?.expression?`¥${originalDraft.expression}`:yuanLookalike(original);
   const enhanced=await sharpenAmountCrop(image,isCurrent,signal);
@@ -221,6 +503,38 @@ function currencyRetryRegion(data,{width,height}){
   return {expected:expectedAmount(text),rectangle:{left,top,width:regionWidth,height:regionHeight}};
 }
 
+async function scanBillAmountRegion(engine,image,rectangle,{text,isCurrent,signal}){
+  // Prefer pixel-aligned hero band detection inside the bill region without a
+  // numeric whitelist so shifted layouts can never hallucinate digits.
+  let aligned=null;
+  if(image.width>=200&&image.height>120){
+    const bitmap=await decode(image.blob);
+    try{
+      assertCurrent(isCurrent,signal);
+      const info=inspectReceiptCanvas(bitmap);
+      const yLow=rectangle.top-rectangle.height*.6,yHigh=rectangle.top+rectangle.height*1.6;
+      const band=info?.bands.find(item=>{const cy=(item.top+item.bottom)/2;return cy>=yLow&&cy<=yHigh});
+      if(band){
+        const cropBlob=await renderHeroBandCrop(bitmap,band,56);
+        assertCurrent(isCurrent,signal);
+        if(cropBlob){
+          const scan=await engine.recognize(cropBlob,{tessedit_pageseg_mode:'7'});
+          assertCurrent(isCurrent,signal);
+          const primary=scan.data?.confidence>=55?strictHeroAmount(scan.data?.text,true):'';
+          aligned=primary||'';
+        }
+      }
+    }finally{bitmap.close?.()}
+  }
+  if(aligned!==null){
+    return aligned&&parseReceiptText(text,{primaryAmount:aligned}).some(row=>row.expression)?{text,primaryAmount:aligned}:null;
+  }
+  const scan=await engine.recognize(image.blob,{rectangle,tessedit_pageseg_mode:'13'});
+  assertCurrent(isCurrent,signal);
+  const primary=scan.data?.confidence>=55?strictHeroAmount(scan.data?.text,false):'';
+  return primary&&parseReceiptText(text,{primaryAmount:primary}).some(row=>row.expression)?{text,primaryAmount:primary}:null;
+}
+
 async function recognize(file,image,{isCurrent,signal,onProgress}){
   const generation=workerGeneration;
   const current=()=>generation===workerGeneration&&isCurrent();
@@ -242,15 +556,21 @@ async function recognize(file,image,{isCurrent,signal,onProgress}){
       assertCurrent(current,signal);
       const text=data?.text||'',rectangle=paymentAmountRegion(data?.blocks,image);
       try{
-        if(rectangle){
-          // Preserve the signed amount pass for WeChat's full-page layout.
-          const scan=await engine.recognize(image.blob,{rectangle,tessedit_pageseg_mode:'13',tessedit_char_whitelist:'0123456789.-+'});
-          return {text,primaryAmount:scan.data?.confidence>=45?scan.data.text:''};
+        if(rectangle&&!isUnsettledReceipt(text)){
+          const billed=await scanBillAmountRegion(engine,image,rectangle,{text,isCurrent:current,signal});
+          if(billed)return billed;
         }
         const small=await readSmallAmount(engine,image,{text,isCurrent:current,signal});
         if(small)return small;
+        const invalidStatus=isUnsettledReceipt(text);
+        const initialParsed=invalidStatus?[]:parseReceiptText(text);
+        const explicitLabeled=initialParsed.length===1&&initialParsed[0].confidence==='medium'&&Boolean(initialParsed[0].expression);
+        if(!invalidStatus&&!explicitLabeled&&image.width>=200&&image.height>120){
+          const visual=await recoverVisualReceipt(engine,image,{text,blocks:data?.blocks,initialParsed,isCurrent:current,signal});
+          if(visual)return visual;
+        }
         const retry=data&&currencyRetryRegion(data,image);
-        if(!retry||parseReceiptText(text).length)return {text};
+        if(!retry||initialParsed.length)return {text};
         // Do not force a Latin Y to match a currency sign. Re-read the line
         // without a whitelist and require both scans to agree on the digits.
         const scan=await engine.recognize(image.blob,{tessedit_pageseg_mode:'13',...(retry.rectangle?{rectangle:retry.rectangle}:{})});
@@ -364,7 +684,7 @@ export async function processReceiptFiles(files,{request,isCurrent=()=>true,onPr
         }
         catch(caught){assertCurrent(current,owner.signal);throw Object.assign(new Error(`第 ${index+1} 张截图未能保存，本批次尚未入账。${receiptFailureMessage(caught)}`),{code:'receipt_upload_failed',receiptStage:caught.receiptStage,receiptReason:caught.receiptReason,status:caught.status,cause:caught})}
       }
-      const parsed=parseReceiptText(recognized.text,{date,categories,primaryAmount:recognized.primaryAmount});
+      const parsed=parseReceiptText(recognized.text,{date,categories,primaryAmount:recognized.primaryAmount,amountConflict:recognized.amountConflict===true});
       const amountWarning=recognized.amountConflict?'两次识别的金额不一致，请核对截图后手动填写。':'未识别到金额，请手动填写。';
       const rows=parsed.length?parsed:[{date,expression:'',purpose:'',kind:'expense',categoryId:'uncategorized',confidence:0,warnings:[amountWarning]}];
       for(const row of rows)candidates.push({...row,duplicate,receiptIds:receiptId?[receiptId]:[],warnings:[...(row.warnings||[]),...imageWarning]});

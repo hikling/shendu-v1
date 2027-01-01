@@ -231,17 +231,28 @@ const RECEIPT_TIME_LABEL=/^(?:支付|付款|扣款|转账|到账|退款|收款)(
 const RECEIPT_TRANSACTION_DATE=/^交易(?:时间|日期)/;
 const RECEIPT_OTHER_DATE=/(?:下单|创建|订单|商品)(?:时间|日期)/;
 const RECEIPT_MERCHANT_LABEL=/^(?:商户(?:名称|全称|简称|名)|商户(?=\s*:|$)|(?:商家|店铺)(?:名称|简称)|收款(?:方(?:名称|姓名)?(?!备注|账号)|商家)|(?:交易|转账)对方|对方(?:户名|名称|账户))/;
-const RECEIPT_MERCHANT_OTHER_FIELD=/^(?:商户|店铺|商家)(?:地址|编码|类别|电话|编号|类型)|^(?:当前|订单|支付|交易)状态|^(?:支付|付款|收款|转账|退款)成功$/;
+const RECEIPT_MERCHANT_OTHER_FIELD=/^(?:商户|店铺|商家)(?:地址|编码|类别|电话|编号|类型)|^(?:当前|订单|支付|交易)状态|^(?:支付|交易|转账)方式|^(?:支付|付款|收款|转账|退款)成功$/;
 const RECEIPT_ITEM_LABEL=/^(?:商品(?:说明|名称|详情)?|交易说明|付款说明)/;
-const RECEIPT_INVALID_STATUS=/^(?:(?:当前|支付|交易|订单|付款|扣款|转账)状态\s*:?\s*)?(?:等待(?:买家)?付款|待支付|待付款|未付款|未支付|(?:支付|付款|交易|扣款|转账)失败|支付超时|交易(?:已)?关闭|交易(?:已)?取消|订单(?:已)?关闭|已取消|支付中|处理中)(?:$|[\s,.!?;()。])/;
+export const RECEIPT_INVALID_STATUS=/^(?:(?:当前|支付|交易|订单|付款|扣款|转账)状态\s*:?\s*)?(?:等待(?:买家)?付款|待支付|待付款|未付款|未支付|(?:支付|付款|交易|扣款|转账)失败|支付超时|交易(?:已)?关闭|交易(?:已)?取消|订单(?:已)?关闭|已取消|支付中|处理中)(?:$|[\s,.!?;()。])/;
+export const RECEIPT_COMPLETED_STATUS=/(?:支付|付款|扣款|交易|转账|收款|退款)成功|已(?:支付|付款|扣款|收款|退款)|订单已完成|交易完成/;
+export const RECEIPT_UNPAID_ACTION=/(?:立即购买|加入购物车|去结算|提交订单|立即支付|确认支付|立即付款|确认付款|去付款|待结算|马上抢|领券购买)/;
+export function isUnsettledReceipt(value){
+  const text=normalizeReceiptText(value);
+  const lines=text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+  if(lines.some(line=>RECEIPT_INVALID_STATUS.test(line)))return true;
+  const compact=lines.map(line=>line.replace(/\s+/g,''));
+  if(compact.some(line=>RECEIPT_UNPAID_ACTION.test(line))&&!RECEIPT_COMPLETED_STATUS.test(compact.join('\n')))return true;
+  return false;
+}
 const RECEIPT_AMOUNT_FIELDS=[
   {label:/^(?:(?:本次)?(?:实收(?:款)?|实际收款)(?:金额)?|到账金额)/,rank:3,kind:'income'},
   {label:/^(?:已退金额|(?:实际|已)?退款金额|实际退款)/,rank:3,kind:'refund'},
   {label:/^(?:本次)?(?:实付(?:款(?:金额)?|金额)?|实际(?:支付|付款|扣款)(?:金额)?)/,rank:3,kind:'expense'},
-  {label:/^(?:(?:本次(?:支付|付款|扣款)|已(?:支付|付款|扣款)(?=\s*(?:金额|[:¥0-9])))\s*(?:金额)?|(?:支付|付款|扣款)金额)/,rank:2,kind:'expense'},
-  {label:/^(?:合计|收支)金额/,rank:1}
+  {label:/^收款金额/,rank:2,kind:'income'},
+  {label:/^(?:(?:本次(?:支付|付款|扣款|消费)|已(?:支付|付款|扣款|消费)(?=\s*(?:金额|[:¥0-9])))\s*(?:金额)?|(?:支付|付款|扣款|消费)金额|付款合计)/,rank:2,kind:'expense'},
+  {label:/^(?:(?:交易|转账|合计|总计|收支)金额)(?!优惠|减免)/,rank:1}
 ];
-export const RECEIPT_NON_AMOUNT_FIELD=/(?:余额|优惠|折扣|减免|手续费|订单(?:编)?号|单号|交易号|账单号|流水号|支付方式|收单机构|原价|原(?:交易|支付|商品)?金额|(?:订单|商品)(?:金额|总额|总价|小计|合计)|应付(?:金额|款)|待付(?:金额|款)|抵扣|找零|运费|补贴)/;
+export const RECEIPT_NON_AMOUNT_FIELD=/(?:余额|我的零钱|零钱通|零钱余额|总资产|可用额度|信用额度|总额度|待还|应还|账单总额|昨日收益|累计收益|持有收益|优惠|满减|满\d+(?:\.\d+)?减\d+(?:\.\d+)?|立减|折扣|减免|已省|返现|返利|津贴|奖励金|鼓励金|积分抵|金币抵|红包(?:过期|提醒|待使用|抵|立减)|消费券|神券|现金券|代金券|抵用券|待领取|待使用|体验金|汇率|手续费|订单(?:编)?号|单号|交易号|账单号|流水号|(?:支付|交易)方式|收单机构|原价|参考价|市场价|划线价|吊牌价|单价|预估|原(?:交易|支付|商品)?金额|(?:订单|商品)(?:金额|总额|总价|小计|合计)|应付(?:金额|款)|待付(?:金额|款)|抵扣|找零|运费|配送费|打包费|包装费|起送|税费|小费|免押(?:金)?|可退押金|补贴)/;
 
 const receiptFieldValue=(line,label)=>line.slice(label.length).replace(/^[\s:]+/,'').trim();
 
@@ -341,20 +352,27 @@ function receiptWarnings(recognizedDate,fallbackDate,merchant,manual){
 // entire amount. Do not use this to guess an amount from a digit-only line.
 export function normalizeReceiptCurrencyAmount(value){
   const line=normalizeReceiptText(value).trim();
-  if(!/^¥[ \t]*(?:\d{1,9}|\d{1,3}(?:,\d{3}){1,2})[ \t]*\.[ \t]*\d{2}$/.test(line))return '';
+  const decimal=/^¥[ \t]*(?:\d{1,9}|\d{1,3}(?:,\d{3}){1,2})[ \t]*\.[ \t]*\d{1,2}$/.test(line);
+  const integer=!decimal&&/^¥[ \t]*(?:[1-9]\d{0,5}|[1-9]\d{0,2},\d{3})$/.test(line);
+  if(!decimal&&!integer)return '';
   const canonical=line.replace(/[ \t,]/g,'');
-  return receiptAmount(canonical)?canonical:'';
+  const parsed=receiptAmount(canonical,{allowInteger:integer});
+  return parsed?'¥'+formatFinanceMoney(parsed.cents).replace(/,/g,''):'';
 }
 
 // Amounts remain editable until the user confirms the screenshot.
-export function parseReceiptText(value,{date='',categories=DEFAULT_FINANCE_CATEGORIES,primaryAmount=''}={}){
+export function parseReceiptText(value,{date='',categories=DEFAULT_FINANCE_CATEGORIES,primaryAmount='',amountConflict=false}={}){
   const text=normalizeReceiptText(value),lines=text.split(/\r?\n/).map(line=>line.trim().replace(/^一(?=\s*\d+\s*\.\s*\d{2}$)/,'-')).filter(Boolean);
-  if(lines.some(line=>RECEIPT_INVALID_STATUS.test(line)))return [];
+  if(isUnsettledReceipt(text))return [];
   const merchant=receiptMerchant(lines),recognizedDate=receiptDate(lines);
+  if(amountConflict){
+    if(!lines.length)return [];
+    return [{date:recognizedDate||date,expression:'',purpose:merchant,kind:'expense',categoryId:suggestFinanceCategory(merchant,categories,'expense'),confidence:0,warnings:receiptWarnings(recognizedDate,date,merchant,'两次识别的金额不一致，请核对截图后手动填写。')}];
+  }
   const labeled=receiptLabeledAmounts(lines),strongestRank=Math.max(0,...labeled.map(candidate=>candidate.rank));
   const strongest=labeled.filter(candidate=>candidate.rank===strongestRank);
   const signedPrimary=normalizeReceiptText(primaryAmount).replace(/\s+/g,'');
-  const primary=/^[-+]\d{1,9}\.\d{2}$/.test(signedPrimary)?signedPrimary:normalizeReceiptCurrencyAmount(primaryAmount);
+  const primary=/^[-+](?:\d{1,9}|\d{1,3}(?:,\d{3}){1,2})\.\d{2}$/.test(signedPrimary)?signedPrimary:normalizeReceiptCurrencyAmount(primaryAmount);
   const main=primary?receiptAmount(primary):null;
   const best=strongestRank>=2||!main?strongest:[];
   const distinct=new Map(best.filter(row=>row.amount).map(row=>[(row.kind||'')+':'+row.amount.cents,row]));

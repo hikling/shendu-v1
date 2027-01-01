@@ -482,3 +482,40 @@ test('unknown provider reasons use safe stage fallback without exposing a reason
     }}),error=>{assert.equal(error.receiptReason,undefined);assert.equal(error.receiptStage,'prepare');assert.match(error.message,/申请上传授权失败（409）/);assert.doesNotMatch(error.message,/PRIVATE|private\.example|signature=secret/);return true});
   }finally{b.restore()}
 });
+
+test('bill region scan omits numeric whitelist and amountConflict never falls back to pass-1 text amount',async()=>{
+  const calls=[],line=(text,y0,y1)=>({text,bbox:{x0:30,x1:770,y0,y1}});
+  const lines=[line('账单 全部账单',175,213),line('当前状态 支付成功',840,877),line('支付时间 2026年10月3日',900,936)];
+  const b=await browser({recognize:async(blob,options)=>{
+    calls.push(options);
+    if(options.rectangle)return {data:{text:'-16.25\n',confidence:64}};
+    return {data:{text:'账单\n当前状态 支付成功\n支付时间 2026年10月3日',blocks:[{paragraphs:[{lines}]}]}};
+  }});
+  try{
+    await b.client.processReceiptFiles([screenshot()],{upload:false});
+    assert.equal(calls[1].tessedit_char_whitelist,undefined);
+    b.client.setDeviceReceiptRecognizer(async()=>({text:'支付成功\n商户名称：早餐铺\n支付时间 2026-10-08\n¥ 12.40',amountConflict:true}));
+    const conflict=await b.client.processReceiptFiles([screenshot()],{upload:false,date:'2026-10-01'});
+    assert.equal(conflict.candidates.length,1);
+    assert.equal(conflict.candidates[0].expression,'');
+    assert.equal(conflict.candidates[0].date,'2026-10-08');
+    assert.equal(conflict.candidates[0].purpose,'早餐铺');
+    assert.match(conflict.candidates[0].warnings.join(' '),/不一致.*手动填写/);
+  }finally{b.restore()}
+});
+
+test('small amount crops misread with leading x/X enter sharpened re-read and require confirmed yuan',async()=>{
+  let scans=0;
+  const b=await browser({
+    cropColors:[[240,242,245],[120,124,130]],
+    recognize:async()=>{
+      scans++;
+      return {data:{text:scans===1?'x16.28':'¥16.28',confidence:88}};
+    }
+  });
+  try{
+    const {candidates}=await b.client.processReceiptFiles([screenshot(144,48)],{upload:false});
+    assert.equal(scans,2);
+    assert.equal(candidates[0].expression,'16.28');
+  }finally{b.restore()}
+});

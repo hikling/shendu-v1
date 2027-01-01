@@ -1,4 +1,4 @@
-import {parseMoneyExpression} from './finance-domain.js?v=1.0.0-finance-audit1';
+import {parseMoneyExpression} from './finance-domain.js?v=1.1.21-ocr2';
 
 const array=value=>Array.isArray(value)?value:[];
 const validAmount=value=>Number.isSafeInteger(value)&&value>0;

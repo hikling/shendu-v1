@@ -332,3 +332,62 @@ test('split receipt amounts preserve refunds and income and reject clearly unset
   assert.equal(income.kind,'income');assert.equal(income.date,'2026-10-08');
   assert.equal(parseReceiptText('退款成功\n已退金额\n人民币 15.00')[0].kind,'refund');
 });
+
+test('receipt OCR excludes coupon promos, wallet balances, exchange rates and accepts comma-grouped signed primary amounts',()=>{
+  for(const promo of [
+    '支付成功\n京东\n你有一个1.05元满减券待领取\n领取后再邀1人变为2元满减',
+    '支付成功\n到店支付立减券 -¥ 0.65\n红包过期提醒 仅剩02天\n到店支付立减红包 ¥0.65',
+    '支付成功\n交易方式 余额宝\n汇率 1美元 = 6.73475人民币\n体验金 +18.00元',
+    '我的零钱\n¥ 888.00',
+    '总资产\n¥ 12,345.67'
+  ]){
+    assert.deepEqual(parseReceiptText(promo),[],promo);
+  }
+  const signedComma=parseReceiptText('当前状态 支付成功\n支付时间 2026年12月20日',{primaryAmount:'-1,250.00'});
+  assert.equal(signedComma.length,1);
+  assert.equal(signedComma[0].expression,'1250.00');
+  assert.equal(signedComma[0].kind,'expense');
+  assert.equal(signedComma[0].date,'2026-12-20');
+});
+
+test('receipt OCR blocks pre-checkout/product pages, expanded non-amount fields, and enforces amountConflict',()=>{
+  for(const unpaid of [
+    '示例蓝牙耳机\n¥ 199.00\n加入购物车\n立即购买',
+    '购物车\n合计金额 ¥ 88.00\n去结算',
+    '收银台\n¥ 128.00\n立即支付',
+    '待付款订单\n实付金额 ¥ 45.00\n确认付款'
+  ]){
+    assert.deepEqual(parseReceiptText(unpaid,{primaryAmount:'¥199.00'}),[],unpaid);
+  }
+  const completedWithAd=parseReceiptText('支付成功\n实付金额 ¥ 32.00\n立即购买');
+  assert.equal(completedWithAd.length,1);
+  assert.equal(completedWithAd[0].expression,'32.00');
+  for(const promo of [
+    '可用额度\n¥ 20,000.00',
+    '昨日收益 ¥ 12.34\n累计收益 ¥ 567.89',
+    '消费券 ¥ 15.00\n配送费 ¥ 4.00\n打包费 ¥ 2.00',
+    '参考价 ¥ 299.00\n划线价 ¥ 399.00\n单价 ¥ 19.90'
+  ]){
+    assert.deepEqual(parseReceiptText(promo),[],promo);
+  }
+  const conflict=parseReceiptText('支付成功\n商户名称：早餐铺\n支付时间 2026-10-08\n¥ 12.40',{date:'2026-10-01',amountConflict:true});
+  assert.equal(conflict.length,1);
+  assert.equal(conflict[0].expression,'');
+  assert.equal(conflict[0].date,'2026-10-08');
+  assert.equal(conflict[0].purpose,'早餐铺');
+  assert.equal(conflict[0].confidence,0);
+  assert.ok(conflict[0].warnings.some(w=>w.includes('不一致')));
+});
+
+test('explicit currency amounts support integers and 1-decimal values while rejecting bare or ID-like digits',()=>{
+  for(const [raw,expected] of [['¥50','¥50.00'],['￥ 1,200','¥1200.00'],['¥12.5','¥12.50'],['￥ 0.5','¥0.50']]){
+    assert.equal(normalizeReceiptCurrencyAmount(raw),expected,raw);
+  }
+  for(const bad of ['¥0','¥0.0','¥05','¥1234567','¥20260101','50','12.5','Y50']){
+    assert.equal(normalizeReceiptCurrencyAmount(bad),'',bad);
+  }
+  assert.equal(parseReceiptText('消费金额：¥ 66.5')[0].expression,'66.50');
+  assert.equal(parseReceiptText('交易金额 ¥ 48.00')[0].expression,'48.00');
+  assert.equal(parseReceiptText('收款金额 ¥ 120.00')[0].kind,'income');
+  assert.equal(parseReceiptText('交易金额 ¥ 100.00\n实付金额 ¥ 85.00')[0].expression,'85.00');
+});
