@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from './dom.mjs';
-import {syncPhoneArchives, restoreArchivePosition} from '../Web/phone-archive.js';
+import {syncPhoneArchives, restoreArchivePosition} from '../../shendu/iphone/web/phone-archive.js';
 
 const records = [
   {id: 'pending', type: 'daily', status: 'completed', period: '2026-12-13'},

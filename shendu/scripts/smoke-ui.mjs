@@ -1,5 +1,6 @@
 // Verify the deployed image serves actual built JS/CSS, not just a healthy API.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 
 const base = new URL(process.argv[2] || 'http://127.0.0.1:3000');
 async function resource(path, mime) {
@@ -50,4 +51,19 @@ for(const file of ocr.files){
   assert.equal(response.status,200,`Local OCR asset missing: ${file.path}`);
   assert.equal(Number(response.headers.get('content-length')),file.bytes,`Local OCR asset size differs: ${file.path}`);
 }
-console.log('Health, HTML, browser navigation, date marks, finance modules, local shadcn resources and packaged OCR assets passed.');
+const iphoneManifestRes=await fetch(new URL('/iphone-client/manifest.json',base));
+assert.equal(iphoneManifestRes.status,200,'iPhone client manifest must be served');
+assert.match(iphoneManifestRes.headers.get('cache-control')||'',/no-cache/,'iPhone client manifest must not be cached stale');
+const iphoneManifest=await iphoneManifestRes.json();
+assert.equal(iphoneManifest.schema,1);
+assert.match(iphoneManifest.bundleSha256,/^[0-9a-f]{64}$/);
+for(const name of ['Client.js','Fluid.js','GlassChrome.js','Rules.json','Viewport.js']){
+  const spec=iphoneManifest.files?.[name];
+  assert.ok(spec,`Missing ${name} in iPhone client manifest`);
+  const res=await fetch(new URL(`/iphone-client/${name}?v=${iphoneManifest.bundleSha256}`,base));
+  assert.equal(res.status,200,`Missing /iphone-client/${name}`);
+  const bytes=Buffer.from(await res.arrayBuffer());
+  assert.equal(bytes.byteLength,spec.bytes,`iPhone client asset size differs: ${name}`);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),spec.sha256,`iPhone client asset hash differs: ${name}`);
+}
+console.log('Health, HTML, browser navigation, date marks, finance modules, local shadcn resources, iPhone OTA bundle and packaged OCR assets passed.');

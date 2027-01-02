@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cardColors, periodIndex} from '../Web/card-palettes.js';
-import {recapPalette} from '../Web/recap-scenes.js';
+import {cardColors, periodIndex} from '../../shendu/iphone/web/card-palettes.js';
+import {recapPalette} from '../../shendu/iphone/web/recap-scenes.js';
 
 test('card colours cover 144 distinct pairs, with different corners on adjacent cards', () => {
   for (const surface of ['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'decision', 'history', 'recap']) {

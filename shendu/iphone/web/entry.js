@@ -1,9 +1,9 @@
-import {startApp} from '../../shendu/public/app.js';
+import {startApp} from '../../public/app.js';
 import {installShell} from './shell.js';
 import {createReviewLayout} from './review.js';
 import {renderOverview} from './phone-overview.js';
 import {syncPhoneArchives, restoreArchivePosition} from './phone-archive.js';
-import {installReceiptCache} from '../../shendu/public/receipt-client.js';
+import {installReceiptCache} from '../../public/receipt-client.js';
 import {installReceiptRecognition} from './receipt-vision.js';
 import {createCache} from './cache.js';
 import {createSavedData} from './saved-data.js';
@@ -19,6 +19,7 @@ startApp({
   savedData: createSavedData(cache),
   mount(hooks) {
     cache.setRequest(hooks.request);
+    if (typeof hooks.canHotReload === 'function') globalThis.__shenduCanHotReload = hooks.canHotReload;
     installShell({...hooks, mountCache:link=>mountCacheSettings(link,cache)});
   },
   overview: renderOverview,

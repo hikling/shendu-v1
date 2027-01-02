@@ -1,4 +1,4 @@
-import {createBrowserNavigator as sharedNavigator} from '../../shendu/public/browser-navigation.js';
+import {createBrowserNavigator as sharedNavigator} from '../../public/browser-navigation.js';
 
 // Keep the shared URL validation, indexed back/forward stack and dirty guard.
 // Persist the previous offset on departure (the shared navigator already reads

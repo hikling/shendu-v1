@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
-import {installShell} from '../Web/shell.js';
+import {installShell} from '../../shendu/iphone/web/shell.js';
 
 const {JSDOM} = createRequire(new URL('../../shendu/package.json', import.meta.url))('jsdom');
 const settle = () => new Promise(resolve => setImmediate(resolve));

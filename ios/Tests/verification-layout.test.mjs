@@ -26,7 +26,7 @@ function verification(t, type, width) {
       return rule.conditionText === 'screen' || (max && width <= Number(max[1])) ? rulesForScreen(rule.cssRules) : [];
     });
   }
-  for (const path of ['../../shendu/public/workspace-pages.css', '../Web/compact.css', '../Web/mobile-ui.css', '../Web/phone-pages.css']) {
+  for (const path of ['../../shendu/public/workspace-pages.css', '../../shendu/iphone/web/compact.css', '../../shendu/iphone/web/mobile-ui.css', '../../shendu/iphone/web/phone-pages.css']) {
     const tag = doc.createElement('style');
     tag.textContent = readFileSync(new URL(path, import.meta.url), 'utf8');
     doc.head.append(tag);

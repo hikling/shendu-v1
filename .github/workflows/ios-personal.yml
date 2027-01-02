@@ -4,6 +4,8 @@ on:
     branches: [main, codex/ios-personal-ipa]
     paths:
       - 'ios/**'
+      - 'shendu/iphone/**'
+      - 'shendu/scripts/build-iphone-client.mjs'
       - 'shendu/public/**'
       - 'shendu/ui/**'
       - 'shendu/package*.json'
@@ -11,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: personal-iphone-${{ github.ref }}
@@ -49,4 +51,36 @@ jobs:
           path: ${{ runner.temp }}/package/Shendu-iPhone-unsigned.ipa*
           if-no-files-found: error
           compression-level: 0
-          retention-days: 3
+          retention-days: 7
+      - name: Publish carrier IPA to GitHub Releases
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          ipa="$RUNNER_TEMP/package/Shendu-iPhone-unsigned.ipa"
+          sum="$RUNNER_TEMP/package/Shendu-iPhone-unsigned.ipa.sha256"
+          test -s "$ipa" && test -s "$sum"
+          (cd "$RUNNER_TEMP/package" && shasum -a 256 -c Shendu-iPhone-unsigned.ipa.sha256)
+
+          carrier_tag="iphone-carrier"
+          carrier_title="慎独 · iPhone 载体客户端 1.2.0（安装一次，云端自动同步）"
+          carrier_notes="安装一次即可长期使用的 iPhone 载体版未签名 IPA（1.2.0 / 构建 22）。首次连接或登录你的慎独 HTTPS 服务器时，会自动拉取经 SHA-256 校验的最新界面与识别脚本并缓存在手机本地；后续云端服务器升级无需重新下载或重签 IPA。"
+          if gh release view "$carrier_tag" >/dev/null 2>&1; then
+            gh release upload "$carrier_tag" "$ipa" "$sum" --clobber
+            gh release edit "$carrier_tag" --draft=false --latest=false --title "$carrier_title" --notes "$carrier_notes"
+          else
+            gh release create "$carrier_tag" "$ipa" "$sum" \
+              --target "$COMMIT" --title "$carrier_title" --notes "$carrier_notes" --latest=false
+          fi
+
+          tree="$(git rev-parse HEAD:shendu)"
+          deploy_tag="deploy-$tree"
+          if gh release view "$deploy_tag" >/dev/null 2>&1; then
+            is_draft="$(gh release view "$deploy_tag" --json isDraft --jq '.isDraft')"
+            if [ "$is_draft" = "false" ]; then
+              gh release upload "$deploy_tag" "$ipa" "$sum" --clobber
+            fi
+          fi

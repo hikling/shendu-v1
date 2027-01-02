@@ -4,7 +4,7 @@ import test from 'node:test';
 import {JSDOM} from './dom.mjs';
 
 const styles = ['mobile-ui', 'phone-reviews', 'phone-finance', 'appearance', 'card-glass']
-  .map(name => readFileSync(new URL('../Web/' + name + '.css', import.meta.url), 'utf8')).join('\n');
+  .map(name => readFileSync(new URL('../../shendu/iphone/web/' + name + '.css', import.meta.url), 'utf8')).join('\n');
 
 test('summaries and review questions use neutral glass while list cards retain their washes', t => {
   const {window} = new JSDOM(`<body class="sd-surface"><div id="app"><main id="main-content">

@@ -1,4 +1,4 @@
-import {inspectReceiptImage, RECEIPT_LIMITS, resolveReceiptUrls} from '../../shendu/public/receipt-client.js';
+import {inspectReceiptImage, RECEIPT_LIMITS, resolveReceiptUrls} from '../../public/receipt-client.js';
 
 const key=id=>'image:'+id;
 const maxBytes=RECEIPT_LIMITS.imageBytes;

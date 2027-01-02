@@ -1,4 +1,4 @@
-import {overviewDateParts, overviewRecordExcerpt} from '../../shendu/public/overview-reel.js';
+import {overviewDateParts, overviewRecordExcerpt} from '../../public/overview-reel.js';
 import {horizonLabel, recapPalette, recapScene, sceneDefinitions} from './recap-scenes.js';
 
 // Reuse the overview's verified selection, including its period de-duplication.

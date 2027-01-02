@@ -4,7 +4,7 @@ import test from 'node:test';
 import {JSDOM} from './dom.mjs';
 import {mountFinanceAnnualPage, mountFinancePage} from '../../shendu/public/finance-ui.js';
 
-const css = readFileSync(new URL('../Web/phone-finance.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../../shendu/iphone/web/phone-finance.css', import.meta.url), 'utf8');
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const entry = (id, date, amountCents) => ({
   id, date, amountCents, kind: 'expense', purpose: '午餐', version: 1, receiptIds: []

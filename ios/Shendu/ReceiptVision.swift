@@ -20,14 +20,20 @@ enum ReceiptReader {
         let lines: [Line]
     }
 
+    struct Options: Sendable {
+        var invertThreshold: Int = 155
+        var pad: Int = 16
+        var minTextHeight: Float = 0.006
+    }
+
     // Keep the second read independent from the full-page scale. A small or
     // dark/colored amount line gets a clean padded dark-on-light grayscale render
     // in memory, never a file.
-    private static func enlargedLine(_ part: CGImage) -> CGImage {
+    private static func enlargedLine(_ part: CGImage, options: Options) -> CGImage {
         let scale = max(1, min(4, 144 / CGFloat(part.height), 1400 / CGFloat(part.width)))
         let innerW = max(1, Int(CGFloat(part.width) * scale))
         let innerH = max(1, Int(CGFloat(part.height) * scale))
-        let pad = 16
+        let pad = options.pad
         let width = innerW + pad * 2, height = innerH + pad * 2
         var pixels = [UInt8](repeating: 255, count: width * height)
         guard let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8,
@@ -69,7 +75,7 @@ enum ReceiptReader {
         let low = percentile(0.02)
         let high = percentile(0.98)
         let median = percentile(0.50)
-        let invert = borderCount > 0 ? (borderSum / borderCount < 155) : (median - low < high - median)
+        let invert = borderCount > 0 ? (borderSum / borderCount < options.invertThreshold) : (median - low < high - median)
         if high - low >= 8 {
             let span = Double(high - low)
             for y in pad..<(pad + innerH) {
@@ -90,7 +96,7 @@ enum ReceiptReader {
         return context.makeImage() ?? part
     }
 
-    static func scan(_ data: Data, crop: CGRect? = nil) throws -> Scan? {
+    static func scan(_ data: Data, crop: CGRect? = nil, options: Options = Options()) throws -> Scan? {
         guard data.count <= maxBytes,
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               let type = CGImageSourceGetType(source) as String?,
@@ -103,17 +109,17 @@ enum ReceiptReader {
 
         // Apply EXIF orientation before measuring a region. Preserve the source
         // pixels of phone screenshots and bound the decode of stitched images.
-        let options: [CFString: Any] = [
+        let thumbOptions: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: min(4096, max(width, height))
         ]
-        guard var image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        guard var image = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions as CFDictionary) else { return nil }
         if let crop {
             let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
             guard bounds.contains(crop), crop.width >= 2, crop.height >= 2,
                   let part = image.cropping(to: crop.integral) else { return nil }
-            image = enlargedLine(part)
+            image = enlargedLine(part, options: options)
         }
 
         let request = VNRecognizeTextRequest()
@@ -124,7 +130,7 @@ enum ReceiptReader {
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["zh-Hans", "en-US"]
         request.usesLanguageCorrection = false
-        request.minimumTextHeight = 0.006
+        request.minimumTextHeight = options.minTextHeight
         try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
         let observations = request.results ?? []
         guard observations.count <= 300 else { return nil }
@@ -173,11 +179,22 @@ final class ReceiptVision: NSObject, WKScriptMessageHandlerWithReply {
             region = CGRect(x: box[0], y: box[1], width: box[2], height: box[3])
         }
 
+        var scanOptions = ReceiptReader.Options()
+        if let threshold = body["invertThreshold"] as? Int, (80...220).contains(threshold) {
+            scanOptions.invertThreshold = threshold
+        }
+        if let pad = body["pad"] as? Int, (4...48).contains(pad) {
+            scanOptions.pad = pad
+        }
+        if let minHeight = body["minTextHeight"] as? Double, minHeight.isFinite, (0.002...0.05).contains(minHeight) {
+            scanOptions.minTextHeight = Float(minHeight)
+        }
+
         busy = true
-        let reader = Task.detached(priority: .userInitiated) { [region] () -> Data? in
+        let reader = Task.detached(priority: .userInitiated) { [region, scanOptions] () -> Data? in
             autoreleasepool {
                 guard let data = Data(base64Encoded: image),
-                      let scan = try? ReceiptReader.scan(data, crop: region) else { return nil }
+                      let scan = try? ReceiptReader.scan(data, crop: region, options: scanOptions) else { return nil }
                 return try? JSONEncoder().encode(scan)
             }
         }

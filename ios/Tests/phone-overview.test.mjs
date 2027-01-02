@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {JSDOM} from './dom.mjs';
 import {overviewVerifiedRecords} from '../../shendu/public/overview-reel.js';
-import {phoneRecapGroups, createPhoneRecaps} from '../Web/phone-overview.js';
+import {phoneRecapGroups, createPhoneRecaps} from '../../shendu/iphone/web/phone-overview.js';
 
 const types = {
   daily: {label: '每日复盘'}, decision: {label: '重大决策'}, weekly: {label: '每周复盘'},
@@ -159,7 +159,7 @@ test('daily overview cards match history geometry and defer summary reads to mis
   // jsdom parses media conditions but needs screen rules explicitly enabled.
   for (const file of ['mobile-ui.css', 'phone-pages.css']) {
     const style = document.createElement('style');
-    style.textContent = await readFile(new URL('../Web/' + file, import.meta.url), 'utf8');
+    style.textContent = await readFile(new URL('../../shendu/iphone/web/' + file, import.meta.url), 'utf8');
     document.head.append(style);
     style.textContent = [...style.sheet.cssRules].filter(rule => rule.conditionText === 'screen')
       .flatMap(rule => [...rule.cssRules].map(child => child.cssText)).join('\n');

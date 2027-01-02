@@ -1,3 +1,3 @@
-import {startApp} from './app.js?v=1.1.21-ocr2';
+import {startApp} from './app.js?v=1.1.22-ota1';
 
 startApp();

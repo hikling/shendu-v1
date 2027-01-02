@@ -155,3 +155,70 @@ func checkDeviceCache(root: URL, preferences: UserDefaults, site: URL) throws {
 
 try checkDeviceCache(root: folder.appendingPathComponent("cache"), preferences: store, site: origin)
 print("Encrypted cache checks passed: binding, relaunch, tampering, LRU and logout.")
+
+func checkClientBundleStore(root: URL, site: URL) throws {
+    let otherSite = URL(string: "https://other.example.invalid/")!
+    precondition(ClientBundleStore.endpoint("manifest.json", origin: site)?.absoluteString ==
+                 "https://journal.example.invalid/iphone-client/manifest.json")
+    precondition(ClientBundleStore.endpoint("../secret", origin: site) == nil)
+    precondition(ClientBundleStore.endpoint("a/b", origin: site) == nil)
+
+    let files: [String: Data] = [
+        "Client.js": Data((String(repeating: "/* padding */", count: 25) +
+                           "style.id='shendu-client';document.documentElement.dataset.shenduClient='iphone';").utf8),
+        "Fluid.js": Data("(() => { /* fluid */ })();\n".utf8),
+        "GlassChrome.js": Data("(() => { /* glass */ })();\n".utf8),
+        "Rules.json": Data("[{\"trigger\":{\"url-filter\":\"^https://[^/]+/desktop[.]js$\"},\"action\":{\"type\":\"block\"}}]".utf8),
+        "Viewport.js": Data("(() => { /* viewport */ })();\n".utf8)
+    ]
+    var specs = [String: [String: Any]]()
+    var summary = ""
+    for name in ClientResources.requiredFiles {
+        let data = files[name]!
+        let digest = ClientBundleStore.sha256Hex(data)
+        specs[name] = ["bytes": data.count, "sha256": digest]
+        summary += "\(name):\(digest)\n"
+    }
+    let bundleHash = ClientBundleStore.sha256Hex(Data(summary.utf8))
+    let manifestObj: [String: Any] = ["schema": 1, "bundleSha256": bundleHash, "files": specs]
+    let manifestData = try JSONSerialization.data(withJSONObject: manifestObj)
+
+    let bundleStore = ClientBundleStore(root: root)
+    precondition(bundleStore.cached(for: site) == nil)
+    guard let saved = bundleStore.store(manifestData: manifestData, files: files, for: site) else {
+        fatalError("Expected valid client bundle to save")
+    }
+    precondition(saved.version == bundleHash)
+    precondition(bundleStore.cached(for: site) == saved)
+    precondition(bundleStore.cached(for: otherSite) == nil)
+
+    // Reject tampered JS bytes and purge corrupted directory automatically.
+    var badFiles = files
+    badFiles["Client.js"] = Data((String(data: files["Client.js"]!, encoding: .utf8)! + " ").utf8)
+    precondition(bundleStore.store(manifestData: manifestData, files: badFiles, for: otherSite) == nil)
+
+    // Reject non-block content rules.
+    let nonBlockRules = Data("[{\"trigger\":{\"url-filter\":\".*\"},\"action\":{\"type\":\"ignore-previous-rules\"}}]".utf8)
+    var badRuleFiles = files
+    badRuleFiles["Rules.json"] = nonBlockRules
+    var badSpecs = specs
+    let badRuleSha = ClientBundleStore.sha256Hex(nonBlockRules)
+    badSpecs["Rules.json"] = ["bytes": nonBlockRules.count, "sha256": badRuleSha]
+    let badSummary = ClientResources.requiredFiles.map { "\($0):\(badSpecs[$0]!["sha256"] as! String)\n" }.joined()
+    let badManifest = try JSONSerialization.data(withJSONObject: [
+        "schema": 1,
+        "bundleSha256": ClientBundleStore.sha256Hex(Data(badSummary.utf8)),
+        "files": badSpecs
+    ])
+    precondition(bundleStore.store(manifestData: badManifest, files: badRuleFiles, for: otherSite) == nil)
+
+    // Corrupting a file on disk invalidates the cached bundle cleanly.
+    let subdirs = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+    precondition(subdirs.count == 1)
+    try Data("corrupted".utf8).write(to: subdirs[0].appendingPathComponent("Fluid.js"))
+    precondition(bundleStore.cached(for: site) == nil)
+    precondition(!FileManager.default.fileExists(atPath: subdirs[0].path))
+}
+
+try checkClientBundleStore(root: folder.appendingPathComponent("client-bundles"), site: origin)
+print("OTA client bundle cache checks passed: SHA-256 verification, origin isolation, rule safety and corruption recovery.")

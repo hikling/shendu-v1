@@ -11,7 +11,7 @@ async function phoneDocument(t) {
   const doc = window.document;
   for (const file of ['mobile-ui.css', 'phone-palettes.css']) {
     const style = doc.createElement('style');
-    style.textContent = await readFile(new URL('../Web/' + file, import.meta.url), 'utf8');
+    style.textContent = await readFile(new URL('../../shendu/iphone/web/' + file, import.meta.url), 'utf8');
     doc.head.append(style);
     style.textContent = [...style.sheet.cssRules]
       .filter(rule => rule.conditionText === 'screen')

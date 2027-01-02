@@ -20,3 +20,4 @@ backups/
 node_modules/
 public/ui/
 public/ocr/
+public/iphone-client/

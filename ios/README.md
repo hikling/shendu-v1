@@ -2,13 +2,13 @@
 
 支持 iOS 16.0 及以上的 iPhone。安装包供个人签名使用。首次启动需要一台手机能通过 HTTPS 访问的慎独服务器。
 
-## 升级到 1.1.18（构建 20）
+## 载体客户端 1.2.0（构建 22 · 安装一次，云端热更新）
 
-[下载未签名 IPA][ipa] · [下载 SHA-256][check] · [查看中文更新说明][release]
+[下载未签名载体 IPA][ipa] · [下载 SHA-256][check] · [查看载体发布页][release]
 
-- **复盘和验证**　重开草稿后，锁定时保留当前看到的题目与指标。验证提交遇到登录失效，重新登录同一账户可继续核对，仍需手动确认。
-- **同步与备份**　恢复备份后，即使记录编号和修改时间相同，也会重读服务器正文。网络中断时保留当前内容，恢复联网后再核对。
-- **收支和截图**　切换月份或年份失败时会提示重试。打开正在预载的凭证时共用同一次读取。截图中的收支方向和金额互相矛盾时，请手动核对。
+- **一次安装，云端自动同步**　本版 IPA 作为原生载体外壳（WebKit 容器、系统液态玻璃、钥匙串加密缓存与 Apple Vision 原生文字检测）。连接并登录你的慎独 HTTPS 服务器时，App 会自动从该站点的 `/iphone-client/` 拉取经 SHA-256 完整性校验的手机端界面与业务脚本，并持久化缓存在手机本地。之后无论云端如何修改界面、记账规则或截图识别策略，只需按常规更新服务器（`sh update.sh`），手机打开或回到前台即自动同步新版并更新本地缓存，**无需再次下载或重签 IPA**。
+- **离线与兼容兜底**　手机已缓存站点界面包后，启动时若版本未变不会重复下载脚本；弱网或断网时直接使用本机已缓存的界面包与加密数据缓存打开。连接尚未提供 `/iphone-client/` 的旧版服务器时，自动回退到安装包内置的基础界面。
+- **收支和截图**　支持在「核对截图账目」弹窗内按需查看原图、上传区就近查看进度与取消、异常分级提示与已选笔数统计；加强实付金额防误识（拦截未成交商品/购物车页、消费券与额度）与防漏识（彩色单色大字、显式 `¥` 整数/一位小数、蓝底高对比度拉伸）。
 
 复盘正文保留清透玻璃，概览回看、历史复盘、行动验证和收支明细保留淡彩卡片。
 
@@ -77,7 +77,7 @@ bash ios/build.sh
 bash ios/Tests/simulator.sh
 ```
 
-第一步构建共享控件。第二步将 `ios/Web/entry.js`、专用布局和共享业务模块打包到 `ios/build/Client`，运行客户端测试并生成 `ios/build/Shendu-iPhone-unsigned.ipa` 和校验文件。第三步用临时 HTTPS 服务、示例账号和专用模拟器验证深浅外观切换、两种动效设置、原生玻璃、纪念日渐变与圆形插画、弹窗、会话保持、滑到页底后返回、输入时返回并保留草稿、保存草稿、选章、键盘输入与收起、验证按钮对齐、长列表、五个主页面的单次点按和捏合缩放。测试后删除临时模拟器，测试代码和示例记录不会打入 IPA。
+第一步构建共享控件。第二步将 `shendu/iphone/web/entry.js`、专用布局和共享业务模块打包到 `shendu/public/iphone-client`（供服务器下发 OTA 更新）与 `ios/build/Client`（供 IPA 内置兜底），运行客户端测试并生成 `ios/build/Shendu-iPhone-unsigned.ipa` 和校验文件。第三步用临时 HTTPS 服务、示例账号和专用模拟器验证深浅外观切换、两种动效设置、原生玻璃、纪念日渐变与圆形插画、弹窗、会话保持、滑到页底后返回、输入时返回并保留草稿、保存草稿、选章、键盘输入与收起、验证按钮对齐、长列表、五个主页面的单次点按和捏合缩放。测试后删除临时模拟器，测试代码和示例记录不会打入 IPA。
 
 直接用 Xcode 打开工程前，需要先完成共享控件构建并执行 `node ios/build-client.mjs`。修改界面资源后重新执行该命令。检查下载的安装包可运行以下命令。
 
@@ -89,8 +89,8 @@ python3 ios/Tests/verify_ipa.py ios/build/Shendu-iPhone-unsigned.ipa
 
 网站入口为 `shendu/public/desktop.js`。App 在用户设置的 HTTPS 站点中用 WKWebView 加载主文档，通过 WebKit 资源规则排除网站的桌面入口、旧手机入口和外部样式表，运行安装包内的界面。账号验证、API、图片、字体、备用识别资源与导出仍使用原站点及原有权限。变更 API、共享模块或入口路径时需要同时检查两个客户端。
 
-[构建记录](https://github.com/hikling/shendu-v1/actions/workflows/ios-personal.yml)中的临时 IPA 保留 3 天，模拟器截图保留 1 天。上方链接指向公开 Release 的独立附件，不受临时构建期限影响。仓库在 `main` 或 `codex/ios-personal-ipa` 收到相关更改时构建，也可手动触发。发布时应核对客户端与服务器来自同一次提交。
+[构建记录](https://github.com/hikling/shendu-v1/actions/workflows/ios-personal.yml)中的临时 IPA 保留 7 天，模拟器截图保留 1 天。上方链接固定指向公开 Release `iphone-carrier` 的长期载体安装包，同时每次构建也会附到对应的 `deploy-*` 发布页。安装 1.2.0 载体 IPA 后，日常前端与业务升级直接通过更新服务器自动下发到手机本地缓存，仅在未来改动原生 Swift 外壳时才需要重新安装 IPA。
 
-[release]: https://github.com/hikling/shendu-v1/releases/tag/deploy-0bd5ca1c01a78a74f17117d78b004c14e92f1996
-[ipa]: https://github.com/hikling/shendu-v1/releases/download/deploy-0bd5ca1c01a78a74f17117d78b004c14e92f1996/Shendu-iPhone-unsigned.ipa
-[check]: https://github.com/hikling/shendu-v1/releases/download/deploy-0bd5ca1c01a78a74f17117d78b004c14e92f1996/Shendu-iPhone-unsigned.ipa.sha256
+[release]: https://github.com/hikling/shendu-v1/releases/tag/iphone-carrier
+[ipa]: https://github.com/hikling/shendu-v1/releases/download/iphone-carrier/Shendu-iPhone-unsigned.ipa
+[check]: https://github.com/hikling/shendu-v1/releases/download/iphone-carrier/Shendu-iPhone-unsigned.ipa.sha256

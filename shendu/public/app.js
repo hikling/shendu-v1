@@ -1941,7 +1941,11 @@ function startApp(view = null) {
   view?.mount?.({
     request,
     navigate:route=>{closeHeaderMenus();attemptNavigate(()=>navigate(route))},
-    getRoute:()=>state.route
+    getRoute:()=>state.route,
+    canHotReload:()=>!state.dirty&&!state.saving&&!state.reauthOpen&&!$('#modal-root .modal')&&
+      !document.activeElement?.matches?.('input,textarea,select,[contenteditable=true]')&&
+      !$('#date-marks-workspace')?.dateMarksController?.hasUnsavedDateForm?.()&&
+      !$('#finance-workspace')?.financeController?.hasPendingDraft?.()
   });
   document.addEventListener('keydown',saveShortcut);
   bindForegroundSync();

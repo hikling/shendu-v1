@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {interpretReceipt,readDeviceReceipt} from '../Web/receipt-vision.js';
+import {interpretReceipt,readDeviceReceipt} from '../../shendu/iphone/web/receipt-vision.js';
 import {parseReceiptText} from '../../shendu/public/finance-domain.js';
 import {matchFinanceReceipts} from '../../shendu/public/finance-receipt-matching.js';
 

@@ -5,7 +5,7 @@ import {JSDOM} from './dom.mjs';
 
 const css = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const web = css('../../shendu/public/date-marks.css');
-const phone = [css('../Web/compact.css'), css('../Web/mobile-ui.css'), css('../Web/phone-pages.css')].join('\n');
+const phone = [css('../../shendu/iphone/web/compact.css'), css('../../shendu/iphone/web/mobile-ui.css'), css('../../shendu/iphone/web/phone-pages.css')].join('\n');
 
 function fixture(t, markup) {
   const {window} = new JSDOM('<body class="sd-surface">' + markup + '</body>');
@@ -66,7 +66,7 @@ test('anniversary covers use the original desktop highlights, rings and palette 
 
 test('the screen palette works even if WebKit does not recognize a transparency or forced-colors query', t => {
   const {doc, add} = fixture(t, '<div id="app"><main id="main-content"><button class="phone-recap"></button></main></div>');
-  const sheet = add(css('../Web/card-glass.css')).sheet;
+  const sheet = add(css('../../shendu/iphone/web/card-glass.css')).sheet;
   const modern = [...sheet.cssRules].find(rule => rule.conditionText?.includes('color-mix'));
   // A browser that only matches "screen" still needs the complete tint.
   const screen = [...modern.cssRules].find(rule => rule.conditionText === 'screen');
@@ -88,7 +88,7 @@ test('the screen palette works even if WebKit does not recognize a transparency 
 
 test('the single card wash and recap scenery soften together in dark mode', t => {
   const {add} = fixture(t, '');
-  const sheet = add([css('../Web/card-glass.css'), phone, css('../Web/appearance.css')].join('\n')).sheet;
+  const sheet = add([css('../../shendu/iphone/web/card-glass.css'), phone, css('../../shendu/iphone/web/appearance.css')].join('\n')).sheet;
   function values(group, night = false) {
     return [...group.cssRules].flatMap(rule => {
       const dark = night || Boolean(rule.conditionText?.includes('prefers-color-scheme: dark'));

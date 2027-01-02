@@ -1,8 +1,8 @@
 // The iPhone bundle imports this entry in place of the desktop UI entry.
 // Keep the shared controls for forms, dialogs, calendars, menus and charts.
-import * as ui from '../../shendu/public/ui/shadcn.js';
+import * as ui from '../../public/ui/shadcn.js';
 import {periodIndex, tintCard} from './card-palettes.js';
-export * from '../../shendu/public/ui/shadcn.js';
+export * from '../../public/ui/shadcn.js';
 
 function prepareShell(shell) {
   const header = shell.querySelector('#site-header');

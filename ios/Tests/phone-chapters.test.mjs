@@ -5,7 +5,7 @@ import {JSDOM} from './dom.mjs';
 import {DAILY_STEPS, dailyPrompts} from '../../shendu/public/daily-flow.js';
 import {EXTENDED_FLOW, extendedPrompts} from '../../shendu/public/extended-flow.js';
 import {overviewDateParts} from '../../shendu/public/overview-reel.js';
-import {createReviewLayout, syncChapterActions} from '../Web/review.js';
+import {createReviewLayout, syncChapterActions} from '../../shendu/iphone/web/review.js';
 
 const source = await readFile(new URL('../../shendu/public/app.js', import.meta.url), 'utf8');
 const {window} = new JSDOM('<div id="app"></div><div id="modal-root"></div>', {
@@ -19,7 +19,7 @@ for (const key of ['window', 'document', 'HTMLElement', 'HTMLInputElement', 'HTM
 Object.defineProperty(globalThis, 'navigator', {value: window.navigator, configurable: true});
 globalThis.requestAnimationFrame = window.requestAnimationFrame.bind(window);
 globalThis.cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
-const ui = await import('../Web/client-ui.js');
+const ui = await import('../../shendu/iphone/web/client-ui.js');
 const $ = (selector, node = document) => node.querySelector(selector);
 const $$ = (selector, node = document) => [...node.querySelectorAll(selector)];
 

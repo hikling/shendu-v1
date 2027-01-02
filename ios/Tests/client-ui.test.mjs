@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from './dom.mjs';
-import {renderMarkup} from '../Web/client-ui.js';
-import {installShell} from '../Web/shell.js';
+import {renderMarkup} from '../../shendu/iphone/web/client-ui.js';
+import {installShell} from '../../shendu/iphone/web/shell.js';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 

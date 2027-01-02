@@ -341,7 +341,7 @@ test('only a short software keyboard viewport reclaims the primary dock', async 
   const doc = window.document;
   doc.getElementById('app').innerHTML = '<div class="app-shell"></div><nav class="mobile-ios-tabbar"></nav>';
   const style = doc.createElement('style');
-  style.textContent = await readFile(new URL('../Web/mobile-ui.css', import.meta.url), 'utf8');
+  style.textContent = await readFile(new URL('../../shendu/iphone/web/mobile-ui.css', import.meta.url), 'utf8');
   doc.head.append(style);
   style.textContent = [...style.sheet.cssRules].filter(rule => rule.conditionText === 'screen')
     .flatMap(rule => [...rule.cssRules].filter(child => child.selectorText?.includes('mobile-ios-tabbar:'))

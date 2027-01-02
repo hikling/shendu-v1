@@ -18,7 +18,7 @@ function sheet(t, dark) {
   </div></body>`);
   t.after(() => window.close());
   const doc = window.document;
-  for (const path of ['../../shendu/public/workspace-pages.css', '../Web/mobile-ui.css', '../Web/appearance.css']) {
+  for (const path of ['../../shendu/public/workspace-pages.css', '../../shendu/iphone/web/mobile-ui.css', '../../shendu/iphone/web/appearance.css']) {
     const tag = doc.createElement('style');
     tag.textContent = readFileSync(new URL(path, import.meta.url), 'utf8');
     doc.head.append(tag);

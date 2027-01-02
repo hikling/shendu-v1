@@ -10,6 +10,7 @@ final class CacheBridge: NSObject, WKScriptMessageHandlerWithReply, WKHTTPCookie
     private static let worker = DispatchQueue(label: "app.shendu.cache", qos: .utility)
     private weak var browser: WKWebView?
     private let origin: URL
+    private let onAuthenticated: (@MainActor () -> Void)?
     private let cache = DeviceCache()
     private let network = NWPathMonitor()
     private var active: CacheScope?
@@ -17,8 +18,9 @@ final class CacheBridge: NSObject, WKScriptMessageHandlerWithReply, WKHTTPCookie
     private var pending = 0
     private var pendingBytes = 0
 
-    init(origin: URL) {
+    init(origin: URL, onAuthenticated: (@MainActor () -> Void)? = nil) {
         self.origin = origin
+        self.onAuthenticated = onAuthenticated
         super.init()
     }
 
@@ -137,7 +139,11 @@ final class CacheBridge: NSObject, WKScriptMessageHandlerWithReply, WKHTTPCookie
             invalidate()
             return request.miss
         }
-        if request.op == .open && result as? Bool == true { active = owner }
+        if request.op == .open && result as? Bool == true {
+            let firstOpen = active == nil
+            active = owner
+            if firstOpen { onAuthenticated?() }
+        }
         return result
     }
 }

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
-import {createCache,MiB} from '../Web/cache.js';
+import {createCache,MiB} from '../../shendu/iphone/web/cache.js';
 import {installReceiptCache,loadReceiptUrls} from '../../shendu/public/receipt-client.js';
 
 const id=randomUUID(),account=randomUUID();

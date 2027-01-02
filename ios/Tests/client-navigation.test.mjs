@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from './dom.mjs';
-import {createBrowserNavigator} from '../Web/client-navigation.js';
+import {createBrowserNavigator} from '../../shendu/iphone/web/client-navigation.js';
 
 function fixture(t) {
   const {window} = new JSDOM('', {url: 'https://example.test/'});

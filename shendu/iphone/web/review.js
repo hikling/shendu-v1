@@ -1,8 +1,8 @@
-import {DAILY_STEPS, dailyStepIssues} from '../../shendu/public/daily-flow.js';
-import {EXTENDED_FLOW, extendedReviewIssues} from '../../shendu/public/extended-flow.js';
-import {overviewDateParts} from '../../shendu/public/overview-reel.js';
-import {reviewQuestions} from '../../shendu/public/review-schema.js';
-import {verificationMinimum} from '../../shendu/public/verification-policy.js';
+import {DAILY_STEPS, dailyStepIssues} from '../../public/daily-flow.js';
+import {EXTENDED_FLOW, extendedReviewIssues} from '../../public/extended-flow.js';
+import {overviewDateParts} from '../../public/overview-reel.js';
+import {reviewQuestions} from '../../public/review-schema.js';
+import {verificationMinimum} from '../../public/verification-policy.js';
 import {syncPhoneChapters} from './phone-chapters.js';
 
 const group = prompt => prompt.step ?? prompt.stage;

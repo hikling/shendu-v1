@@ -68,6 +68,8 @@ git rev-parse HEAD
 | `shendu/public/daily-calendar.js`、`verification-policy.js` | 北京日历日期处理与最早验证日期 |
 | `shendu/public/overview-reel.js`、`record-art.js` | 概览连续长卷与历史/行动配图规则 |
 | `shendu/public/assets/`、`art/`、`output/imagegen/record-library/` | 本地发布插画、生成/加工说明与保留的原始成品 |
+| `shendu/iphone/`、`shendu/scripts/build-iphone-client.mjs` | iPhone 端界面与业务层源码，随服务器构建到 `public/iphone-client/` 供载体 IPA 自动拉取缓存 |
+| `ios/` | iPhone 原生载体工程（WebKit 容器、液态玻璃、钥匙串缓存、Apple Vision 及本地界面包校验缓存） |
 | `install.sh`、`shendu/scripts/install.sh`、`update.sh` | 仓库入口、安装与更新；后两者在 `shendu/scripts/` |
 | `shendu/scripts/prepare-image.sh`、`site-backup.sh`、`admin-cli.mjs` | 镜像准备、加密快照与离线管理工具 |
 | `shendu/compose.yaml`、`Dockerfile`、`Caddyfile` | 生产容器、构建与 HTTPS 反向代理 |

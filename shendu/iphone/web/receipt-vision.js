@@ -1,5 +1,5 @@
-import {setDeviceReceiptRecognizer} from '../../shendu/public/receipt-client.js';
-import {parseMoneyExpression,formatFinanceMoney,RECEIPT_NON_AMOUNT_FIELD,isUnsettledReceipt} from '../../shendu/public/finance-domain.js';
+import {setDeviceReceiptRecognizer} from '../../public/receipt-client.js';
+import {parseMoneyExpression,formatFinanceMoney,RECEIPT_NON_AMOUNT_FIELD,isUnsettledReceipt} from '../../public/finance-domain.js';
 
 const PAYMENT = /(?:支付|付款|扣款|交易|转账|收款|退款)(?:成功|完成|详情|时间)|已(?:支付|付款|扣款)|订单已完成|账单详情|微信支付|支付宝|云闪付|payment(?:successful|complete)/i;
 const FAILED = /等待(?:买家)?付款|待支付|待付款|未(?:付款|支付)|(?:支付|付款|扣款|转账|交易|收款|退款)(?:失败|超时|中(?!心)|已?关闭|已?取消)|订单已?(?:关闭|取消)|已取消|处理中|payment(?:failed|pending|cancelled)/i;

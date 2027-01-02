@@ -8,6 +8,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var cache: CacheBridge?
     private var downloads: DownloadPresenter?
     private var setup: ConnectionController?
+    private let bundleStore = ClientBundleStore()
     private let fluidSource = Bundle.main.url(forResource: "Fluid", withExtension: "js").flatMap {
         try? String(contentsOf: $0, encoding: .utf8)
     }
@@ -16,11 +17,19 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         return try? String(contentsOf: url, encoding: .utf8)
     }
 
-    private lazy var clientSource = BrowserController.resource("Client")
-    private lazy var viewportSource = BrowserController.resource("Viewport")
-    private lazy var chromeSource = BrowserController.resource("GlassChrome")
-    private lazy var rulesSource = BrowserController.resource("Rules", "json")
-    private var clientRules: WKContentRuleList?
+    private lazy var embeddedResources: ClientResources? = {
+        guard let client = BrowserController.resource("Client"),
+              let viewport = BrowserController.resource("Viewport"),
+              let chrome = BrowserController.resource("GlassChrome"),
+              let rules = BrowserController.resource("Rules", "json"),
+              let fluid = fluidSource else { return nil }
+        return ClientResources(version: "embedded", client: client, rules: rules,
+                               viewport: viewport, chrome: chrome, fluid: fluid)
+    }()
+    private var activeResources: ClientResources?
+    private var compiledRules: [String: WKContentRuleList] = [:]
+    private var connectTicket = UUID()
+    private var refreshingBundle = false
 
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let recovery = UIStackView()
@@ -32,6 +41,10 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         spinner.color = Palette.teal
         spinner.hidesWhenStopped = true
         configureRecovery()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(willEnterForeground),
+            name: UIApplication.willEnterForegroundNotification, object: nil
+        )
 
         if let saved = Connection.saved() { connect(saved) } else { presentSettings() }
     }
@@ -66,34 +79,21 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         UIAccessibility.post(notification: .screenChanged, argument: nil)
     }
 
-    private func applyMode(_ enabled: Bool, to controller: WKUserContentController) {
-        guard let viewportSource, let clientSource else { return }
+    private func applyMode(_ enabled: Bool, resources: ClientResources, to controller: WKUserContentController) {
         controller.removeAllUserScripts()
-        controller.addUserScript(WKUserScript(source: viewportSource, injectionTime: .atDocumentStart,
+        controller.addUserScript(WKUserScript(source: resources.viewport, injectionTime: .atDocumentStart,
                                               forMainFrameOnly: true))
-        controller.addUserScript(WKUserScript(source: clientSource, injectionTime: .atDocumentEnd,
+        controller.addUserScript(WKUserScript(source: resources.client, injectionTime: .atDocumentEnd,
                                               forMainFrameOnly: true))
-        if let chromeSource {
-            controller.addUserScript(WKUserScript(source: chromeSource, injectionTime: .atDocumentEnd,
-                                                  forMainFrameOnly: true, in: .defaultClient))
-        }
-        if enabled, let fluidSource {
-            controller.addUserScript(WKUserScript(source: fluidSource, injectionTime: .atDocumentStart,
+        controller.addUserScript(WKUserScript(source: resources.chrome, injectionTime: .atDocumentEnd,
+                                              forMainFrameOnly: true, in: .defaultClient))
+        if enabled {
+            controller.addUserScript(WKUserScript(source: resources.fluid, injectionTime: .atDocumentStart,
                                                   forMainFrameOnly: true))
         }
     }
 
-    private func connect(_ choice: Connection) {
-        if let page, let previous = connection, previous.origin == choice.origin,
-           previous.smooth != choice.smooth, let fluidSource {
-            // Do not navigate or recreate mounted inputs when only changing appearance.
-            applyMode(choice.smooth, to: page.configuration.userContentController)
-            let restore = "window.dispatchEvent(new Event('shendu:restore-effects'));"
-            page.evaluateJavaScript(choice.smooth ? fluidSource : restore, completionHandler: nil)
-            connection = choice
-            if recovery.isHidden && !spinner.isAnimating { choice.remember() }
-            return
-        }
+    private func teardownWebView(purgeCache: Bool) {
         page?.navigationDelegate = nil
         page?.uiDelegate = nil
         page?.stopLoading()
@@ -103,28 +103,60 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         for name in [CacheBridge.name, ReceiptVision.name] {
             page?.configuration.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
         }
-        cache?.detach(purge: connection?.origin != choice.origin)
+        cache?.detach(purge: purgeCache)
         cache = nil
         chrome?.detach()
         chrome = nil
         page?.removeFromSuperview()
         page = nil
         downloads?.cancelAll()
+    }
+
+    private func connect(_ choice: Connection) {
+        if let page, let previous = connection, previous.origin == choice.origin,
+           previous.smooth != choice.smooth, let resources = activeResources {
+            // Do not navigate or recreate mounted inputs when only changing appearance.
+            applyMode(choice.smooth, resources: resources, to: page.configuration.userContentController)
+            let restore = "window.dispatchEvent(new Event('shendu:restore-effects'));"
+            page.evaluateJavaScript(choice.smooth ? resources.fluid : restore, completionHandler: nil)
+            connection = choice
+            if recovery.isHidden && !spinner.isAnimating { choice.remember() }
+            return
+        }
+        teardownWebView(purgeCache: connection?.origin != choice.origin)
         connection = choice
+        let ticket = UUID()
+        connectTicket = ticket
+        recovery.isHidden = true
+        spinner.startAnimating()
+        let hasCached = bundleStore.cached(for: choice.origin) != nil
+        let syncTimeout: TimeInterval = hasCached ? 4.0 : 12.0
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let synced = await self.bundleStore.sync(origin: choice.origin, timeout: syncTimeout)
+            guard self.connectTicket == ticket, self.connection == choice else { return }
+            guard let resources = synced?.resources ?? self.embeddedResources else {
+                self.fail("缺少显示资源，请重新安装客户端。")
+                return
+            }
+            self.mountWebView(for: choice, resources: resources, ticket: ticket)
+        }
+    }
+
+    private func mountWebView(for choice: Connection, resources: ClientResources, ticket: UUID) {
+        activeResources = resources
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.ignoresViewportScaleLimits = false
-        guard let rulesSource, clientSource != nil, viewportSource != nil, fluidSource != nil else {
-            fail("缺少显示资源，请重新安装客户端。")
-            return
-        }
-        applyMode(choice.smooth, to: config.userContentController)
+        applyMode(choice.smooth, resources: resources, to: config.userContentController)
         let material = GlassChrome(origin: choice.origin) { [weak self] webView in
             self?.clientReady(webView)
         }
         config.userContentController.addScriptMessageHandler(material, contentWorld: .defaultClient,
                                                              name: GlassChrome.name)
-        let storage = CacheBridge(origin: choice.origin)
+        let storage = CacheBridge(origin: choice.origin) { [weak self] in
+            self?.checkBundleUpdateInBackground()
+        }
         let vision = ReceiptVision(origin: choice.origin)
         config.userContentController.addScriptMessageHandler(storage, contentWorld: .page, name: CacheBridge.name)
         config.userContentController.addScriptMessageHandler(vision, contentWorld: .page, name: ReceiptVision.name)
@@ -153,22 +185,67 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         material.attach(above: browser)
         recovery.isHidden = true
         spinner.startAnimating()
-        if let clientRules {
-            load(browser, origin: choice.origin, rules: clientRules)
+        let ruleKey = resources.rulesIdentifier
+        if let existingRules = compiledRules[ruleKey] {
+            load(browser, origin: choice.origin, rules: existingRules)
             return
         }
         // Compile the asset list before the first navigation. A second page
         // controller from an older installation must never bind these inputs.
         WKContentRuleListStore.default().compileContentRuleList(
-            forIdentifier: "ShenduClient-1.1", encodedContentRuleList: rulesSource
+            forIdentifier: ruleKey, encodedContentRuleList: resources.rules
         ) { [weak self, weak browser] rules, _ in
-            guard let self, let browser, self.page === browser else { return }
+            guard let self, let browser, self.connectTicket == ticket, self.page === browser else { return }
             guard let rules else {
                 self.fail("无法准备客户端界面，请重试或重新安装。")
                 return
             }
-            self.clientRules = rules
+            self.compiledRules[ruleKey] = rules
             self.load(browser, origin: choice.origin, rules: rules)
+        }
+    }
+
+    @objc private func willEnterForeground() {
+        checkBundleUpdateInBackground()
+    }
+
+    private func checkBundleUpdateInBackground() {
+        guard !refreshingBundle, setup == nil, presentedViewController == nil,
+              !spinner.isAnimating, recovery.isHidden,
+              let choice = connection, let currentBrowser = page else { return }
+        let previousVersion = activeResources?.version
+        let ticket = connectTicket
+        refreshingBundle = true
+        Task { @MainActor [weak self, weak currentBrowser] in
+            guard let self else { return }
+            defer { self.refreshingBundle = false }
+            guard let synced = await self.bundleStore.sync(origin: choice.origin, timeout: 6.0),
+                  self.connectTicket == ticket,
+                  self.connection == choice,
+                  let currentBrowser,
+                  self.page === currentBrowser,
+                  self.setup == nil,
+                  self.presentedViewController == nil,
+                  synced.resources.version != previousVersion else {
+                return
+            }
+            let updatedResources = synced.resources
+            let probe = "typeof window.__shenduCanHotReload === 'function' ? Boolean(window.__shenduCanHotReload()) : Boolean(document.querySelector('#auth-form'))"
+            currentBrowser.evaluateJavaScript(probe) { [weak self, weak currentBrowser] result, _ in
+                guard let self, let currentBrowser,
+                      self.connectTicket == ticket,
+                      self.connection == choice,
+                      self.page === currentBrowser,
+                      self.setup == nil,
+                      self.presentedViewController == nil,
+                      result as? Bool == true else {
+                    return
+                }
+                self.teardownWebView(purgeCache: false)
+                let nextTicket = UUID()
+                self.connectTicket = nextTicket
+                self.mountWebView(for: choice, resources: updatedResources, ticket: nextTicket)
+            }
         }
     }
 

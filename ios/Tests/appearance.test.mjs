@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {JSDOM} from './dom.mjs';
 
-const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+const read = file => readFileSync(new URL(file.startsWith('Web/') ? '../../shendu/iphone/web/' + file.slice(4) : '../' + file, import.meta.url), 'utf8');
 const appearance = read('Web/appearance.css');
 const paper = JSON.parse(read('Shendu/Assets.xcassets/Paper.colorset/Contents.json')).colors;
 
