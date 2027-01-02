@@ -1,3 +1,5 @@
+import {resolveLocalAsset} from './local-assets.js';
+
 const tabs = [
   ['overview', '概览', '<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2.2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2.2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2.2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2.2"/>'],
   ['finance', '收支', '<rect x="3" y="5.5" width="18" height="13.5" rx="3"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1.25" fill="currentColor" stroke="none"/>'],
@@ -108,9 +110,9 @@ function mountWorkspace(page, route, navigate, mountCache) {
     link.className = 'settings-menu-item iphone-settings';
     link.href = '/.shendu/iphone-settings';
     link.innerHTML = `<span class="workspace-setting-copy"><strong>服务器与显示设置</strong>
-      <small>连接地址与流畅模式</small><span class="workspace-setting-enter" aria-hidden="true"></span></span>
+      <small>连接地址、离线资源包与流畅模式</small><span class="workspace-setting-enter" aria-hidden="true"></span></span>
       <span class="workspace-art workspace-setting-art" aria-hidden="true"><span class="workspace-art-paper"></span>
-        <img src="/assets/workspace/settings.webp" alt="" width="800" height="800" draggable="false"></span>`;
+        <img src="${resolveLocalAsset('/assets/workspace/settings.webp')}" alt="" width="800" height="800" draggable="false"></span>`;
     menu.prepend(link);
     mountCache?.(link);
   }

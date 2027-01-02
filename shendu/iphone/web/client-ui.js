@@ -2,6 +2,7 @@
 // Keep the shared controls for forms, dialogs, calendars, menus and charts.
 import * as ui from '../../public/ui/shadcn.js';
 import {periodIndex, tintCard} from './card-palettes.js';
+import {hasLocalAsset, resolveLocalAsset} from './local-assets.js';
 export * from '../../public/ui/shadcn.js';
 
 function prepareShell(shell) {
@@ -25,11 +26,12 @@ function prepareShell(shell) {
   }
 }
 
-// The website already serves versioned assets as immutable. Only version
-// built-in illustrations, never user input, blob previews or signed URLs.
+// Hydrate built-in illustrations directly from the local iPhone offline pack
+// when available; otherwise fall back to immutable versioned site URLs.
 export function cacheIllustrations(html) {
   if (typeof html!=='string' || !html.includes('/assets/')) return html;
-  return html.replace(/(<img\b[^<>]*?\bsrc=["']\/assets\/[\w./-]+\.(?:webp|png|jpg|svg))(["'])/gi,'$1?v=iphone-1.1.7$2');
+  return html.replace(/(<img\b[^<>]*?\bsrc=["'])(\/assets\/[\w./-]+\.(?:webp|png|jpg|svg))(?:\?[^"'<>]*)?(["'])/gi,
+    (_, prefix, assetPath, quote) => prefix + (hasLocalAsset(assetPath) ? resolveLocalAsset(assetPath) : assetPath + '?v=iphone-1.2.1') + quote);
 }
 
 // The shared date renderer owns the calendar and the formatted count.

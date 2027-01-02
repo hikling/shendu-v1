@@ -218,6 +218,73 @@ func checkClientBundleStore(root: URL, site: URL) throws {
     try Data("corrupted".utf8).write(to: subdirs[0].appendingPathComponent("Fluid.js"))
     precondition(bundleStore.cached(for: site) == nil)
     precondition(!FileManager.default.fileExists(atPath: subdirs[0].path))
+
+    // Verify v2 single-stream SHENDUPK offline pack (scripts + illustrations).
+    let sampleAsset = Data([0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00,
+                            0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20,
+                            0x04, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04])
+    let assetPath = "/assets/daily/journal.webp"
+    let assetSha = ClientBundleStore.sha256Hex(sampleAsset)
+    var payload = Data()
+    var scriptList = [[String: Any]]()
+    var packSummary = ""
+    for name in ClientResources.requiredFiles {
+        let raw = files[name]!
+        let sha = ClientBundleStore.sha256Hex(raw)
+        scriptList.append(["name": name, "offset": payload.count, "bytes": raw.count, "sha256": sha])
+        payload.append(raw)
+        packSummary += "script:\(name):\(sha)\n"
+    }
+    let assetList: [[String: Any]] = [[
+        "path": assetPath,
+        "mime": "image/webp",
+        "offset": payload.count,
+        "bytes": sampleAsset.count,
+        "sha256": assetSha
+    ]]
+    payload.append(sampleAsset)
+    packSummary += "asset:\(assetPath):\(assetSha)\n"
+    let v2BundleHash = ClientBundleStore.sha256Hex(Data(packSummary.utf8))
+    let headerData = try JSONSerialization.data(withJSONObject: [
+        "schema": 2,
+        "bundleSha256": v2BundleHash,
+        "payloadBytes": payload.count,
+        "scripts": scriptList,
+        "assets": assetList
+    ])
+    var packData = Data("SHENDUPK".utf8)
+    let hlen = UInt32(headerData.count)
+    packData.append(contentsOf: [
+        UInt8((hlen >> 24) & 0xff),
+        UInt8((hlen >> 16) & 0xff),
+        UInt8((hlen >> 8) & 0xff),
+        UInt8(hlen & 0xff)
+    ])
+    packData.append(headerData)
+    packData.append(payload)
+    let packSha = ClientBundleStore.sha256Hex(packData)
+    let versionData = try JSONSerialization.data(withJSONObject: [
+        "schema": 2,
+        "bundleSha256": v2BundleHash,
+        "packFile": "bundle.pack",
+        "packBytes": packData.count,
+        "packSha256": packSha,
+        "scriptCount": ClientResources.requiredFiles.count,
+        "assetCount": 1
+    ])
+    guard let savedPack = bundleStore.storePack(versionData: versionData, packData: packData, for: site) else {
+        fatalError("Expected valid v2 offline pack to save")
+    }
+    precondition(savedPack.version == v2BundleHash && savedPack.hasOfflineAssets)
+    precondition(bundleStore.cached(for: site) == savedPack)
+    guard let loadedAssets = bundleStore.loadOfflineAssets(for: site),
+          loadedAssets[assetPath]?["mime"] == "image/webp",
+          loadedAssets[assetPath]?["base64"] == sampleAsset.base64EncodedString() else {
+        fatalError("Expected offline illustration to load from verified pack")
+    }
+    var tamperedPack = packData
+    tamperedPack[tamperedPack.count - 1] ^= 0xff
+    precondition(bundleStore.storePack(versionData: versionData, packData: tamperedPack, for: otherSite) == nil)
 }
 
 try checkClientBundleStore(root: folder.appendingPathComponent("client-bundles"), site: origin)

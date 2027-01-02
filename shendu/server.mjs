@@ -1682,9 +1682,9 @@ function staticFile(req, res, pathname) {
   const file = resolve(PUBLIC_DIR, relative);
   if (!file.startsWith(`${PUBLIC_DIR}${sep}`) || !existsSync(file)) return false;
   const info=statSync(file);if(info.isDirectory())return false;
-  const types = { '.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.wasm':'application/wasm','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ico':'image/x-icon','.ttf':'font/ttf','.woff2':'font/woff2' };
+  const types = { '.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.pack':'application/octet-stream','.wasm':'application/wasm','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ico':'image/x-icon','.ttf':'font/ttf','.woff2':'font/woff2' };
   const isHtml = extname(file) === '.html';
-  const noCache = isHtml || pathname === '/iphone-client/manifest.json';
+  const noCache = isHtml || pathname === '/iphone-client/manifest.json' || pathname === '/iphone-client/version.json';
   const versioned = !noCache && /[?&]v=/.test(String(req.url || ''));
   res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Content-Length':info.size, 'Cache-Control': noCache ? 'no-cache' : versioned ? 'public, max-age=31536000, immutable' : 'public, max-age=3600' });
   if(req.method==='HEAD')res.end();else createReadStream(file).on('error',()=>{if(!res.headersSent)res.writeHead(500);res.destroy()}).pipe(res);return true;

@@ -66,4 +66,16 @@ for(const name of ['Client.js','Fluid.js','GlassChrome.js','Rules.json','Viewpor
   assert.equal(bytes.byteLength,spec.bytes,`iPhone client asset size differs: ${name}`);
   assert.equal(createHash('sha256').update(bytes).digest('hex'),spec.sha256,`iPhone client asset hash differs: ${name}`);
 }
+const iphoneVersionRes=await fetch(new URL('/iphone-client/version.json',base));
+assert.equal(iphoneVersionRes.status,200,'iPhone client v2 version.json must be served');
+assert.match(iphoneVersionRes.headers.get('cache-control')||'',/no-cache/,'iPhone client version.json must not be cached stale');
+const iphoneVersion=await iphoneVersionRes.json();
+assert.equal(iphoneVersion.schema,2);
+assert.ok(iphoneVersion.assetCount>=120,'iPhone offline pack must include all built-in illustrations');
+const iphonePackRes=await fetch(new URL(`/iphone-client/${iphoneVersion.packFile}?v=${iphoneVersion.packSha256}`,base));
+assert.equal(iphonePackRes.status,200,'iPhone offline bundle.pack must be served');
+assert.equal(Number(iphonePackRes.headers.get('content-length')),iphoneVersion.packBytes,'iPhone bundle.pack Content-Length must match version.json');
+const packBytes=Buffer.from(await iphonePackRes.arrayBuffer());
+assert.equal(packBytes.byteLength,iphoneVersion.packBytes,'iPhone bundle.pack byte length must match');
+assert.equal(createHash('sha256').update(packBytes).digest('hex'),iphoneVersion.packSha256,'iPhone bundle.pack sha256 must match');
 console.log('Health, HTML, browser navigation, date marks, finance modules, local shadcn resources, iPhone OTA bundle and packaged OCR assets passed.');

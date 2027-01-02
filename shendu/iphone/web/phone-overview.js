@@ -1,5 +1,6 @@
 import {overviewDateParts, overviewRecordExcerpt} from '../../public/overview-reel.js';
 import {horizonLabel, recapPalette, recapScene, sceneDefinitions} from './recap-scenes.js';
+import {resolveLocalAsset} from './local-assets.js';
 
 // Reuse the overview's verified selection, including its period de-duplication.
 // Daily, 90-day and decision dates are civil days. Week/month/year keys are not, so use
@@ -43,6 +44,9 @@ const arrows = `<svg class="phone-recap-arrows" aria-hidden="true" width="29" he
   <path d="M2 2l4 3.5L2 9"/><path d="M12 2l4 3.5L12 9"/><path d="M22 2l4 3.5L22 9"/>
 </svg>`;
 
+const INITIAL_RECAP_BATCH = 16;
+const RECAP_CHUNK_SIZE = 32;
+
 export function createPhoneRecaps({records, types, artwork, formatDate, summary, esc, openModal, closeModal, openRecord}) {
   const groups = phoneRecapGroups(records);
   const root = document.createElement('div');
@@ -55,30 +59,102 @@ export function createPhoneRecaps({records, types, artwork, formatDate, summary,
     return typeof text === 'string' ? text.trim().replace(/\s+/g, ' ') : '';
   };
   const kind = (item, text) => `<span data-recap-kind="${esc(item.type)}">${esc(text)}</span>`;
-  let lastMonth;
-  root.innerHTML = groups.map(({day, items}, index) => {
-    const first = items[0], date = overviewDateParts(day), month = day.slice(0, 7);
-    const header = month === lastMonth ? '' : `<h3 class="phone-recap-month">${date ? day.slice(0, 4)+' 年 '+Number(day.slice(5, 7))+' 月' : '其他周期'}</h3>`;
-    lastMonth = month;
-    let tags;
-    if (items.length === 1) tags = kind(first, label(first, day));
-    else {
-      const kinds = [...new Set(items.map(item => item.type))];
-      tags = kinds.slice(0, 2).map(type => kind({type}, shortType(type))).join(' · ') +
-        `<small>${kinds.length > 2 ? '等 ' : ''}${items.length} 篇</small>`;
+
+  // Precompute month headings so incremental chunks produce identical DOM structure.
+  const monthHeaders = [];
+  let prevMonth;
+  for (const {day} of groups) {
+    const date = overviewDateParts(day), month = day.slice(0, 7);
+    monthHeaders.push(month === prevMonth ? '' : `<h3 class="phone-recap-month">${date ? day.slice(0, 4)+' 年 '+Number(day.slice(5, 7))+' 月' : '其他周期'}</h3>`);
+    prevMonth = month;
+  }
+
+  function renderSlice(start, end) {
+    let html = '';
+    for (let index = start; index < end; index++) {
+      const {day, items} = groups[index];
+      const first = items[0], date = overviewDateParts(day);
+      let tags;
+      if (items.length === 1) tags = kind(first, label(first, day));
+      else {
+        const kinds = [...new Set(items.map(item => item.type))];
+        tags = kinds.slice(0, 2).map(type => kind({type}, shortType(type))).join(' · ') +
+          `<small>${kinds.length > 2 ? '等 ' : ''}${items.length} 篇</small>`;
+      }
+      const when = date ? `<time datetime="${day}" aria-label="${date.full}">${Number(day.slice(5, 7))}月${Number(day.slice(8))}日<span> · ${date.weekday.replace('星期', '周')}</span></time>` : '';
+      const pic = artwork.get(first.id);
+      const {name, glass, badge} = recapPalette(groups.length - 1 - index);
+      html += monthHeaders[index] + `<button type="button" class="phone-recap" data-recap-index="${index}" data-recap-kind="${esc(first.type)}"
+          data-recap-scene="${name}" style="--card-start:${glass[0]};--card-end:${glass[1]};--badge-ink:${badge.ink};--badge-night:${badge.night}"${items.length > 1 ? ' aria-haspopup="dialog"' : ''}>
+        ${when}
+        ${horizonLabel(name, tags)}
+        <strong class="phone-recap-copy">${esc(excerpt(first))}</strong>
+        ${arrows}
+        ${pic ? recapScene(name, esc(resolveLocalAsset(pic.src))) : ''}
+      </button>`;
     }
-    const when = date ? `<time datetime="${day}" aria-label="${date.full}">${Number(day.slice(5, 7))}月${Number(day.slice(8))}日<span> · ${date.weekday.replace('星期', '周')}</span></time>` : '';
-    const pic = artwork.get(first.id);
-    const {name, glass, badge} = recapPalette(groups.length - 1 - index);
-    return header + `<button type="button" class="phone-recap" data-recap-index="${index}" data-recap-kind="${esc(first.type)}"
-        data-recap-scene="${name}" style="--card-start:${glass[0]};--card-end:${glass[1]};--badge-ink:${badge.ink};--badge-night:${badge.night}"${items.length > 1 ? ' aria-haspopup="dialog"' : ''}>
-      ${when}
-      ${horizonLabel(name, tags)}
-      <strong class="phone-recap-copy">${esc(excerpt(first))}</strong>
-      ${arrows}
-      ${pic ? recapScene(name, esc(pic.src)) : ''}
-    </button>`;
-  }).join('') + (groups.length ? sceneDefinitions(groups.length, artwork.size > 0) : '');
+    return html;
+  }
+
+  const initialCount = Math.min(groups.length, INITIAL_RECAP_BATCH);
+  root.innerHTML = renderSlice(0, initialCount) + (groups.length ? sceneDefinitions(groups.length, artwork.size > 0) : '');
+
+  let rendered = initialCount;
+  let frameTimer = 0;
+  let usingRaf = false;
+  const paints = root.querySelector('.phone-recap-paints');
+  const win = root.ownerDocument?.defaultView;
+
+  function cancelScheduled() {
+    if (!frameTimer) return;
+    if (usingRaf) win?.cancelAnimationFrame?.(frameTimer);
+    else clearTimeout(frameTimer);
+    frameTimer = 0;
+  }
+
+  function flushRemaining(all = false) {
+    cancelScheduled();
+    if (rendered >= groups.length || !paints?.parentNode) {
+      win?.removeEventListener?.('scroll', onScroll);
+      return;
+    }
+    const end = all ? groups.length : Math.min(rendered + RECAP_CHUNK_SIZE, groups.length);
+    paints.insertAdjacentHTML('beforebegin', renderSlice(rendered, end));
+    rendered = end;
+    if (rendered < groups.length) scheduleNextChunk();
+    else win?.removeEventListener?.('scroll', onScroll);
+  }
+
+  function scheduleNextChunk() {
+    if (rendered >= groups.length || frameTimer) return;
+    if (typeof win?.requestAnimationFrame === 'function') {
+      usingRaf = true;
+      frameTimer = win.requestAnimationFrame(() => {
+        frameTimer = 0;
+        flushRemaining(false);
+      });
+    } else {
+      usingRaf = false;
+      frameTimer = setTimeout(() => {
+        frameTimer = 0;
+        flushRemaining(false);
+      }, 16);
+    }
+  }
+
+  function onScroll() {
+    if (!root.isConnected) {
+      cancelScheduled();
+      win?.removeEventListener?.('scroll', onScroll);
+      return;
+    }
+    if ((win?.scrollY || 0) > 120) flushRemaining(true);
+  }
+
+  if (rendered < groups.length) {
+    win?.addEventListener?.('scroll', onScroll, {passive: true});
+    scheduleNextChunk();
+  }
 
   let sheet;
   root.addEventListener('click', event => {
@@ -107,9 +183,14 @@ export function createPhoneRecaps({records, types, artwork, formatDate, summary,
     root,
     focusRecord(id) {
       const index = groups.findIndex(group => group.items.some(item => item.id === id));
+      if (index >= rendered) flushRemaining(true);
       root.querySelector(`[data-recap-index="${index}"]`)?.focus({preventScroll: true});
     },
-    dispose() { if (sheet?.isConnected) closeModal(); }
+    dispose() {
+      cancelScheduled();
+      win?.removeEventListener?.('scroll', onScroll);
+      if (sheet?.isConnected) closeModal();
+    }
   };
 }
 

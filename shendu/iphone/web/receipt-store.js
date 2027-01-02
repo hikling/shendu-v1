@@ -7,6 +7,24 @@ const assertActive=active=>{if (!active()) throw abort()};
 const invalid=()=>Object.assign(new Error('截图未通过完整性校验，请检查备份和存储桶。'),{invalidImage:true});
 const validId=id=>/^[a-f0-9-]{36}$/i.test(id);
 
+function blobToDataUrl(blob,type) {
+  if (typeof FileReader === 'function') {
+    return new Promise((resolve,reject) => {
+      const reader = new FileReader();
+      reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(invalid());
+      reader.onerror = () => reject(reader.error || new Error('无法编码截图'));
+      reader.readAsDataURL(blob);
+    });
+  }
+  return blob.arrayBuffer().then(buffer => {
+    const data=new Uint8Array(buffer);
+    let binary='';
+    for (let offset=0;offset<data.length;offset+=8192)
+      binary+=String.fromCharCode(...data.subarray(offset,offset+8192));
+    return 'data:'+type+';base64,'+btoa(binary);
+  });
+}
+
 async function encode(buffer,type,expected) {
   if (!buffer.byteLength || buffer.byteLength>maxBytes || !['image/jpeg','image/webp'].includes(type)) throw invalid();
   try { inspectReceiptImage(buffer,type) } catch {throw invalid()}
@@ -14,11 +32,7 @@ async function encode(buffer,type,expected) {
     const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',buffer));
     if (Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')!==expected) throw invalid();
   }
-  const data=new Uint8Array(buffer);
-  let binary='';
-  for (let offset=0;offset<data.length;offset+=8192)
-    binary+=String.fromCharCode(...data.subarray(offset,offset+8192));
-  return 'data:'+type+';base64,'+btoa(binary);
+  return blobToDataUrl(new Blob([buffer],{type}),type);
 }
 
 async function download(fetchImage,url,expected,signal) {
@@ -75,7 +89,7 @@ async function* manifest(cache,days,request,current) {
   }
 }
 
-export function createReceiptStore(cache,fetchImage) {
+export function createReceiptStore(cache,fetchImage,{yieldBetweenAutoItems=false}={}) {
   let job, nextWarm=0;
   const pending=new Map(),transfers=new Set();
   function cancel(reschedule=false){
@@ -195,8 +209,8 @@ export function createReceiptStore(cache,fetchImage) {
             assertActive(current);
             try {
               const shared=pending.has(row.id);
-              const result=await once(row.id,()=>transfer(row.id,urls[row.id],hashes[row.id]||row.sha256,current,owner.controller.signal));
-              if (!result.saved) failed++;
+              const item=await once(row.id,()=>transfer(row.id,urls[row.id],hashes[row.id]||row.sha256,current,owner.controller.signal));
+              if (!item.saved) failed++;
               else if (shared) existing++;
               else saved++;
             } catch {
@@ -204,6 +218,9 @@ export function createReceiptStore(cache,fetchImage) {
               failed++;
             }
             if (current()) report?.(result('正在下载'));
+            if (!manual && yieldBetweenAutoItems && current()) {
+              await new Promise(resolve => setTimeout(resolve, 40));
+            }
           }
         }
       }

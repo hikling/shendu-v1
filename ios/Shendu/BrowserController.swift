@@ -1,11 +1,256 @@
 import UIKit
 import WebKit
 
+private final class OfflineAssetBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var loaded = false
+    private var assets: [String: [String: String]] = [:]
+    private var waiters: [([String: [String: String]]) -> Void] = []
+
+    func finish(_ value: [String: [String: String]]) {
+        lock.lock()
+        assets = value
+        loaded = true
+        let callbacks = waiters
+        waiters.removeAll()
+        lock.unlock()
+        for callback in callbacks { callback(value) }
+    }
+
+    func read(_ completion: @escaping @Sendable ([String: [String: String]]) -> Void) {
+        lock.lock()
+        if loaded {
+            let current = assets
+            lock.unlock()
+            completion(current)
+            return
+        }
+        waiters.append(completion)
+        lock.unlock()
+    }
+}
+
+/// Read-only bridge serving verified local illustrations from the cached offline
+/// pack directly into same-origin Blob ObjectURLs with zero network requests.
+@MainActor
+private final class AssetBridge: NSObject, WKScriptMessageHandlerWithReply {
+    static let name = "shenduAssets"
+    private static let worker = DispatchQueue(label: "app.shendu.assets", qos: .userInitiated)
+
+    private weak var browser: WKWebView?
+    private let origin: URL
+    private let box = OfflineAssetBox()
+
+    init(origin: URL, store: ClientBundleStore, enabled: Bool) {
+        self.origin = origin
+        super.init()
+        if enabled {
+            let box = self.box
+            Self.worker.async {
+                let loaded = store.loadOfflineAssets(for: origin) ?? [:]
+                box.finish(loaded)
+            }
+        } else {
+            box.finish([:])
+        }
+    }
+
+    func attach(to browser: WKWebView) {
+        self.browser = browser
+    }
+
+    func detach() {
+        browser = nil
+    }
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage,
+                               replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+        let frame = message.frameInfo
+        let source = frame.securityOrigin
+        guard let browser, message.webView === browser, frame.isMainFrame,
+              source.protocol == "https", source.host.lowercased() == origin.host?.lowercased(),
+              (source.port == 0 ? 443 : source.port) == (origin.port ?? 443),
+              let url = frame.request.url, url.scheme == "https", SiteURL.allows(url, origin: origin),
+              let body = message.body as? [String: Any],
+              body["op"] as? String == "all" else {
+            replyHandler([:], nil)
+            return
+        }
+        box.read { assets in
+            DispatchQueue.main.async {
+                replyHandler(assets, nil)
+            }
+        }
+    }
+}
+
+/// Lets the non-intrusive cloud-update banner apply an already downloaded
+/// and verified offline bundle without losing session cookies.
+@MainActor
+private final class BundleControlBridge: NSObject, WKScriptMessageHandlerWithReply {
+    static let name = "shenduBundle"
+    private weak var browser: WKWebView?
+    private let origin: URL
+    private let onApply: @MainActor () -> Void
+
+    init(origin: URL, onApply: @escaping @MainActor () -> Void) {
+        self.origin = origin
+        self.onApply = onApply
+        super.init()
+    }
+
+    func attach(to browser: WKWebView) {
+        self.browser = browser
+    }
+
+    func detach() {
+        browser = nil
+    }
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage,
+                               replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+        let frame = message.frameInfo
+        let source = frame.securityOrigin
+        guard let browser, message.webView === browser, frame.isMainFrame,
+              source.protocol == "https", source.host.lowercased() == origin.host?.lowercased(),
+              (source.port == 0 ? 443 : source.port) == (origin.port ?? 443),
+              let url = frame.request.url, url.scheme == "https", SiteURL.allows(url, origin: origin),
+              message.body as? String == "apply" else {
+            replyHandler(false, nil)
+            return
+        }
+        replyHandler(true, nil)
+        onApply()
+    }
+}
+
+@MainActor
+private final class BundleSyncProgressView: UIView {
+    private let titleLabel = UILabel()
+    private let stageLabel = UILabel()
+    private let progressBar = UIProgressView(progressViewStyle: .default)
+    private let detailLabel = UILabel()
+    private let percentLabel = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        accessibilityIdentifier = "bundle.sync.panel"
+
+        let material = PhoneMaterial.panel(radius: 26)
+        material.isUserInteractionEnabled = false
+        material.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(material)
+
+        let seal = UIImageView(image: UIImage(named: "Seal"))
+        seal.clipsToBounds = true
+        seal.layer.cornerRadius = 9
+        seal.layer.cornerCurve = .continuous
+        seal.translatesAutoresizingMaskIntoConstraints = false
+        seal.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        seal.heightAnchor.constraint(equalToConstant: 36).isActive = true
+
+        titleLabel.text = "正在同步本地资源包"
+        titleLabel.font = .preferredFont(forTextStyle: .headline)
+        titleLabel.adjustsFontForContentSizeCategory = true
+        titleLabel.textColor = Palette.ink
+        titleLabel.numberOfLines = 1
+
+        let header = UIStackView(arrangedSubviews: [seal, titleLabel])
+        header.axis = .horizontal
+        header.alignment = .center
+        header.spacing = 11
+
+        stageLabel.font = .preferredFont(forTextStyle: .footnote)
+        stageLabel.adjustsFontForContentSizeCategory = true
+        stageLabel.textColor = Palette.note
+        stageLabel.numberOfLines = 2
+
+        progressBar.progressTintColor = Palette.teal
+        progressBar.trackTintColor = Palette.ink.withAlphaComponent(0.12)
+        progressBar.clipsToBounds = true
+        progressBar.layer.cornerRadius = 3
+        progressBar.translatesAutoresizingMaskIntoConstraints = false
+        progressBar.heightAnchor.constraint(equalToConstant: 6).isActive = true
+
+        detailLabel.font = .monospacedDigitSystemFont(ofSize: 12.5, weight: .regular)
+        detailLabel.textColor = Palette.note
+        detailLabel.numberOfLines = 1
+
+        percentLabel.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
+        percentLabel.textColor = Palette.teal
+        percentLabel.textAlignment = .right
+        percentLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        let metrics = UIStackView(arrangedSubviews: [detailLabel, UIView(), percentLabel])
+        metrics.axis = .horizontal
+        metrics.alignment = .center
+        metrics.spacing = 8
+
+        let stack = UIStackView(arrangedSubviews: [header, stageLabel, progressBar, metrics])
+        stack.axis = .vertical
+        stack.spacing = 11
+        stack.setCustomSpacing(14, after: stageLabel)
+        stack.isLayoutMarginsRelativeArrangement = true
+        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 22, leading: 22, bottom: 20, trailing: 22)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+
+        NSLayoutConstraint.activate([
+            material.leadingAnchor.constraint(equalTo: leadingAnchor),
+            material.trailingAnchor.constraint(equalTo: trailingAnchor),
+            material.topAnchor.constraint(equalTo: topAnchor),
+            material.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func apply(_ progress: ClientSyncProgress, host: String?) {
+        switch progress.stage {
+        case .connecting:
+            stageLabel.text = host.map { "正在连接 \($0) 并读取资源清单…" } ?? "正在连接服务器并读取资源清单…"
+            progressBar.setProgress(0.04, animated: false)
+            detailLabel.text = "拉取后永久缓存于本机"
+            percentLabel.text = "准备中"
+
+        case .downloading(let received, let total):
+            stageLabel.text = "正在拉取全部代码与高清插画到本地…"
+            let recvMB = Double(received) / 1_048_576.0
+            if total > 0 {
+                let ratio = min(1.0, max(0.05, Float(received) / Float(total)))
+                progressBar.setProgress(ratio, animated: true)
+                let totalMB = Double(total) / 1_048_576.0
+                detailLabel.text = String(format: "%.1f / %.1f MB", recvMB, totalMB)
+                let pct = min(99, max(1, Int((Double(received) / Double(total) * 100.0).rounded())))
+                percentLabel.text = "\(pct)%"
+            } else {
+                progressBar.setProgress(0.5, animated: true)
+                detailLabel.text = String(format: "已下载 %.1f MB", recvMB)
+                percentLabel.text = "下载中"
+            }
+
+        case .verifying:
+            stageLabel.text = "正在校验 SHA-256 完整性并写入本机缓存…"
+            progressBar.setProgress(1.0, animated: true)
+            detailLabel.text = "日常打开将直接从本机秒开"
+            percentLabel.text = "100%"
+        }
+    }
+}
+
 final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private var connection: Connection?
     private var page: WKWebView?
     private var chrome: GlassChrome?
     private var cache: CacheBridge?
+    private var assetBridge: AssetBridge?
+    private var bundleControl: BundleControlBridge?
     private var downloads: DownloadPresenter?
     private var setup: ConnectionController?
     private let bundleStore = ClientBundleStore()
@@ -24,14 +269,19 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
               let rules = BrowserController.resource("Rules", "json"),
               let fluid = fluidSource else { return nil }
         return ClientResources(version: "embedded", client: client, rules: rules,
-                               viewport: viewport, chrome: chrome, fluid: fluid)
+                               viewport: viewport, chrome: chrome, fluid: fluid,
+                               hasOfflineAssets: false)
     }()
     private var activeResources: ClientResources?
     private var compiledRules: [String: WKContentRuleList] = [:]
     private var connectTicket = UUID()
+    private var idleCheckTask: Task<Void, Never>?
     private var refreshingBundle = false
+    private var lastVersionCheckAt = Date.distantPast
+    private var lastForceSync = false
 
     private let spinner = UIActivityIndicatorView(style: .medium)
+    private let syncCard = BundleSyncProgressView(frame: .zero)
     private let recovery = UIStackView()
     private let message = UILabel()
 
@@ -40,6 +290,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         view.backgroundColor = Palette.paper
         spinner.color = Palette.teal
         spinner.hidesWhenStopped = true
+        syncCard.isHidden = true
         configureRecovery()
         NotificationCenter.default.addObserver(
             self, selector: #selector(willEnterForeground),
@@ -55,7 +306,11 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         settings.initial = connection
         settings.onConnect = { [weak self] choice in
             self?.closeSettings()
-            self?.connect(choice)
+            self?.connect(choice, forceSync: false)
+        }
+        settings.onForceSync = { [weak self] choice in
+            self?.closeSettings()
+            self?.connect(choice, forceSync: true)
         }
         if connection != nil {
             settings.onCancel = { [weak self] in self?.closeSettings() }
@@ -94,17 +349,23 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     private func teardownWebView(purgeCache: Bool) {
+        idleCheckTask?.cancel()
+        idleCheckTask = nil
         page?.navigationDelegate = nil
         page?.uiDelegate = nil
         page?.stopLoading()
         page?.configuration.userContentController.removeScriptMessageHandler(
             forName: GlassChrome.name, contentWorld: .defaultClient
         )
-        for name in [CacheBridge.name, ReceiptVision.name] {
+        for name in [CacheBridge.name, ReceiptVision.name, AssetBridge.name, BundleControlBridge.name] {
             page?.configuration.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
         }
         cache?.detach(purge: purgeCache)
         cache = nil
+        assetBridge?.detach()
+        assetBridge = nil
+        bundleControl?.detach()
+        bundleControl = nil
         chrome?.detach()
         chrome = nil
         page?.removeFromSuperview()
@@ -112,35 +373,84 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         downloads?.cancelAll()
     }
 
-    private func connect(_ choice: Connection) {
-        if let page, let previous = connection, previous.origin == choice.origin,
+    private func connect(_ choice: Connection, forceSync: Bool = false) {
+        if !forceSync, let page, let previous = connection, previous.origin == choice.origin,
            previous.smooth != choice.smooth, let resources = activeResources {
             // Do not navigate or recreate mounted inputs when only changing appearance.
             applyMode(choice.smooth, resources: resources, to: page.configuration.userContentController)
             let restore = "window.dispatchEvent(new Event('shendu:restore-effects'));"
             page.evaluateJavaScript(choice.smooth ? resources.fluid : restore, completionHandler: nil)
             connection = choice
-            if recovery.isHidden && !spinner.isAnimating { choice.remember() }
+            if recovery.isHidden && !spinner.isAnimating && syncCard.isHidden { choice.remember() }
             return
         }
         teardownWebView(purgeCache: connection?.origin != choice.origin)
         connection = choice
+        lastForceSync = forceSync
         let ticket = UUID()
         connectTicket = ticket
         recovery.isHidden = true
-        spinner.startAnimating()
-        let hasCached = bundleStore.cached(for: choice.origin) != nil
-        let syncTimeout: TimeInterval = hasCached ? 4.0 : 12.0
+
+        // Instant zero-network launch whenever the full bundle is already cached on disk.
+        if !forceSync, let cached = bundleStore.cached(for: choice.origin) {
+            syncCard.isHidden = true
+            spinner.startAnimating()
+            mountWebView(for: choice, resources: cached, ticket: ticket)
+            return
+        }
+
+        // First-time connection for this server (or manual re-sync): stream & verify
+        // the complete offline resource pack with a visible native UIKit progress bar.
+        spinner.stopAnimating()
+        let host = choice.origin.host
+        syncCard.apply(.init(stage: .connecting), host: host)
+        syncCard.isHidden = false
+
         Task { @MainActor [weak self] in
             guard let self else { return }
-            let synced = await self.bundleStore.sync(origin: choice.origin, timeout: syncTimeout)
+            let outcome = await self.bundleStore.sync(
+                origin: choice.origin,
+                timeout: 15.0,
+                force: forceSync,
+                onProgress: { [weak self] progress in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.connectTicket == ticket, !self.syncCard.isHidden else { return }
+                        self.syncCard.apply(progress, host: host)
+                    }
+                }
+            )
             guard self.connectTicket == ticket, self.connection == choice else { return }
-            guard let resources = synced?.resources ?? self.embeddedResources else {
-                self.fail("缺少显示资源，请重新安装客户端。")
-                return
+            self.syncCard.isHidden = true
+
+            switch outcome {
+            case .ready(let resources, _):
+                self.lastForceSync = false
+                self.lastVersionCheckAt = Date()
+                self.mountWebView(for: choice, resources: resources, ticket: ticket)
+
+            case .legacyServerWithoutEndpoint:
+                guard let fallback = self.embeddedResources else {
+                    self.fail("缺少显示资源，请重新安装客户端。")
+                    return
+                }
+                self.lastForceSync = false
+                self.mountWebView(for: choice, resources: fallback, ticket: ticket)
+
+            case .failed:
+                self.fail(forceSync
+                    ? "同步云端资源包未完成。\n请检查网络连接或服务器状态后重试。"
+                    : "无法从服务器拉取离线资源包。\n请检查网络、服务器地址和 HTTPS 证书后重试。")
             }
-            self.mountWebView(for: choice, resources: resources, ticket: ticket)
         }
+    }
+
+    private func applyCachedBundleReload() {
+        guard let choice = connection,
+              let cached = bundleStore.cached(for: choice.origin) else { return }
+        teardownWebView(purgeCache: false)
+        let nextTicket = UUID()
+        connectTicket = nextTicket
+        mountWebView(for: choice, resources: cached, ticket: nextTicket)
     }
 
     private func mountWebView(for choice: Connection, resources: ClientResources, ticket: UUID) {
@@ -154,15 +464,23 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
         config.userContentController.addScriptMessageHandler(material, contentWorld: .defaultClient,
                                                              name: GlassChrome.name)
-        let storage = CacheBridge(origin: choice.origin) { [weak self] in
-            self?.checkBundleUpdateInBackground()
+        let storage = CacheBridge(origin: choice.origin)
+        let assets = AssetBridge(origin: choice.origin, store: bundleStore, enabled: resources.hasOfflineAssets)
+        let control = BundleControlBridge(origin: choice.origin) { [weak self] in
+            self?.applyCachedBundleReload()
         }
         let vision = ReceiptVision(origin: choice.origin)
         config.userContentController.addScriptMessageHandler(storage, contentWorld: .page, name: CacheBridge.name)
+        config.userContentController.addScriptMessageHandler(assets, contentWorld: .page, name: AssetBridge.name)
+        config.userContentController.addScriptMessageHandler(control, contentWorld: .page, name: BundleControlBridge.name)
         config.userContentController.addScriptMessageHandler(vision, contentWorld: .page, name: ReceiptVision.name)
         let browser = WKWebView(frame: view.bounds, configuration: config)
         storage.attach(to: browser)
+        assets.attach(to: browser)
+        control.attach(to: browser)
         cache = storage
+        assetBridge = assets
+        bundleControl = control
         page = browser
         chrome = material
         downloads = DownloadPresenter(presenter: self, origin: choice.origin)
@@ -184,6 +502,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         view.insertSubview(browser, at: 0)
         material.attach(above: browser)
         recovery.isHidden = true
+        syncCard.isHidden = true
         spinner.startAnimating()
         let ruleKey = resources.rulesIdentifier
         if let existingRules = compiledRules[ruleKey] {
@@ -205,46 +524,71 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
     }
 
+    private func scheduleIdleBundleCheck(ticket: UUID) {
+        idleCheckTask?.cancel()
+        idleCheckTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            guard !Task.isCancelled, let self, self.connectTicket == ticket else { return }
+            self.checkBundleUpdateInBackground()
+        }
+    }
+
     @objc private func willEnterForeground() {
+        guard Date().timeIntervalSince(lastVersionCheckAt) >= 30 else { return }
         checkBundleUpdateInBackground()
     }
 
     private func checkBundleUpdateInBackground() {
         guard !refreshingBundle, setup == nil, presentedViewController == nil,
-              !spinner.isAnimating, recovery.isHidden,
+              !spinner.isAnimating, syncCard.isHidden, recovery.isHidden,
               let choice = connection, let currentBrowser = page else { return }
         let previousVersion = activeResources?.version
+        let hadOfflineAssets = activeResources?.hasOfflineAssets ?? false
         let ticket = connectTicket
         refreshingBundle = true
+        lastVersionCheckAt = Date()
+
         Task { @MainActor [weak self, weak currentBrowser] in
             guard let self else { return }
             defer { self.refreshingBundle = false }
-            guard let synced = await self.bundleStore.sync(origin: choice.origin, timeout: 6.0),
+
+            // Fast ~240-byte version check first: zero heavy work when cloud is unchanged.
+            guard let remoteVersion = await self.bundleStore.checkRemoteVersion(origin: choice.origin, timeout: 5.0),
+                  (remoteVersion != previousVersion || !hadOfflineAssets) else {
+                return
+            }
+
+            let outcome = await self.bundleStore.sync(origin: choice.origin, timeout: 20.0, force: false)
+            guard case .ready(let updatedResources, let updated) = outcome,
+                  updated,
                   self.connectTicket == ticket,
                   self.connection == choice,
                   let currentBrowser,
                   self.page === currentBrowser,
                   self.setup == nil,
-                  self.presentedViewController == nil,
-                  synced.resources.version != previousVersion else {
+                  self.presentedViewController == nil else {
                 return
             }
-            let updatedResources = synced.resources
-            let probe = "typeof window.__shenduCanHotReload === 'function' ? Boolean(window.__shenduCanHotReload()) : Boolean(document.querySelector('#auth-form'))"
-            currentBrowser.evaluateJavaScript(probe) { [weak self, weak currentBrowser] result, _ in
+
+            let idleAuthProbe = "Boolean(document.querySelector('#auth-form')) && !document.activeElement?.matches?.('input,textarea,select')"
+            currentBrowser.evaluateJavaScript(idleAuthProbe) { [weak self, weak currentBrowser] result, _ in
                 guard let self, let currentBrowser,
                       self.connectTicket == ticket,
                       self.connection == choice,
                       self.page === currentBrowser,
                       self.setup == nil,
-                      self.presentedViewController == nil,
-                      result as? Bool == true else {
+                      self.presentedViewController == nil else {
                     return
                 }
-                self.teardownWebView(purgeCache: false)
-                let nextTicket = UUID()
-                self.connectTicket = nextTicket
-                self.mountWebView(for: choice, resources: updatedResources, ticket: nextTicket)
+                if result as? Bool == true {
+                    self.teardownWebView(purgeCache: false)
+                    let nextTicket = UUID()
+                    self.connectTicket = nextTicket
+                    self.mountWebView(for: choice, resources: updatedResources, ticket: nextTicket)
+                } else {
+                    let bannerScript = "typeof window.__shenduNotifyBundleUpdated === 'function' && window.__shenduNotifyBundleUpdated();"
+                    currentBrowser.evaluateJavaScript(bannerScript, completionHandler: nil)
+                }
             }
         }
     }
@@ -295,14 +639,25 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 child.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, constant: -48)
             ])
         }
+        syncCard.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(syncCard)
+        let idealSyncWidth = syncCard.widthAnchor.constraint(equalToConstant: 336)
+        idealSyncWidth.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            syncCard.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            syncCard.centerYAnchor.constraint(equalTo: safe.centerYAnchor),
+            syncCard.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, constant: -40),
+            idealSyncWidth
+        ])
     }
 
     @objc private func reconnect() {
-        if let connection { connect(connection) }
+        if let connection { connect(connection, forceSync: lastForceSync) }
     }
 
     private func fail(_ text: String) {
         spinner.stopAnimating()
+        syncCard.isHidden = true
         chrome?.hide()
         page?.endEditing(true)
         page?.isHidden = true
@@ -344,9 +699,11 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
         guard browser === page, spinner.isAnimating else { return }
         lockScale(browser)
         spinner.stopAnimating()
+        syncCard.isHidden = true
         recovery.isHidden = true
         browser.isHidden = false
         connection?.remember()
+        scheduleIdleBundleCheck(ticket: connectTicket)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

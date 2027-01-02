@@ -13,9 +13,24 @@ function preferences(input) {
 
 // A failed native service is a cache miss. Access to the server remains
 // available to a signed-in user even when Keychain or device storage is full.
-export function createCache({bridge=globalThis.webkit?.messageHandlers?.shenduCache, fetchImage=globalThis.fetch}={}) {
-  let generation=0, account='', request, prefs=defaults, indexed=false;
+export function createCache({
+  bridge=globalThis.webkit?.messageHandlers?.shenduCache,
+  fetchImage=globalThis.fetch,
+  warmDelayMs=0
+}={}) {
+  let generation=0, account='', request, prefs=defaults, indexed=false, warmTimer=0, warmResolve=null;
   try { prefs=preferences(JSON.parse(localStorage.getItem(prefsKey))) } catch {}
+  function clearWarmTimer() {
+    if (warmTimer) {
+      clearTimeout(warmTimer);
+      warmTimer = 0;
+    }
+    if (warmResolve) {
+      const finish = warmResolve;
+      warmResolve = null;
+      finish(undefined);
+    }
+  }
   async function call(op, fields={}) {
     if (!bridge || (!account && !['open','logout'].includes(op))) return null;
     const current=generation;
@@ -25,6 +40,7 @@ export function createCache({bridge=globalThis.webkit?.messageHandlers?.shenduCa
     } catch { return null }
   }
   function reset() {
+    clearWarmTimer();
     generation++;
     receipts.reset();
   }
@@ -73,17 +89,41 @@ export function createCache({bridge=globalThis.webkit?.messageHandlers?.shenduCa
     stats:()=>call('stats'),
     limit:limit=>call('limit',{limit}),
     configure(changes) {
+      clearWarmTimer();
       prefs=preferences({...prefs,...changes});
       try { localStorage.setItem(prefsKey,JSON.stringify(prefs)) } catch {}
       receipts.cancel(true);
     },
     warm({receiptIndex=indexed}={}) {
       indexed=receiptIndex;
-      if (account && request && prefs.enabled) return receipts.preload(request);
+      if (!account || !request || !prefs.enabled) return;
+      if (!(warmDelayMs > 0)) return receipts.preload(request);
+      clearWarmTimer();
+      const expectedGen = generation;
+      return new Promise(resolve => {
+        warmResolve = resolve;
+        const timer = setTimeout(() => {
+          warmTimer = 0;
+          warmResolve = null;
+          if (generation !== expectedGen || !account || !request || !prefs.enabled || globalThis.document?.hidden) {
+            resolve(undefined);
+            return;
+          }
+          resolve(receipts.preload(request));
+        }, warmDelayMs);
+        timer.unref?.();
+        warmTimer = timer;
+      });
     },
-    download(report) {return receipts.preload(request,report)},
-    cancel(){receipts.cancel()}
+    download(report) {
+      clearWarmTimer();
+      return receipts.preload(request,report);
+    },
+    cancel() {
+      clearWarmTimer();
+      receipts.cancel();
+    }
   };
-  const receipts=createReceiptStore(cache,fetchImage);
+  const receipts=createReceiptStore(cache,fetchImage,{yieldBetweenAutoItems:warmDelayMs>0});
   return Object.assign(cache,{receipts});
 }

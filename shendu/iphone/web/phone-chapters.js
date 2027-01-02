@@ -1,3 +1,5 @@
+import {resolveLocalAsset} from './local-assets.js';
+
 // Phone-only presentation of the existing review flow. The app still decides which
 // prompts exist, validates Next, guards exit and owns the review's mounted inputs.
 const chapterNames = {
@@ -122,9 +124,10 @@ function mountPhoneChapters(flow, {type, date, currentYear, historical, locked, 
     const guide = type === 'daily' ? dailyGuides[id] : last ? '定下具体行动与回看日期，让复盘形成闭环。' : '先写具体事实，再提炼自己的判断。';
     banner.querySelector('.mobile-chapter-title').textContent = label;
     banner.querySelector('.mobile-chapter-quote').textContent = index === 0 && quote ? quote : guide;
-    banner.querySelector('img').src = type === 'daily'
+    const chapterArt = type === 'daily'
       ? `/assets/daily/${id === 'evidence' ? 'sleep' : id}.webp?v=1.0.0-overview26`
       : `/assets/extended/${type}-${id}.webp?v=1.0.0-palette2`;
+    banner.querySelector('img').src = resolveLocalAsset(chapterArt);
 
     picker.querySelector('span').textContent = `${index + 1} / ${chapters.length}`;
     picker.setAttribute('aria-label', `章节目录，当前第 ${index + 1} 章，共 ${chapters.length} 章`);

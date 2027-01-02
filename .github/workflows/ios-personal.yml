@@ -66,8 +66,8 @@ jobs:
           (cd "$RUNNER_TEMP/package" && shasum -a 256 -c Shendu-iPhone-unsigned.ipa.sha256)
 
           carrier_tag="iphone-carrier"
-          carrier_title="慎独 · iPhone 载体客户端 1.2.0（安装一次，云端自动同步）"
-          carrier_notes="安装一次即可长期使用的 iPhone 载体版未签名 IPA（1.2.0 / 构建 22）。首次连接或登录你的慎独 HTTPS 服务器时，会自动拉取经 SHA-256 校验的最新界面与识别脚本并缓存在手机本地；后续云端服务器升级无需重新下载或重签 IPA。"
+          carrier_title="慎独 · iPhone 载体客户端 1.2.1（首次全量缓存到本地，日常零等待秒开）"
+          carrier_notes="安装一次即可长期使用的 iPhone 载体版未签名 IPA（1.2.1 / 构建 23）。首次连接你的慎独 HTTPS 服务器时，展示原生进度条将全套界面代码、样式与 125+ 张高清插画（约 4 MB 离线包）一次性校验并缓存至手机本地；日常打开直接从本机磁盘零等待秒开、零插画漏拉，云端服务器更新后在后台空闲静默同步，无需重新下载或重签 IPA。"
           if gh release view "$carrier_tag" >/dev/null 2>&1; then
             gh release upload "$carrier_tag" "$ipa" "$sum" --clobber
             gh release edit "$carrier_tag" --draft=false --latest=false --title "$carrier_title" --notes "$carrier_notes"

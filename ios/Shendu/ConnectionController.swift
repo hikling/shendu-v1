@@ -87,6 +87,7 @@ private final class PaperView: UIView {
 final class ConnectionController: UIViewController, UITextFieldDelegate {
     var initial: Connection?
     var onConnect: ((Connection) -> Void)?
+    var onForceSync: ((Connection) -> Void)?
     var onCancel: (() -> Void)?
     private let address = UITextField()
     private let smooth = UISwitch()
@@ -185,10 +186,30 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         connect.accessibilityIdentifier = "connect"
         connect.addTarget(self, action: #selector(submit), for: .touchUpInside)
 
-        let controls = column([label, address, hint, warning, rule, row, detail, connect], gap: 9)
+        var items: [UIView] = [label, address, hint, warning, rule, row, detail, connect]
+        if initial != nil {
+            var syncStyle: UIButton.Configuration
+            if #available(iOS 26.0, *) { syncStyle = .glass() }
+            else { syncStyle = .tinted() }
+            syncStyle.baseForegroundColor = Palette.teal
+            syncStyle.cornerStyle = .capsule
+            syncStyle.title = "重新同步云端资源包"
+            syncStyle.image = UIImage(systemName: "arrow.triangle.2.circlepath")
+            syncStyle.imagePlacement = .leading
+            syncStyle.imagePadding = 7
+            syncStyle.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)
+            let resync = UIButton(configuration: syncStyle)
+            resync.tintColor = Palette.teal
+            resync.accessibilityIdentifier = "connection.resync"
+            resync.addTarget(self, action: #selector(resyncBundle), for: .touchUpInside)
+            items.append(resync)
+        }
+
+        let controls = column(items, gap: 9)
         controls.setCustomSpacing(19, after: hint)
         controls.setCustomSpacing(19, after: rule)
         controls.setCustomSpacing(24, after: detail)
+        if initial != nil { controls.setCustomSpacing(10, after: connect) }
         controls.isLayoutMarginsRelativeArrangement = true
         controls.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 23, leading: 20, bottom: 21, trailing: 20)
         let form = PhoneMaterial.panel(radius: 28)
@@ -202,10 +223,10 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
             form.bottomAnchor.constraint(equalTo: controls.bottomAnchor)
         ])
 
-        let footer = caption("下次自动连接。轻点头像可更改设置。", style: .footnote)
+        let footer = caption("首次连接后代码与插画将缓存至本机，日常进入秒开。", style: .footnote)
         footer.textAlignment = .center
-        let body = column([heading, controls, footer], gap: 19)
-        body.setCustomSpacing(32, after: heading)
+        let body = column([heading, controls, footer], gap: initial == nil ? 19 : 14)
+        body.setCustomSpacing(initial == nil ? 32 : 20, after: heading)
         if onCancel != nil {
             let cancel: UIButton
             if #available(iOS 26.0, *) { cancel = UIButton(configuration: .glass()) }
@@ -322,6 +343,27 @@ final class ConnectionController: UIViewController, UITextFieldDelegate {
         alert.addAction(UIAlertAction(title: "取消", style: .cancel))
         alert.addAction(UIAlertAction(title: "继续", style: .default) { [weak self] _ in self?.onConnect?(choice) })
         present(alert, animated: true)
+    }
+
+    @objc private func resyncBundle() {
+        guard let origin = SiteURL.parse(address.text ?? "") else {
+            warning.text = "请填写可信的 HTTPS 域名，地址里不要带账号或密码。"
+            warning.isHidden = false
+            updateAddressBorder()
+            requestAddressReveal()
+            UIAccessibility.post(notification: .announcement, argument: warning.text)
+            return
+        }
+        let choice = Connection(origin: origin, smooth: smooth.isOn)
+        view.endEditing(true)
+        if let initial, initial.origin != choice.origin {
+            let alert = UIAlertController(title: "更换服务器并重新拉取？", message: "将离开当前页面并拉取新站点的离线资源包，请先保存未完成的内容。", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "取消", style: .cancel))
+            alert.addAction(UIAlertAction(title: "继续", style: .default) { [weak self] _ in self?.onForceSync?(choice) })
+            present(alert, animated: true)
+            return
+        }
+        onForceSync?(choice)
     }
 
     @objc private func cancelSettings() {
