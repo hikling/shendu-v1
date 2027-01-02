@@ -676,7 +676,7 @@ final class ClientBundleStore: @unchecked Sendable {
                 self.storePack(versionData: versionData, packData: packData, for: origin)
             }.value
             if let saved {
-                return .ready(resources: saved, updated: existing?.version != saved.version || ! (existing?.hasOfflineAssets ?? false))
+                return .ready(resources: saved, updated: existing?.version != saved.version || !(existing?.hasOfflineAssets ?? false))
             }
             if !force, let existing { return .ready(resources: existing, updated: false) }
             return .failed
